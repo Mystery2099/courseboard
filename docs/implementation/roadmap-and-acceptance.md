@@ -69,7 +69,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 - [ ] Verify that new users have enough guidance to find courses, record history, and post.
 - [ ] Run a few informal usability checks with students, mainly searching for a course, editing history, and posting on a phone.
 - [ ] Self-review the app with the [self-review questions](../course/lab-self-review-questions.md) after first using it and again after several sessions. Record the answers, and any peer evaluations with my response and what I changed, in `docs/reviews/`.
-- [ ] Document setup, environment variables, deployment, free-tier limits, and demonstration accounts.
+- [x] Document setup, environment variables, deployment, free-tier limits, and demonstration accounts. *In the [setup and demo guide](setup-and-demo.md).*
 - [ ] Test a restore from backup, following the recovery plan.
-- [ ] Invite the professor and prepare a repeatable demonstration of documents, indexes, filtering, aggregation, WebSockets, images, and administrative roles.
+- [ ] Invite the professor and prepare a repeatable demonstration of documents, indexes, filtering, aggregation, WebSockets, images, and administrative roles. *The [demo script](setup-and-demo.md#demo-script) covers everything except images, which aren't built yet; the invitation is still to be sent.*
 - [ ] Demonstrate to Professor Enke, then submit through Blackboard with a cover page (my name, the professor's name, and a description of the lab). The syllabus allows at most two submissions a week, so plan around other assignments.
