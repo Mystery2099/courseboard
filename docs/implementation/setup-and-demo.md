@@ -22,7 +22,7 @@ Clerk runs a development instance, so its pages show a "Development mode" badge.
 
 | Account | Role | Used for |
 | --- | --- | --- |
-| `@kennedmr` (me) | Administrator, the bootstrap account | Invitations, the course catalog, assigning moderators, and locking threads |
+| `@kennedmr` (me) | Administrator, the bootstrap account | Invitations, the course catalog, and assigning moderators |
 | `@testaccount` | Member, then moderator of CISY 8503 during the demo | A second signed-in browser for live updates and the moderator step. I keep its password; it's never written in the repository |
 | Professor Enke's account | Member | Created from his invitation before the demo, if he wants to follow along |
 | `@demo_ana`, `@demo_ben`, `@demo_chloe`, `@demo_dev`, `@demo_elena`, `@demo_farid`, `@demo_student_01`–`24` | Fictional members | Profiles, history, posts, and reviews for searching and filtering. They have no Clerk identity and can't sign in |
@@ -35,7 +35,7 @@ The fictional accounts, their history, and the search posts carry `demoSeed: 'se
 - Sign in as `@kennedmr` in one browser and `@testaccount` in a second browser or a separate profile, so both sessions stay independent.
 - Open `mongosh` with the Atlas connection string from my local `.env`, and switch to the database: `use academic_platform`. The Atlas Data Explorer works too, but `mongosh` shows `explain()` output more clearly. Every command below only reads.
 - Confirm Professor Enke's invitation was redeemed, or create a new one.
-- Rehearse steps 4 and 5 once with both accounts and record the result in the [verification log](verification-log.md). Two accounts seeing each other's replies live and a reply refused after a lock haven't been checked on the deployed site yet.
+- Rehearse steps 4 and 5 once with both accounts and record the result in the [verification log](verification-log.md). Two accounts seeing each other's replies and new posts live, and a reply refused after a lock, haven't been checked on the deployed site yet.
 
 ## Demo script
 
@@ -71,7 +71,7 @@ db.academicHistories
 	.explain('executionStats');
 ```
 
-The winning plan is an `IXSCAN` on `courseId_1_visibility_1_status_1`, and `totalKeysExamined` equals `nReturned`: MongoDB reads only matching entries. Because `visibility: 'visible'` is part of every people-search query, a private entry can't match, count, or appear. Then show the same filter in the app: **Search → People**, course CISY 8503, status Took.
+The winning plan is an `IXSCAN` on `courseId_1_visibility_1_status_1`, and `totalKeysExamined` equals `nReturned`: MongoDB reads only matching entries. Because every people-search read of academic history includes `visibility: 'visible'`, a private entry can't match, count, or appear. Then show the same filter in the app: **Search → People**, school Alfred State College, course CISY 8503, status Took.
 
 ### 3. Review statistics
 
@@ -92,11 +92,11 @@ db.posts.aggregate([
 ]);
 ```
 
-Compare the result with the numbers at the top of CISY 8503's **Reviews** view. It reads only published reviews: never grades, private history, or notes. The `$match` uses the review index's `courseId` prefix.
+Compare the result with the numbers at the top of CISY 8503's **Reviews** view. It reads only published reviews: never grades, private history, or notes. Its `explain()` shows the `$match` using the `courseId` prefix of the `one_review_per_author` index.
 
 ### 4. WebSockets
 
-1. Open the same CISY 8503 question in both browsers.
+1. Open the same unlocked CISY 8503 question in both browsers. Pick one with fewer than 30 replies, so every reply is loaded and new ones appear live.
 2. Reply as `@testaccount`. The reply appears in `@kennedmr`'s browser without a reload, at the end of the thread, or behind a notice while reading earlier replies.
 3. React to the reply with an emoji in one browser; the count changes in the other.
 4. Post a new question as one account while the other is on the course's Overview; **Show 1 new post** appears.
@@ -108,13 +108,17 @@ Updates are sent through Socket.IO over WebSockets only after MongoDB saves the 
 1. As `@testaccount`, open a CISY 8503 thread: there's no **Lock thread** option, because members can't lock.
 2. As `@kennedmr`, open **Admin → Moderators** and assign `@testaccount` to CISY 8503.
 3. Back as `@testaccount`, reload the thread and choose **Lock thread**. Show that `@kennedmr` sees it locked live and can no longer reply.
-4. Show that `@testaccount` has no lock option in another course, then unlock the thread.
+4. Show that `@testaccount` has no lock option in another course, then go back to the CISY 8503 thread and unlock it as `@testaccount`.
 5. Show the assignment in MongoDB with the query below, then remove it from **Admin → Moderators**.
 
 Only administrators reach **Admin**. The platform role (`member` or `administrator`) lives on the `users` document; a moderator assignment is a separate `moderatorAssignments` document for one course, checked on every lock request:
 
 ```js
-db.moderatorAssignments.find({}, { _id: 0, userId: 1, courseId: 1, assignedAt: 1 });
+const testAccount = db.users.findOne({ username: 'testaccount' });
+db.moderatorAssignments.find(
+	{ userId: testAccount._id, courseId: course._id },
+	{ _id: 0, userId: 1, courseId: 1, assignedAt: 1 }
+);
 ```
 
 Image attachments and content reports are still planned, so they aren't part of this demo.
@@ -158,7 +162,7 @@ On Render, `render.yaml` sets the Node version, the database name, and `PROTOCOL
 3. Copy the account's user ID from **Users** in the Clerk dashboard into `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID`, then restart the server.
 4. Reload. On its first signed-in request, that account is admitted as an administrator, with no invitation.
 
-The bootstrap only creates the account when it has no MongoDB profile yet. Changing the variable later doesn't demote anyone, and there's no way to make another administrator in the app; everyone else joins through an invitation as a member.
+The bootstrap only works for a Clerk account that has never been admitted; an account that already has a MongoDB profile, even an invited member who hasn't finished onboarding, isn't promoted. Changing the variable later doesn't demote anyone, and there's no way to make another administrator in the app; everyone else joins through an invitation as a member.
 
 ### Course catalog
 
@@ -168,7 +172,7 @@ The fictional accounts, histories, and posts in the shared Atlas database were a
 
 ### Production
 
-`pnpm build`, then `pnpm start`. Over plain HTTP on localhost, also set `PROTOCOL_HEADER`, as the [testing notes](verification-log.md#testing-notes) explain. Render starts `node server/ProductionServer.js` directly. It builds with `corepack enable && pnpm install --frozen-lockfile && pnpm build` and deploys `master` only after CI passes. Local checks are in the [README](../../README.md#where-to-start).
+`pnpm build`, then `pnpm start`. Over plain HTTP on localhost, Clerk's sign-in fails unless `PROTOCOL_HEADER` is set and every request sends that header, as the [testing notes](verification-log.md#testing-notes) explain; `pnpm dev` avoids this. Render starts `node server/ProductionServer.js` directly. It builds with `corepack enable && pnpm install --frozen-lockfile && pnpm build` and deploys `master` only after CI passes. Local checks are in the [README](../../README.md#where-to-start).
 
 ## Free-tier limits
 
