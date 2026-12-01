@@ -1,36 +1,32 @@
 # Courseboard
 
 **Course:** CISY 8503, Applied Database Management  
-**Assignment:** NoSQL Database Lab 1  
-**Name:** Still a working title  
-**Status:** Early implementation. Professor Enke approved the proposal on November 4, 2026. Invitations, onboarding, profiles, history, course discovery, following, discussions, structured reviews, and search are built; content safety, and realtime updates remain planned.
+**Assignment:** NoSQL Database Lab 1
 
-**Last documentation review:** November 14, 2026
+Professor Enke approved the Courseboard proposal on November 4, 2026. The core course workflow is implemented, including invitation-only access, academic history, discussions, structured reviews, search, and live updates over WebSockets. The [verification log](docs/implementation/verification-log.md) records local and hosted checks.
 
 For my NoSQL lab, I'm building a course-focused discussion platform where students can keep track of their academic histories, ask questions, discuss classes, and share structured reviews. Discord inspired some of the navigation, but the academic information should stay useful outside an active conversation.
 
 My goal is to finish a polished assignment without turning it into an entire social network. MongoDB needs to do meaningful work: storing academic records, supporting privacy-aware filtering, indexing real queries, and calculating review statistics. Professor Enke expects WebSockets, so the demonstration should show updates across browser sessions after the data is saved. He also treats Markdown support as a given.
 
-## What I'm building first
+## What's built
 
-Students get access through individual invitations tied to a verified email address. Once admitted, they can browse courses, follow them for navigation, record their own history, and participate in discussions. Logged-out visitors can't read course content or retrieve uploaded images.
+Students get access through individual invitations tied to a verified email address. Once admitted, they can browse courses, follow them for navigation, record their own history, and participate in discussions. Logged-out visitors can't read course content.
 
 Every course belongs to an institution and gets one discussion space with Overview, Questions, Reviews, and Discussion. Overview combines activity from the other views. Following a course, recording it in your history, and publishing something about it are separate actions. None of them should silently change the others.
-
-The first build includes:
 
 - Private-by-default history entries with Planning, Taking, or Took status, season/year terms, repeated attempts, and private notes.
 - Profiles that expose only the academic information someone chooses to share. Grades are deferred.
 - Questions, discussions, one-level replies, and an accepted answer selected by the question's author.
 - One editable review per person per course, with workload, term, whether they'd take it again, and written feedback. Reviews disclose self-reported participation after a warning, even if the history entry stays private.
 - Course and post search, plus people filtering that never uses hidden history in matches, snippets, or counts.
-- Small image attachments on top-level posts, safe Markdown rendering, and local draft recovery.
-- Reports, course-scoped moderators, discussion locking, platform administrators, and an admin-managed profanity list with exceptions for code.
-- WebSocket-backed new-item notices that don't shift content while someone is reading.
+- Safe Markdown rendering, link previews, and local draft recovery.
+- Platform administrators assign course moderators, who can lock and unlock threads in their assigned courses.
+- WebSocket updates for new posts, reviews, and replies, plus live reactions, mention notices, and thread locking. New activity waits behind a notice while someone is reading earlier content, and the app refreshes after reconnecting.
 
 Signing in resumes the last accessible course, with Explore as the fallback. Followed courses are shortcuts rather than a combined Home feed. Browsing lists use infinite scrolling with a Load more fallback; replies use explicit Load more.
 
-General communities, Experience posts, presence, a notification inbox, Focus mode, split-pane reading, the command palette, and code highlighting can wait. DMs, voice/video, bots, and verified enrollment aren't part of this assignment. The [product spec](docs/product/product-spec.md) has the detailed behavior and deletion rules.
+Image attachments, content reports, and administrator-managed profanity filtering remain planned. General communities, Experience posts, presence, a notification inbox, Focus mode, split-pane reading, the command palette, and code highlighting can wait. DMs, voice/video, bots, and verified enrollment aren't part of this assignment. The [product spec](docs/product/product-spec.md) has the detailed behavior and deletion rules.
 
 ## Tools we've chosen
 
@@ -46,14 +42,13 @@ General communities, Experience posts, presence, a notification inbox, Focus mod
 | Realtime | Socket.IO with WebSocket transport | Authenticated course/thread subscriptions and reconnect handling |
 | Markdown | markdown-it | Render posts and replies safely, the same way on the server and in the browser |
 | Keyboard shortcuts | TanStack Hotkeys | Declare every shortcut in one place and list them in a shortcuts dialog |
-| Images | Sharp, binary storage in a separate MongoDB collection | Process small attachments without adding another storage provider |
 | UI | Tailwind CSS, Bits UI, selected shadcn-svelte components, Lucide | Build the Pioneer interface with accessible behavior |
 | Hosting | Render Free | Run the application separately from Atlas and my personal server |
 | Search | MongoDB text indexes and ordinary indexes | Basic text search, exact course-code lookup, and structured filters |
 
 TanStack Virtual is available for growing browsing lists where virtualization helps. It doesn't limit cached data, so we'll bound retained pages separately. TanStack Table is a possible addition for richer admin tables. Superforms can wait until form handling actually needs it.
 
-I still need to check exact versions, the production runtime, and how everything behaves once deployed. Clerk's Svelte integration is community-maintained, and production MFA requires a paid plan, so MFA is deferred. Google login is still undecided.
+Clerk's Svelte integration is community-maintained. MFA is deferred, and Google login is still undecided.
 
 ## Client/server architecture
 
@@ -69,9 +64,9 @@ I care about low memory usage, fast transitions and loading, and perceived respo
 
 Read the [product spec](docs/product/product-spec.md) and [decision register](docs/planning/decision-register.md) first. The spec describes how the app should behave, and the register records why. The [roadmap](docs/implementation/roadmap-and-acceptance.md) turns those decisions into build stages and acceptance checks.
 
-The repository contains planning documents, assignment materials, design exports, and the application. The first build isn't complete yet. Besides configuration, the MongoDB connection, Clerk, and Socket.IO, it has invitations, onboarding with a username, display name, and primary school, course discovery and following, last-course navigation, academic history, and questions and discussions with replies, accepted answers, and locking. Administrators assign course moderators from **Admin → Moderators**, and a moderator can lock threads only in their own courses. Reviews use an expandable composer, require a Taking/Took history entry, and preserve the disclosed status and term when history changes. Authors can edit their feedback and ratings; course statistics aggregate published reviews only. An administrator loads the demo catalog, centered on Alfred State College, from **Admin → Course catalog**; it's safe to load repeatedly.
+Administrators assign course moderators from **Admin → Moderators** and load the demo catalog from **Admin → Course catalog**. The catalog centers on Alfred State College and can be loaded repeatedly. Reviews require a Taking or Took history entry and preserve the disclosed status and term when history changes. Authors can edit their feedback and ratings. Course statistics aggregate published reviews only.
 
-To run it locally, copy `.env.example` to `.env`, fill in Clerk and MongoDB values, then run `pnpm install` and `pnpm dev`. For production, use `pnpm build` and `pnpm start`; `render.yaml` describes the Render service. GitHub Actions runs a dependency audit, linting, type checks, server tests, and the build on every pull request and push to `master`; Render deploys `master` only after those checks pass. The app is deployed at https://courseboard.mathewtech.us. `GET /api/health` reports whether MongoDB is reachable. The first implementation step is to prove the hosted combination of Clerk, SvelteKit, Socket.IO, Atlas, and one protected image upload before building dependent screens.
+To run it locally, copy `.env.example` to `.env`, fill in Clerk and MongoDB values, then run `pnpm install` and `pnpm dev`. For production, use `pnpm build` and `pnpm start`; `render.yaml` describes the Render service. GitHub Actions runs a dependency audit, linting, type checks, server tests, and the build on every pull request and push to `master`; Render deploys `master` only after those checks pass. The app is deployed at https://courseboard.mathewtech.us. `GET /api/health` reports whether MongoDB is reachable.
 
 Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pnpm build`. Browser tests need Chromium installed once with `pnpm exec playwright install chromium`. The review database test is opt-in: point `TEST_MONGODB_URI` at a throwaway replica set on `127.0.0.1`, then run `pnpm exec vitest run --project server src/lib/server/content/ReviewWorkflow.integration.spec.ts`. For example, the URI can be `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`. It uses a randomly named test database, removes it afterward, and never uses the application's configured database.
 
@@ -90,7 +85,7 @@ Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pn
 | [Pioneer style](docs/design/pioneer-style.md) | Colors, type, shapes, and the components restyled for them |
 | [Blueprint handoff](docs/design/blueprint-handoff.md) | Components, layout, interactions, and which artboards are current |
 | [Roadmap and acceptance](docs/implementation/roadmap-and-acceptance.md) | Build order, verification, and the assignment demonstration |
-| [Verification log](docs/implementation/verification-log.md) | What has been checked on the deployed app, how, and what hasn't been yet |
+| [Verification log](docs/implementation/verification-log.md) | Local and hosted checks, their results, and what still needs verification |
 | [Development notes](docs/implementation/development-notes.md) | Problems that cost real time, what I tried, and what stuck, for the development reflections |
 
 ## When documents disagree
