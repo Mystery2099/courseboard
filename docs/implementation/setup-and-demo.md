@@ -10,10 +10,11 @@ Courseboard is invitation-only. A Clerk account alone can't see anything; the ap
 
 1. I sign in as the administrator, open **Admin → Invitations**, enter Professor Enke's college email address, and choose **Create invitation**.
 2. I copy the link right away, since it can't be shown again, and email it to him. It works once, only for that email address, and expires after 7 days. If it expires, I create a new one.
-3. He opens the link, chooses sign up, and creates a Clerk account with the same email address and a password of at least 15 characters. Clerk emails a code to verify the address, and asks for a new code whenever he signs in on a new device.
-4. Onboarding asks for his school (Alfred State College), then a username and display name, then offers courses to add to his history or follow. Both are optional, and everything he records is private by default.
+3. He opens the link and chooses **Sign up** (or **Sign in** if he already has a Clerk account with that address). He creates a Clerk account with the same email address and a password of at least 15 characters. Clerk emails a code to verify the address, and asks for a new code whenever he signs in on a new device.
+4. Back on the invitation page, he chooses **Accept invitation**.
+5. Onboarding asks for his school (Alfred State College), then a username and display name, then offers courses to add to his history or follow. Both are optional, and his history entries are private by default.
 
-He starts as a member. In the demo, I make him a moderator of CISY 8503 to show the roles.
+He starts as a member and can follow along during the demo.
 
 Clerk runs a development instance, so its pages show a "Development mode" badge. That's expected for now ([D21](../planning/decision-register.md)).
 
@@ -22,11 +23,11 @@ Clerk runs a development instance, so its pages show a "Development mode" badge.
 | Account | Role | Used for |
 | --- | --- | --- |
 | `@kennedmr` (me) | Administrator, the bootstrap account | Invitations, the course catalog, assigning moderators, and locking threads |
-| `@testaccount` | Member | A second signed-in browser for live updates and the moderator step. I keep its password; it's never written in the repository |
-| Professor Enke's account | Member, then moderator of CISY 8503 | Created from his invitation before the demo, if he wants to follow along |
+| `@testaccount` | Member, then moderator of CISY 8503 during the demo | A second signed-in browser for live updates and the moderator step. I keep its password; it's never written in the repository |
+| Professor Enke's account | Member | Created from his invitation before the demo, if he wants to follow along |
 | `@demo_ana`, `@demo_ben`, `@demo_chloe`, `@demo_dev`, `@demo_elena`, `@demo_farid`, `@demo_student_01`–`24` | Fictional members | Profiles, history, posts, and reviews for searching and filtering. They have no Clerk identity and can't sign in |
 
-The fictional accounts and their content carry `demoSeed: 'search-2026-11-16'`. The sample questions, discussions, and reviews in the current Alfred State courses are labeled "[Sample …]". The [verification log](verification-log.md#testing-notes) explains how to remove them.
+The fictional accounts, their history, and the search posts carry `demoSeed: 'search-2026-11-16'`; the [verification log](verification-log.md#testing-notes) explains how to remove them. The sample questions, discussions, and reviews in the current Alfred State courses have no `demoSeed` field. Their titles start with "[Sample".
 
 ## Before the demo
 
@@ -34,6 +35,7 @@ The fictional accounts and their content carry `demoSeed: 'search-2026-11-16'`. 
 - Sign in as `@kennedmr` in one browser and `@testaccount` in a second browser or a separate profile, so both sessions stay independent.
 - Open `mongosh` with the Atlas connection string from my local `.env`, and switch to the database: `use academic_platform`. The Atlas Data Explorer works too, but `mongosh` shows `explain()` output more clearly. Every command below only reads.
 - Confirm Professor Enke's invitation was redeemed, or create a new one.
+- Rehearse steps 4 and 5 once with both accounts and record the result in the [verification log](verification-log.md). Two accounts seeing each other's replies live and a reply refused after a lock haven't been checked on the deployed site yet.
 
 ## Demo script
 
@@ -47,7 +49,10 @@ Show a course, one of its reviews, and a history entry:
 const course = db.courses.findOne({ code: 'CISY 8503' });
 course;
 db.posts.findOne({ courseId: course._id, kind: 'review', state: 'published' });
-db.academicHistories.findOne({ courseId: course._id }, { privateNote: 0 });
+db.academicHistories.findOne(
+	{ courseId: course._id, visibility: 'visible' },
+	{ _id: 0, courseId: 1, status: 1, term: 1, visibility: 1 }
+);
 ```
 
 Points to make:
@@ -94,16 +99,17 @@ Compare the result with the numbers at the top of CISY 8503's **Reviews** view. 
 1. Open the same CISY 8503 question in both browsers.
 2. Reply as `@testaccount`. The reply appears in `@kennedmr`'s browser without a reload, at the end of the thread, or behind a notice while reading earlier replies.
 3. React to the reply with an emoji in one browser; the count changes in the other.
-4. Post a new question as one account while the other is on the course's Overview; a new-activity notice appears.
+4. Post a new question as one account while the other is on the course's Overview; **Show 1 new post** appears.
 
 Updates are sent through Socket.IO over WebSockets only after MongoDB saves the write. A disconnected browser shows Reconnecting… and refreshes when it comes back.
 
 ### 5. Administrator → moderator → member
 
 1. As `@testaccount`, open a CISY 8503 thread: there's no **Lock thread** option, because members can't lock.
-2. As `@kennedmr`, open **Admin → Moderators** and assign `@testaccount` (or Professor Enke) to CISY 8503.
+2. As `@kennedmr`, open **Admin → Moderators** and assign `@testaccount` to CISY 8503.
 3. Back as `@testaccount`, reload the thread and choose **Lock thread**. Show that `@kennedmr` sees it locked live and can no longer reply.
-4. Show that the moderator has no lock option in another course, then unlock the thread and remove the assignment.
+4. Show that `@testaccount` has no lock option in another course, then unlock the thread.
+5. Show the assignment in MongoDB with the query below, then remove it from **Admin → Moderators**.
 
 Only administrators reach **Admin**. The platform role (`member` or `administrator`) lives on the `users` document; a moderator assignment is a separate `moderatorAssignments` document for one course, checked on every lock request:
 
@@ -117,16 +123,16 @@ Image attachments and content reports are still planned, so they aren't part of 
 
 ### Requirements
 
-- **Node.js 24 or newer.** CI and Render use Node 24.
+- **Node.js 24**, as CI and Render use. `package.json` allows newer versions, but Node 25 and later no longer include Corepack, so install it separately there.
 - **pnpm 12.8.1**, the version pinned in `package.json`. Run `corepack enable` and Corepack installs it.
-- **A MongoDB replica set.** Creating a course uses a transaction, which needs a replica set. A free Atlas cluster already is one. Locally, start `mongod` with `--replSet` and run `rs.initiate()` once.
+- **A MongoDB replica set.** Creating a course and redeeming an invitation use transactions, which need a replica set. A free Atlas cluster already is one. Locally, start `mongod` with `--replSet` and run `rs.initiate()` once.
 - **A Clerk application**, free.
 - `mongosh` for the database parts of the demo.
 
 ### Clerk
 
 1. Create an application in the Clerk dashboard.
-2. Under **User & authentication**, require an email address, verified with an email code, and require a password. Leave Clerk usernames off; Courseboard asks for its own during onboarding. Production also sets a 15-character minimum password length.
+2. Under **User & authentication**, leave sign-ups open, since Courseboard handles invitations itself. Require an email address, verified with an email code, and require a password. Leave Clerk usernames off; Courseboard asks for its own during onboarding. Production also sets a 15-character minimum password length.
 3. Copy the publishable key and secret key from **API keys** into `.env`.
 
 The Content Security Policy takes Clerk's host from the publishable key when the app is built, so changing keys needs a rebuild.
@@ -141,14 +147,14 @@ Copy `.env.example` to `.env` and fill it in:
 | `CLERK_SECRET_KEY` | Clerk secret key |
 | `MONGODB_URI` | MongoDB connection string, including credentials |
 | `MONGODB_DATABASE_NAME` | Database name; defaults to `academic_platform` |
-| `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID` | Clerk user ID of the first administrator (`user_…`) |
+| `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID` | Optional. Clerk user ID of the first administrator (`user_…`) |
 
 On Render, `render.yaml` sets the Node version, the database name, and `PROTOCOL_HEADER`. The Clerk keys, MongoDB URI, and bootstrap ID are entered in the Render dashboard.
 
 ### First administrator
 
 1. Run `pnpm install`, then `pnpm dev`, and open http://localhost:5173.
-2. Sign up with Clerk. The app says "Your account doesn't have access yet"; that's expected.
+2. Choose **Sign in**, then **Sign up** on Clerk's page. After signing up, the app says "Your account doesn't have access yet"; that's expected.
 3. Copy the account's user ID from **Users** in the Clerk dashboard into `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID`, then restart the server.
 4. Reload. On its first signed-in request, that account is admitted as an administrator, with no invitation.
 
@@ -156,20 +162,20 @@ The bootstrap only creates the account when it has no MongoDB profile yet. Chang
 
 ### Course catalog
 
-The demo catalog is loaded by an administrator, not a script, because Render's free plan has no shell. On a new database, onboarding shows the administrator **Load demo catalog**; afterward, use **Admin → Course catalog**. It adds Alfred State College and two fictional schools with their courses, each with its discussion space, and skips entries that already exist, so it's safe to run again. The indexes are created on first use.
+The demo catalog is loaded by an administrator, not a script, because Render's free plan has no shell. On a new database, onboarding shows the administrator **Load demo catalog**; afterward, use **Admin → Course catalog**. It adds Alfred State College and six fictional schools with their courses, each with its discussion space, and skips entries that already exist, so it's safe to run again. The server creates the indexes when it starts.
 
 The fictional accounts, histories, and posts in the shared Atlas database were added directly for search checks and aren't reproducible from the app yet; the [roadmap](roadmap-and-acceptance.md) tracks that.
 
 ### Production
 
-`pnpm build`, then `pnpm start`. Render builds with `corepack enable && pnpm install --frozen-lockfile && pnpm build` and deploys `master` only after CI passes. Local checks are in the [README](../../README.md#where-to-start).
+`pnpm build`, then `pnpm start`. Over plain HTTP on localhost, also set `PROTOCOL_HEADER`, as the [testing notes](verification-log.md#testing-notes) explain. Render starts `node server/ProductionServer.js` directly. It builds with `corepack enable && pnpm install --frozen-lockfile && pnpm build` and deploys `master` only after CI passes. Local checks are in the [README](../../README.md#where-to-start).
 
 ## Free-tier limits
 
-Everything runs on free plans, with no payment method on file:
+Everything runs on free plans. Whether any provider has asked for a card is still [unverified](verification-log.md#not-verified-yet).
 
 - **Render Free:** sleeps after about 15 minutes idle, with a cold start of up to a minute; 750 instance hours a month, enough for one service.
-- **MongoDB Atlas Free (M0):** 512 MB of storage, shared resources, and no Atlas Search in this app.
+- **MongoDB Atlas Free (M0):** 512 MB of storage and shared resources.
 - **Clerk development instance:** a "Development mode" badge and a cap on users, far more than this class needs.
 
 Limits can change, so check the providers' pages before relying on these.

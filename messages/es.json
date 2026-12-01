@@ -285,7 +285,7 @@
 	"person_schools": "Escuelas",
 	"person_history_attribution": "Autodeclarado por {displayName}. Las escuelas no verifican estas entradas.",
 	"person_history_refresh_failed": "No se pudo actualizar este historial. Se muestra lo que se cargó antes.",
-	"admin_catalog_demo_explanation": "El catálogo de demostración añade Alfred State College y dos escuelas ficticias, con sus cursos. Las entradas que ya existen no cambian, así que es seguro volver a cargarlo.",
+	"admin_catalog_demo_explanation": "El catálogo de demostración añade Alfred State College y seis escuelas ficticias, con sus cursos. Las entradas que ya existen no cambian, así que es seguro volver a cargarlo.",
 	"admin_catalog_demo_loaded": "Instituciones añadidas: {institutionCount}. Cursos añadidos: {courseCount}.",
 	"admin_catalog_truncated": "Solo se muestran los primeros {count} cursos.",
 	"admin_catalog_code": "Código",
