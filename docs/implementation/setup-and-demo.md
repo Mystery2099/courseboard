@@ -35,7 +35,6 @@ The fictional accounts, their history, and the search posts carry `demoSeed: 'se
 - Sign in as `@kennedmr` in one browser and `@testaccount` in a second browser or a separate profile, so both sessions stay independent.
 - Open `mongosh` with the Atlas connection string from my local `.env`, and switch to the database: `use academic_platform`. The Atlas Data Explorer works too, but `mongosh` shows `explain()` output more clearly. Every command below only reads.
 - Confirm Professor Enke's invitation was redeemed, or create a new one.
-- Rehearse steps 4 and 5 once with both accounts and record the result in the [verification log](verification-log.md). Two accounts seeing each other's replies and new posts live, and a reply refused after a lock, haven't been checked on the deployed site yet.
 
 ## Demo script
 
