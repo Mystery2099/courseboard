@@ -111,7 +111,7 @@ Updates are sent through Socket.IO over WebSockets only after MongoDB saves the 
 4. Show that `@testaccount` has no lock option in another course, then go back to the CISY 8503 thread and unlock it as `@testaccount`.
 5. Show the assignment in MongoDB with the query below, then remove it from **Admin → Moderators**.
 
-Only administrators reach **Admin**. The platform role (`member` or `administrator`) lives on the `users` document; a moderator assignment is a separate `moderatorAssignments` document for one course, checked on every lock request:
+Only administrators reach **Admin**. The platform role (`member` or `administrator`) lives on the `users` document; a moderator assignment is a separate `moderatorAssignments` document for one course. Administrators can lock in every course; a member needs an assignment, which is checked on every lock request:
 
 ```js
 const testAccount = db.users.findOne({ username: 'testaccount' });
