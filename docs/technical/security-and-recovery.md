@@ -43,16 +43,16 @@ Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swe
 | Code and configuration | GitHub | `render.yaml` and `.env.example` describe every setting |
 | Secrets | Render dashboard and my local `.env` | Also kept in my password manager so they can be re-entered or rotated |
 
-Atlas Free doesn't include automated cloud backups, so I'll export the database myself. A dump taken while the app is writing can catch a post without its image record, so I'll first suspend the Render service and its previews and stop any local `pnpm dev`, the same as for a restore. `DB` is the app's database: the `MONGODB_DATABASE_NAME` set on Render, which `render.yaml` sets to `academic_platform`. I set it by hand rather than trusting the shell. Each backup is an archive and the document count of every collection, named by database and second, and a restore is checked against those counts. Both are written under temporary names and only take their real names once the dump has succeeded and the counts list `posts`. A run never replaces an existing backup, so a failed run never leaves a mismatched pair:
+Atlas Free doesn't include automated cloud backups, so I'll export the database myself. A dump taken while the app is writing can catch a post without its image record, so I'll first suspend the Render service and its previews and stop any local `pnpm dev`, the same as for a restore. `DB` is the app's database: the `MONGODB_DATABASE_NAME` set on Render, which `render.yaml` sets to `academic_platform`. I set it by hand rather than trusting the shell. Each backup is a folder named by database and UTC second, holding the archive and the document count of every collection, and a restore is checked against those counts. A run writes into its own temporary folder and renames it in one step once the dump has succeeded and the counts list `posts`. The rename fails if that backup already exists, so overlapping or failed runs never publish a mismatched pair. A leftover `.partial` folder is a failed run and can be deleted:
 
 ```sh
 DB=academic_platform   # MONGODB_DATABASE_NAME on Render
-STAMP="$DB-$(date +%Y-%m-%dT%H%M%S)"
-[ ! -e "backup-$STAMP.gz" ] && [ ! -e "backup-$STAMP.counts.txt" ] \
-  && mongodump --uri "$MONGODB_URI" --db "$DB" --gzip --archive="backup-$STAMP.gz.tmp" \
-  && mongosh "$MONGODB_URI" --quiet --eval "const d = db.getSiblingDB('$DB'); printjson(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()])))" > "backup-$STAMP.counts.tmp" \
-  && grep -q posts "backup-$STAMP.counts.tmp" \
-  && mv "backup-$STAMP.gz.tmp" "backup-$STAMP.gz" && mv "backup-$STAMP.counts.tmp" "backup-$STAMP.counts.txt"
+BACKUP="backup-$DB-$(date -u +%Y-%m-%dT%H%M%SZ)"
+WORK=$(mktemp -d "$BACKUP.partial.XXXXXX") \
+  && mongodump --uri "$MONGODB_URI" --db "$DB" --gzip --archive="$WORK/archive.gz" \
+  && mongosh "$MONGODB_URI" --quiet --eval "const d = db.getSiblingDB('$DB'); printjson(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()])))" > "$WORK/counts.txt" \
+  && grep -q posts "$WORK/counts.txt" \
+  && mv -T "$WORK" "$BACKUP" && echo "saved $BACKUP"
 ```
 
 I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include email addresses. I'll keep the last few and delete the rest.
@@ -65,8 +65,9 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
 2. Name the archive, its database, and the target explicitly. `DB` must match `MONGODB_DATABASE_NAME` on Render, and the host list must name the cluster I mean. A usable counts file lists `posts`; without one, follow the note after step 6:
 
    ```sh
-   ARCHIVE=backup-academic_platform-YYYY-MM-DDTHHMMSS.gz
-   COUNTS="${ARCHIVE%.gz}.counts.txt"
+   BACKUP=backup-academic_platform-YYYY-MM-DDTHHMMSSZ
+   ARCHIVE="$BACKUP/archive.gz"
+   COUNTS="$BACKUP/counts.txt"
    DB=academic_platform   # MONGODB_DATABASE_NAME on Render
    RESTORE_URI="mongodb+srv://…"   # the cluster being restored into
    count_documents() { mongosh "$RESTORE_URI" --quiet --eval "const d = db.getSiblingDB('$1'); printjson(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()])))"; }
@@ -74,13 +75,15 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    mongosh "$RESTORE_URI" --quiet --eval "db.hello().hosts"
    ```
 
-3. Prove the archive restores before touching the live database: restore it into a new scratch database on the same cluster, named by the second so it can't be an existing one. It passes only if the restore succeeds and every collection's count matches `$COUNTS`. A dry run isn't enough, since it never reads the documents. The cluster needs room for a second copy of the database; if it runs out, the check fails and nothing live has been touched. The scratch copy is dropped either way:
+3. Prove the archive restores before touching the live database: restore it into a new scratch database on the same cluster. Its name is random, and the check stops if that name is already taken, so it never touches a database it didn't create. It passes only if the restore succeeds and every collection's count matches `$COUNTS`. A dry run isn't enough, since it never reads the documents. The cluster needs room for a second copy of the database; if it runs out, the check fails and nothing live has been touched. The scratch copy is dropped either way:
 
    ```sh
-   CHECK_DB="restore_check_$(date +%Y%m%d%H%M%S)"
-   mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --nsFrom "$DB.*" --nsTo "$CHECK_DB.*" --gzip --archive="$ARCHIVE" \
-     && count_documents "$CHECK_DB" | diff - "$COUNTS" && echo "archive verified"
-   mongosh "$RESTORE_URI" --quiet --eval "db.getSiblingDB('$CHECK_DB').dropDatabase()"
+   CHECK_DB="restore_check_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+   mongosh "$RESTORE_URI" --quiet --eval "quit(db.getMongo().getDBNames().includes('$CHECK_DB') ? 1 : 0)" && {
+     mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --nsFrom "$DB.*" --nsTo "$CHECK_DB.*" --gzip --archive="$ARCHIVE" \
+       && count_documents "$CHECK_DB" | diff - "$COUNTS" && echo "archive verified"
+     mongosh "$RESTORE_URI" --quiet --eval "db.getSiblingDB('$CHECK_DB').dropDatabase()"
+   }
    ```
 
    Only after `archive verified`, empty the live database, so collections the backup doesn't have, such as `images` in a backup older than image uploads, don't survive, and restore it. Anything but `restore verified` means the live data is incomplete: keep everything suspended and run this block again until it passes:
@@ -101,7 +104,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
 
 6. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
 
-An archive made before these steps, such as `backup-2026-11-08.gz`, has no counts file, and one whose counts file is empty or lacks `posts` can't be trusted either. Its restore can't be checked, so I set `ARCHIVE` to its file name and `DB` by hand as usual. I'll still restore it with steps 1 to 3, replacing each `diff` with reading `count_documents` and checking that the restore succeeded and the counts look plausible, and delete unpublished records as in step 4, but skip deleting anything from R2 in step 5 and only rebuild the counter. Objects left without a record then use space the counter doesn't see; I'll remove them by hand once the restored posts look right.
+An archive made before these steps, such as `backup-2026-11-08.gz`, has no counts file, and one whose counts file is empty or lacks `posts` can't be trusted either. Its restore can't be checked, so I set `ARCHIVE` to its file name instead of using `BACKUP`, and `DB` by hand as usual. I'll still restore it with steps 1 to 3, replacing each `diff` with reading `count_documents` and checking that the restore succeeded and the counts look plausible, and delete unpublished records as in step 4, but skip deleting anything from R2 in step 5 and only rebuild the counter. Objects left without a record then use space the counter doesn't see; I'll remove them by hand once the restored posts look right.
 
 The app recreates its indexes on startup.
 
