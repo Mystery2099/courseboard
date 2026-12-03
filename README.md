@@ -21,12 +21,13 @@ Every course belongs to an institution and gets one discussion space with Overvi
 - One editable review per person per course, with workload, term, whether they'd take it again, and written feedback. Reviews disclose self-reported participation after a warning, even if the history entry stays private.
 - Course and post search, plus people filtering that never uses hidden history in matches, snippets, or counts.
 - Safe Markdown rendering, link previews, and local draft recovery.
+- Up to two images on each question, discussion, and reply: picked, pasted, or dropped, with a required description. They're stored as WebP in a private Cloudflare R2 bucket and served only through the app.
 - Platform administrators assign course moderators, who can lock and unlock threads and remove posts in their assigned courses. Administrators can also suspend and reinstate members.
 - WebSocket updates for new posts, reviews, and replies, plus live reactions, mention notices, and thread locking. New activity waits behind a notice while someone is reading earlier content, and the app refreshes after reconnecting.
 
 Signing in resumes the last accessible course, with Explore as the fallback. Followed courses are shortcuts rather than a combined Home feed. Browsing lists use infinite scrolling with a Load more fallback; replies use explicit Load more.
 
-Image attachments, content reports, and administrator-managed profanity filtering remain planned. General communities, Experience posts, presence, a notification inbox, Focus mode, split-pane reading, the command palette, and code highlighting can wait. DMs, voice/video, bots, and verified enrollment aren't part of this assignment. The [product spec](docs/product/product-spec.md) has the detailed behavior and deletion rules.
+Images on reviews, content reports, and administrator-managed profanity filtering remain planned. General communities, Experience posts, presence, a notification inbox, Focus mode, split-pane reading, the command palette, and code highlighting can wait. DMs, voice/video, bots, and verified enrollment aren't part of this assignment. The [product spec](docs/product/product-spec.md) has the detailed behavior and deletion rules.
 
 ## Tools we've chosen
 

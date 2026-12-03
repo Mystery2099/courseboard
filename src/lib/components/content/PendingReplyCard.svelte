@@ -37,7 +37,7 @@
 				{m.pending_reply_not_sent({ reason: pendingReply.errorMessage ?? '' })}
 			</p>
 			<Button variant="outlined" size="compact" onclick={onRetry}>{m.common_retry()}</Button>
-			{#if pendingReply.images.length > 0}
+			{#if pendingReply.wereImagesUnavailable}
 				<Button variant="outlined" size="compact" onclick={onRetryWithoutImages}
 					>{m.pending_reply_send_without_images()}</Button
 				>

@@ -127,6 +127,11 @@
 				>
 			</div>
 		{/each}
+		{#if uploads.skippedOverLimit}
+			<p class="text-sm text-on-surface-variant" role="status">
+				{m.composer_images_limit_reached({ limit: IMAGE_ATTACHMENT_LIMIT })}
+			</p>
+		{/if}
 		{#if uploads.showsFailureNotice}
 			<p class="text-sm text-error" role="alert">{m.composer_images_failed()}</p>
 		{/if}

@@ -79,6 +79,8 @@ export class ComposerImage {
 export class ComposerImageUploads {
 	images = $state<ComposerImage[]>([]);
 	isSending = $state(false);
+	/** Set when the last pick, paste, or drop had more images than room left. */
+	skippedOverLimit = $state(false);
 	/** Set when sending stopped on a failed upload, until that upload is retried or removed. */
 	private wasStoppedByFailure = $state(false);
 	private sendAttempt = 0;
@@ -121,8 +123,12 @@ export class ComposerImageUploads {
 	}
 
 	add(files: Iterable<File>): void {
+		this.skippedOverLimit = false;
 		for (const file of files) {
-			if (!this.canAddMore) return;
+			if (!this.canAddMore) {
+				this.skippedOverLimit = true;
+				return;
+			}
 			const image = new ComposerImage(file);
 			this.images.push(image);
 			void image.upload();
@@ -136,12 +142,14 @@ export class ComposerImageUploads {
 	remove(image: ComposerImage): void {
 		if (!this.canRemove(image)) return;
 		this.images = this.images.filter((candidate) => candidate !== image);
+		this.skippedOverLimit = false;
 		this.notifyRemoval();
 	}
 
 	clear(): void {
 		this.cancelWaiting();
 		this.images = [];
+		this.skippedOverLimit = false;
 	}
 
 	/** Checks every description, showing what is wrong, and returns whether all can be sent. */

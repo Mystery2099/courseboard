@@ -120,6 +120,7 @@
 	"composer_image_retry": "Retry",
 	"composer_image_remove": "Remove image {position}",
 	"thread_image_opens_new_tab": "(opens in a new tab)",
+	"composer_images_limit_reached": "Only {limit} images fit, so the rest weren't added.",
 	"composer_images_failed": "Retry or remove the images that didn't upload, then send again.",
 	"post_list_order": "Order",
 	"post_list_load_failed": "Posts couldn't be loaded.",

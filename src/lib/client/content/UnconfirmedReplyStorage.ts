@@ -10,14 +10,20 @@ export interface UnconfirmedReply {
 	images: ImageAttachment[];
 	/** Set when the server refused it, so it waits for Retry instead of being sent again. */
 	refusalMessage: string | null;
+	/** Set when the refusal was that its images expired, so it can be sent without them. */
+	wereImagesUnavailable: boolean;
 }
 
 function parseUnconfirmedReply(value: unknown): UnconfirmedReply | null {
 	if (typeof value !== 'object' || value === null) return null;
-	const { submissionId, parentReplyId, bodyMarkdown, images, refusalMessage } = value as Record<
-		string,
-		unknown
-	>;
+	const {
+		submissionId,
+		parentReplyId,
+		bodyMarkdown,
+		images,
+		refusalMessage,
+		wereImagesUnavailable
+	} = value as Record<string, unknown>;
 	if (typeof submissionId !== 'string' || typeof bodyMarkdown !== 'string') return null;
 	if (parentReplyId !== null && typeof parentReplyId !== 'string') return null;
 	// Replies kept before images existed have none.
@@ -28,7 +34,8 @@ function parseUnconfirmedReply(value: unknown): UnconfirmedReply | null {
 		parentReplyId,
 		bodyMarkdown,
 		images: parsedImages.data,
-		refusalMessage: typeof refusalMessage === 'string' ? refusalMessage : null
+		refusalMessage: typeof refusalMessage === 'string' ? refusalMessage : null,
+		wereImagesUnavailable: wereImagesUnavailable === true
 	};
 }
 
@@ -64,7 +71,8 @@ export class UnconfirmedReplyStorage {
 			parentReplyId: reply.parentReplyId,
 			bodyMarkdown: reply.bodyMarkdown,
 			images: reply.images,
-			refusalMessage: reply.refusalMessage
+			refusalMessage: reply.refusalMessage,
+			wereImagesUnavailable: reply.wereImagesUnavailable
 		});
 	}
 

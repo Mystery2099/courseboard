@@ -13,14 +13,23 @@ export interface PendingReply {
 	images: ImageAttachment[];
 	status: 'sending' | 'failed';
 	errorMessage: string | null;
+	/** The server refused it because its images expired, so it can be sent without them. */
+	wereImagesUnavailable: boolean;
 }
 
 function toUnconfirmedReply(
 	pendingReply: PendingReply,
 	refusalMessage: string | null
 ): UnconfirmedReply {
-	const { submissionId, parentReplyId, bodyMarkdown, images } = pendingReply;
-	return { submissionId, parentReplyId, bodyMarkdown, images, refusalMessage };
+	const { submissionId, parentReplyId, bodyMarkdown, images, wereImagesUnavailable } = pendingReply;
+	return {
+		submissionId,
+		parentReplyId,
+		bodyMarkdown,
+		images,
+		refusalMessage,
+		wereImagesUnavailable
+	};
 }
 
 /**
@@ -68,7 +77,8 @@ export class ReplySubmissionQueue {
 			bodyMarkdown,
 			images,
 			status: 'sending',
-			errorMessage: null
+			errorMessage: null,
+			wereImagesUnavailable: false
 		};
 		this.unconfirmedReplies.save(toUnconfirmedReply(pendingReply, null));
 		this.pendingReplies.push(pendingReply);
@@ -81,6 +91,7 @@ export class ReplySubmissionQueue {
 		if (!pendingReply || pendingReply.status === 'sending') return;
 		pendingReply.status = 'sending';
 		pendingReply.errorMessage = null;
+		pendingReply.wereImagesUnavailable = false;
 		// Choosing Retry overrides an earlier refusal, so an interrupted retry is sent again next visit.
 		this.unconfirmedReplies.update(toUnconfirmedReply(pendingReply, null));
 		void this.send(submissionId);
@@ -119,6 +130,8 @@ export class ReplySubmissionQueue {
 			pendingReply.errorMessage = describeRequestFailure(cause, m.error_unavailable);
 			// A refusal, unlike a lost connection, isn't sent again on its own the next visit.
 			const wasRefused = cause instanceof ApiRequestError && cause.status < 500;
+			pendingReply.wereImagesUnavailable =
+				cause instanceof ApiRequestError && cause.code === 'image-unavailable';
 			// Updates only, so a late failure can't bring back a reply discarded meanwhile in another view.
 			this.unconfirmedReplies.update(
 				toUnconfirmedReply(pendingReply, wasRefused ? pendingReply.errorMessage : null)

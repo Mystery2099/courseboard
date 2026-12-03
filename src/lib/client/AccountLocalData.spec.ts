@@ -79,7 +79,8 @@ describe('account local data', () => {
 			parentReplyId: null,
 			bodyMarkdown: 'from A',
 			images: [],
-			refusalMessage: null
+			refusalMessage: null,
+			wereImagesUnavailable: false
 		});
 		accountId.current = 'user_b';
 		sentByA.save({
@@ -87,7 +88,8 @@ describe('account local data', () => {
 			parentReplyId: null,
 			bodyMarkdown: 'late',
 			images: [],
-			refusalMessage: null
+			refusalMessage: null,
+			wereImagesUnavailable: false
 		});
 		sentByA.remove('submission-1');
 
@@ -99,7 +101,8 @@ describe('account local data', () => {
 				parentReplyId: null,
 				bodyMarkdown: 'from A',
 				images: [],
-				refusalMessage: null
+				refusalMessage: null,
+				wereImagesUnavailable: false
 			}
 		]);
 		expect(localData.unconfirmedReplies('post-2').loadAll()).toEqual([]);
@@ -141,7 +144,8 @@ describe('account local data', () => {
 			parentReplyId: null,
 			bodyMarkdown: 'text',
 			images: [],
-			refusalMessage: null
+			refusalMessage: null,
+			wereImagesUnavailable: false
 		};
 		unconfirmedReplies.update(reply);
 		expect(unconfirmedReplies.loadAll()).toEqual([]);

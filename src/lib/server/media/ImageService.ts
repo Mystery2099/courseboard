@@ -107,13 +107,9 @@ export class ImageService {
 				this.images.insertWithinLimit(image, IMAGE_STORAGE_LIMIT_BYTES, session)
 			);
 			if (!isRecorded) return { kind: 'storage-full' };
-			try {
-				await objectStore.put(image.objectKey, processed.data, processed.mimeType);
-			} catch (cause) {
-				// The object may or may not exist; deleting both keeps the count true either way.
-				await this.deleteImage(image, objectStore).catch(() => undefined);
-				throw cause;
-			}
+			// A failed put may still land later, so the record stays `uploading` and counted until the
+			// abandoned-upload sweep deletes the object and the record together.
+			await objectStore.put(image.objectKey, processed.data, processed.mimeType);
 			await this.images.markPending(imageId);
 			return {
 				kind: 'uploaded',
