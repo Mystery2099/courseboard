@@ -51,11 +51,11 @@ mongodump --uri "$MONGODB_URI" --gzip --archive="backup-$(date +%F).gz"
 
 I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include email addresses. I'll keep the last few and delete the rest.
 
-Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. The cleanup below deletes objects and records, so no instance may handle images while it runs.
+Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. The restore and the cleanup below replace data and delete objects, so nothing may write while they run.
 
 To restore into the same cluster, or a new one if Atlas is unavailable:
 
-1. Remove the R2 variables from every instance that uses this database, and restart each one, since they're read at startup: the Render service (saving redeploys it), its PR previews, and any local `pnpm dev`. Image handling is then off everywhere: posts and replies keep working, but their images show as unavailable until step 5. Confirm the bucket belongs to this database alone, since the next steps delete objects. Then restore:
+1. Stop everything that uses this database: suspend the Render service and its PR previews in the dashboard, and stop any local `pnpm dev`. Confirm the bucket belongs to this database alone, since the next steps delete objects. Then restore:
 
    ```sh
    mongorestore --uri "$MONGODB_URI" --gzip --archive=backup-YYYY-MM-DD.gz --drop
@@ -70,7 +70,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
    ```
 
-5. Put the R2 variables back on each instance and restart it.
+5. Resume the Render service and its previews.
 
 The app recreates its indexes on startup.
 

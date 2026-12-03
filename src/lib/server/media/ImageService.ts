@@ -124,8 +124,7 @@ export class ImageService {
 
 	/**
 	 * Claims the uploader's waiting images for a new post or reply inside its transaction. Returns
-	 * null when any of them can't be claimed, so the caller aborts and nothing is attached. With image
-	 * storage off, as during a restore, nothing can be claimed.
+	 * null when any of them can't be claimed, so the caller aborts and nothing is attached.
 	 */
 	async attachImages(
 		attachments: readonly ImageAttachment[],
@@ -133,7 +132,6 @@ export class ImageService {
 		placement: ImagePlacement,
 		session: ClientSession
 	): Promise<AttachedImage[] | null> {
-		if (attachments.length > 0 && !this.objectStore) return null;
 		const attachedImages: AttachedImage[] = [];
 		for (const { imageId, altText } of attachments) {
 			const image = await this.images.attach(new ObjectId(imageId), uploaderId, placement, session);
