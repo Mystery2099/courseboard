@@ -183,8 +183,10 @@ export class ComposerImageUploads {
 		return this.images.flatMap((image) => image.toAttachment() ?? []);
 	}
 
+	/** Ends a wait at once, so its caller settles before anyone can send again. */
 	cancelWaiting(): void {
 		this.sendAttempt++;
 		this.isSending = false;
+		this.notifyRemoval();
 	}
 }
