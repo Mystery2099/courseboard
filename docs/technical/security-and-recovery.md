@@ -27,7 +27,7 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 
 ## Abuse and limits
 
-Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. I'm planning limits on invitation redemption, image uploads, and creating posts, replies, and reports, plus the size limits already in the spec: bounded request bodies, Markdown length, two images per post or reply, 8 MB and 24 megapixels per upload, 2 MB per stored image, and 512 KB per JSON request or form. Image uploads are limited to 30 an hour per person. At most four uploads are received or waiting at once, each body must arrive within a minute, calls to R2 give up after 30 seconds of silence, and the server decodes one at a time so two large images can't exhaust the instance's memory. Uploads left unpublished for a day are deleted in the background after later uploads, never in their way. Invitations already keep strangers out, which removes most of the spam risk.
+Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. I'm planning limits on invitation redemption, image uploads, and creating posts, replies, and reports, plus the size limits already in the spec: bounded request bodies, Markdown length, two images per post or reply, 8 MB and 24 megapixels per upload, 2 MB per stored image, and 512 KB per JSON request or form. Image uploads are limited to 30 an hour per person. At most four uploads are received or waiting at once, each body must arrive within a minute, calls to R2 give up after 30 seconds of silence, and the server decodes one at a time so two large images can't exhaust the instance's memory. Uploads left unpublished for a day are deleted in the background every hour and after each upload, never in its way. Invitations already keep strangers out, which removes most of the spam risk.
 
 Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swept so it stays bounded. An author can store 30 mentions an hour, and 5 of the same person; a mention over either limit stays plain text and the post or reply is still saved, so a queued reply can't fail because of one. Each author can send one person one live notice every 10 minutes. A restart resets the counts, which only loosens the limits briefly.
 
@@ -57,7 +57,19 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
 mongorestore --uri "$MONGODB_URI" --gzip --archive=backup-YYYY-MM-DD.gz --drop
 ```
 
-The app recreates its indexes on startup. **I'll test a restore at least once** before the demonstration, because an untested backup isn't much of a plan.
+The app recreates its indexes on startup. Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. Before images are uploaded again, I'll remove the R2 variables in Render so uploads are off while posts and replies keep working, then:
+
+1. List the bucket's keys, for example with `aws s3 ls "s3://$R2_BUCKET_NAME/images/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"`, and delete every object whose ID has no record in `images`.
+2. Rebuild the counter from the records that remain, in `mongosh`:
+
+   ```js
+   const [total] = db.images.aggregate([{ $group: { _id: null, bytes: { $sum: '$byteSize' } } }]).toArray();
+   db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
+   ```
+
+3. Put the R2 variables back.
+
+**I'll test a restore at least once** before the demonstration, because an untested backup isn't much of a plan.
 
 ### What could go wrong
 

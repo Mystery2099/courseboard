@@ -55,12 +55,16 @@ export class R2ImageObjectStore implements ImageObjectStore {
 		await this.client.send(new DeleteObjectCommand({ Bucket: this.bucketName, Key: objectKey }));
 	}
 
-	/** Null unless every R2 variable is set; uploads are then turned off. */
+	/**
+	 * Null unless every R2 variable is set; uploads are then turned off. A partial setup only logs,
+	 * since posts and replies load this store and must keep working without images.
+	 */
 	static fromEnvironment(): R2ImageObjectStore | null {
 		const settings = [R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME];
 		if (settings.every((setting) => !setting)) return null;
 		if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
-			throw new Error('Set every R2 variable, or none of them to turn image uploads off.');
+			console.error('Image uploads are off: set every R2 variable, or none of them.');
+			return null;
 		}
 		const client = new S3Client({
 			region: 'auto',

@@ -161,6 +161,14 @@ export class ImageService {
 		return this.objectStore.get(image.objectKey);
 	}
 
+	/** Sweeps now and every hour after, so abandoned uploads go even when nobody uploads again. */
+	startSweeping(): void {
+		if (!this.objectStore) return;
+		void this.sweepAbandonedUploads();
+		// Unreferenced, so the timer never keeps the process alive on its own.
+		setInterval(() => void this.sweepAbandonedUploads(), HOUR_IN_MILLISECONDS).unref();
+	}
+
 	/**
 	 * Deletes a batch of uploads nobody published within a day. Runs one sweep at a time; a call
 	 * during a sweep waits for it instead of starting another.

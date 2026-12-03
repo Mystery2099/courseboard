@@ -126,7 +126,7 @@ The username sits beside the id so a thread renders mention links without a look
 
 ## Edge cases we shouldn't ignore
 
-A student might take the same course twice or change a status from Planning to Taking to Took. Two institutions can have identically named courses; there may also be cross-listed classes. The [product spec](../product/product-spec.md) now settles deleted accounts, removed posts, and review snapshots when a history entry changes. We still need to decide how abandoned uploads get cleaned up. Losing moderator permission takes effect on the next request, since every lock checks the assignment; an open page keeps showing the button until it reloads.
+A student might take the same course twice or change a status from Planning to Taking to Took. Two institutions can have identically named courses; there may also be cross-listed classes. The [product spec](../product/product-spec.md) now settles deleted accounts, removed posts, and review snapshots when a history entry changes. Uploads nobody publishes within a day are deleted by a sweep that runs every hour and after each upload, bytes first and then the record, so a failed deletion is retried. Losing moderator permission takes effect on the next request, since every lock checks the assignment; an open page keeps showing the button until it reloads.
 
 ## What I want to show Professor Enke
 
