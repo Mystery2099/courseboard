@@ -118,6 +118,8 @@
 		const form = event.currentTarget as HTMLFormElement;
 		const isKeyboardSend = !wasSendClickedByPointer;
 		wasSendClickedByPointer = false;
+		// A shortcut pressed again during a send is ignored, so it can't clear that send's flag.
+		if (imageUploads.isSending) return;
 		isWaitingForUploads = true;
 		const result = await submitReply(draft, imageUploads, onSubmit).finally(
 			() => (isWaitingForUploads = false)
