@@ -19,5 +19,25 @@ export const variables = defineEnvVars({
 	BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID: {
 		schema: z.string().startsWith('user_').optional(),
 		description: 'Clerk user ID that is admitted as the first administrator without an invitation.'
+	},
+	R2_ACCOUNT_ID: {
+		schema: z
+			.string()
+			.regex(/^[a-f0-9]{32}$/)
+			.optional(),
+		description:
+			'Cloudflare account ID of the R2 bucket that stores image bytes. Leave every R2 variable unset to turn image uploads off.'
+	},
+	R2_ACCESS_KEY_ID: {
+		schema: z.string().min(1).optional(),
+		description: 'Access key ID of an R2 API token limited to the image bucket.'
+	},
+	R2_SECRET_ACCESS_KEY: {
+		schema: z.string().min(1).optional(),
+		description: 'Secret access key of that R2 API token.'
+	},
+	R2_BUCKET_NAME: {
+		schema: z.string().min(3).optional(),
+		description: 'Private R2 bucket used only for images.'
 	}
 });

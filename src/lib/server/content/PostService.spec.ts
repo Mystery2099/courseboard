@@ -13,6 +13,9 @@ import { PostRepository } from './PostRepository.ts';
 import { PostService } from './PostService.ts';
 import { ReplyRepository } from './ReplyRepository.ts';
 import { ReviewRepository } from './ReviewRepository.ts';
+import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
+import { ImageRepository } from '#lib/server/media/ImageRepository.ts';
+import { ImageService } from '#lib/server/media/ImageService.ts';
 
 const profile = {
 	username: 'alex_m',
@@ -89,7 +92,8 @@ function createService(storedPost: PostDetail | null = question) {
 			courses,
 			events,
 			moderation,
-			createMentionService(events)
+			createMentionService(events),
+			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1))
 		),
 		posts,
 		replies,

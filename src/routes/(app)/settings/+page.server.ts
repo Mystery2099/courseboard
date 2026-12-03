@@ -9,6 +9,7 @@ import { AccessGuard } from '#lib/server/access/AccessGuard.ts';
 import { userProfileService } from '#lib/server/users/UserProfileService.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { FormActionBody } from '#lib/server/http/FormActionBody.ts';
 
 const ONBOARDING_REQUIRED: ErrorCode = 'onboarding-required';
 const INVALID_INPUT: ErrorCode = 'invalid-input';
@@ -38,7 +39,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
 	updateDisplayName: async ({ locals, request }) => {
 		const user = AccessGuard.requireAdmittedUser(locals);
-		const displayName = String((await request.formData()).get('displayName') ?? '');
+		const displayName = String((await FormActionBody.read(request)).get('displayName') ?? '');
 		const parsed = updateProfileSchema.safeParse({ displayName });
 		if (!parsed.success) {
 			const issueCode = z.flattenError(parsed.error).fieldErrors.displayName?.[0];
@@ -53,7 +54,7 @@ export const actions: Actions = {
 		const user = AccessGuard.requireAdmittedUser(locals);
 		const submitted = z
 			.enum(['true', 'false'])
-			.safeParse((await request.formData()).get('isPrimaryInstitutionHidden'));
+			.safeParse((await FormActionBody.read(request)).get('isPrimaryInstitutionHidden'));
 		if (!submitted.success) {
 			return fail(400, { institutionVisibilityError: INVALID_INPUT });
 		}

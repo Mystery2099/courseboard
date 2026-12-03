@@ -84,9 +84,9 @@ Use basic Markdown input with formatting help, without a toolbar or preview. Ren
 
 ## Image uploads
 
-Allow two images per top-level post, not replies. Accept JPEG, PNG, and WebP, at most 2 MB per image after processing, with a 100 MB application-wide stored-image quota. Validate on the server, resize without cropping, preserve aspect ratio, and strip metadata. Keep screenshots and diagrams readable rather than maximizing compression. Define input byte and pixel limits before decoding. Browser compression is only a convenience.
+Allow two images per question, discussion, or reply; reviews may get them later. Accept JPEG, PNG, and WebP uploads up to 8 MB and 24 megapixels, checked before decoding, stored as WebP of at most 2 MB, with a 9.5 GB application-wide stored-image quota. Validate on the server, resize without cropping, preserve aspect ratio, and strip metadata. Keep screenshots and diagrams readable rather than maximizing compression. Browser compression is only a convenience.
 
-Store image binaries separately from posts in MongoDB. Serve them through authenticated, authorized endpoints. Request alt text and show upload failures clearly. Media attached to removed content must not remain accessible through direct URLs.
+Keep image records in MongoDB and the bytes in a private Cloudflare R2 bucket. Serve them through authenticated, authorized endpoints. Require alt text and show upload failures clearly. Show attached images like image link previews. Media attached to removed content must not remain accessible through direct URLs. Uploads that no post or reply claims within a day are deleted.
 
 At the quota, existing content keeps working and new uploads fail clearly. Admins can inspect usage and use authorized deletion controls. Don't automatically delete published images.
 
@@ -118,6 +118,6 @@ Show same-account cached content while refreshing, with quiet refresh/error feed
 
 ## Hosting and design
 
-Host the app on Render Free and the database on Atlas Free, independently of my personal server. Keep Cloudflare for domain DNS. No payment method or overage billing. Use fictional demonstration people and content. Keep the hosted app usable for at least about one month, provisionally one month after grading, and document export/recovery and free-tier inactivity behavior.
+Host the app on Render Free and the database on Atlas Free, independently of my personal server. Keep Cloudflare for domain DNS and R2 image storage. No payment method or overage billing, except R2, which needs a payment method on file and bills reads and writes past its free monthly allowance; the app's image quota keeps storage inside the free tier. Use fictional demonstration people and content. Keep the hosted app usable for at least about one month, provisionally one month after grading, and document export/recovery and free-tier inactivity behavior.
 
 Build responsive, accessible core workflows and complete loading, error, empty, and permission states. The interface is available in English and Spanish, chosen from the browser's language or the language picker; posts and reviews appear in the language they were written in. Use the Pioneer visual direction, including its documented light/dark themes and typography. Historical Home, Experience, presence, toolbar/preview, Focus, split-pane, and command-palette designs are deferred or superseded.

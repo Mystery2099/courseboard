@@ -88,8 +88,8 @@ export class PostRepository {
 			.toArray();
 	}
 
-	async insert(post: PostDocument): Promise<void> {
-		await this.collection().insertOne(post);
+	async insert(post: PostDocument, session?: ClientSession): Promise<void> {
+		await this.collection().insertOne(post, { session });
 	}
 
 	/** One page of a space's posts, newest first by the chosen date, without their bodies. */
@@ -123,7 +123,7 @@ export class PostRepository {
 			.aggregate<PostDetail>([
 				{ $match: { _id: postId, ...VISIBLE_POST_FILTER } },
 				...ContentAuthorLookup.STAGES,
-				{ $project: { ...POST_SUMMARY_FIELDS, bodyMarkdown: 1, mentions: 1 } }
+				{ $project: { ...POST_SUMMARY_FIELDS, bodyMarkdown: 1, mentions: 1, images: 1 } }
 			])
 			.toArray();
 		return post ?? null;

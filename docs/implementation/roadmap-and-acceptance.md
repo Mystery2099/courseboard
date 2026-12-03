@@ -19,7 +19,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 - [x] Bootstrap the administrator and link MongoDB profiles through unique Clerk user IDs.
 - [ ] Prove a processed image upload and authorized retrieval through the hosted application.
 - [x] Use pnpm and verify MongoDB text search, Zod validation, and markdown-it rendering. *Search index plans, input validation tests, and Markdown checks are recorded in the verification log.*
-- [ ] Define image input byte and pixel limits and verify Sharp processing.
+- [x] Define image input byte and pixel limits and verify Sharp processing. *8 MB and 24 megapixels, checked before decoding; output is WebP up to 2048 px. See the verification log.*
 - [x] Build invitations as the first feature on the client/server structure: HTTP endpoints, application services, and repositories, with web pages calling the same services. Services and route handlers have tests; the hosted checks above still apply.
 
 ## Stage 1: finish one course workflow
@@ -44,10 +44,10 @@ The [verification log](verification-log.md) records the evidence and distinguish
 ## Stage 3: content safety and realtime
 
 - [x] Implement safe Markdown rendering, formatting help, and account-isolated local drafts without a toolbar or preview. *Rendering and formatting help are built with markdown-it. Drafts are kept in local storage per account for the reply bar, inline replies, and new posts.*
-- [ ] Implement two-image post attachments, server validation/processing, metadata stripping, authorized delivery, and atomic quota enforcement.
+- [x] Implement two-image post attachments, server validation/processing, metadata stripping, authorized delivery, and atomic quota enforcement. *Questions, discussions, and replies; reviews and an admin view of image usage are deferred.*
 - [x] Let administrators assign course moderators who can lock and unlock threads in their assigned courses. *Checked through the page and API, including a refused lock in another course.*
 - [ ] Implement reports, restoration, audit records, and active socket disconnection on suspension. *Moderators and administrators can remove posts, and administrators can suspend and reinstate members; removed posts keep who removed them and when.*
-- [ ] Rate-limit invitation redemption, image uploads, and creating posts, replies, and reports.
+- [ ] Rate-limit invitation redemption, image uploads, and creating posts, replies, and reports. *Image uploads are limited to 30 an hour per person.*
 - [ ] Implement administrator-managed profanity terms/exceptions and code exemptions.
 - [x] Publish persisted changes through Socket.IO WebSockets, show new-item notices, and refetch on reconnect. *Local checks covered posts, reviews, replies, reactions, and thread locks. New replies appear immediately at the end of a thread when the reader is there and no control has focus.*
 - [ ] Verify on the deployed site that two signed-in accounts see each other's new posts and replies.

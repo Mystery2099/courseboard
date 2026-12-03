@@ -20,6 +20,9 @@ services:
         value: x-forwarded-proto
       - key: MONGODB_DATABASE_NAME
         value: academic_platform
+      # Image uploads are up to 8 MB; the image endpoint enforces that limit itself.
+      - key: BODY_SIZE_LIMIT
+        value: 9M
       # Secrets are entered in the Render dashboard, never committed.
       - key: MONGODB_URI
         sync: false
@@ -28,4 +31,13 @@ services:
       - key: PUBLIC_CLERK_PUBLISHABLE_KEY
         sync: false
       - key: BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID
+        sync: false
+      # Private R2 bucket for image bytes; without all four, image uploads are off.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
         sync: false

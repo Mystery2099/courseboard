@@ -7,11 +7,13 @@ import { admissionService } from '#lib/server/admission/AdmissionService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { RealtimeGateway } from '#lib/server/realtime/RealtimeGateway.ts';
+import { imageService } from '#lib/server/media/ImageService.ts';
 
 export const init: ServerInit = () => {
 	mongoClientProvider.initialize();
 	DatabaseIndexInitializer.ensureIndexesInBackground();
 	RealtimeGateway.registerIfAttached();
+	imageService.startSweeping();
 };
 
 /** Resolves the admitted application user for the Clerk session; routes enforce access. */

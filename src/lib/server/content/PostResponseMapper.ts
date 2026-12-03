@@ -1,4 +1,5 @@
 import type { PostDetailResponse, PostSummaryResponse } from '#lib/contracts/PostContract.ts';
+import { AttachedImageMapper } from '#lib/server/media/AttachedImage.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import type { PostDetail, PostSummary } from './Post.ts';
 
@@ -32,6 +33,7 @@ export class PostResponseMapper {
 			...PostResponseMapper.toSummaryResponse(post),
 			bodyMarkdown: post.bodyMarkdown,
 			mentionedUsernames: (post.mentions ?? []).map((mentioned) => mentioned.username),
+			images: AttachedImageMapper.toResponses(post.images),
 			acceptedReplyId: post.acceptedReplyId?.toHexString() ?? null,
 			viewerPermissions: {
 				canChooseAcceptedReply: post.kind === 'question' && isAuthor,

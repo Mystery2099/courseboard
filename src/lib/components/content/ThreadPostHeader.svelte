@@ -9,6 +9,7 @@
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import type { PostDetailResponse } from '#lib/contracts/PostContract.ts';
 	import type { ReactionCountResponse, ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
+	import AttachedImages from './AttachedImages.svelte';
 	import ContentByline from './ContentByline.svelte';
 	import MarkdownBody from './MarkdownBody.svelte';
 	import ReactionBar from './ReactionBar.svelte';
@@ -78,6 +79,7 @@
 		mentionedUsernames={post.mentionedUsernames}
 		topHeadingLevel={2}
 	/>
+	<AttachedImages class="mt-3" images={post.images} />
 	{#if reactions}
 		<div class="mt-3">
 			<ReactionBar {reactions} onToggle={onToggleReaction} />

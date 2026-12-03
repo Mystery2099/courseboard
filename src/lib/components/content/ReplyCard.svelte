@@ -9,6 +9,7 @@
 	import { longPress } from '#lib/client/gestures/LongPressGesture.ts';
 	import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
 	import type { ReactionCountResponse, ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
+	import AttachedImages from './AttachedImages.svelte';
 	import ContentByline from './ContentByline.svelte';
 	import MarkdownBody from './MarkdownBody.svelte';
 	import ReactionBar from './ReactionBar.svelte';
@@ -94,8 +95,9 @@
 			mentionedUsernames={reply.mentionedUsernames}
 			topHeadingLevel={3}
 		/>
+		<AttachedImages class="col-span-2 row-start-3 mt-3" images={reply.images} />
 		<div
-			class="col-span-2 row-start-3 mt-2 flex flex-wrap items-center gap-2 text-sm tablet:col-span-1 tablet:col-start-2 tablet:row-start-1 tablet:mt-0 tablet:justify-end"
+			class="col-span-2 row-start-4 mt-2 flex flex-wrap items-center gap-2 text-sm tablet:col-span-1 tablet:col-start-2 tablet:row-start-1 tablet:mt-0 tablet:justify-end"
 		>
 			{#if reactions}
 				<ReactionBar {reactions} onToggle={onToggleReaction} />

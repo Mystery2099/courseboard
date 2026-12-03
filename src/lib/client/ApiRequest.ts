@@ -29,6 +29,17 @@ export class ApiRequest {
 		return ApiRequest.send<Response>('DELETE', path);
 	}
 
+	/** Sends a file as the raw request body, typed by the file's own MIME type. */
+	static async upload<Response>(path: string, file: Blob): Promise<Response> {
+		const response = await fetch(path, {
+			method: 'POST',
+			headers: { 'content-type': file.type || 'application/octet-stream' },
+			body: file
+		});
+		if (!response.ok) throw await ApiRequest.toError(response);
+		return (await response.json()) as Response;
+	}
+
 	private static async send<Response>(
 		method: string,
 		path: string,

@@ -36,3 +36,6 @@ CLAUDE.md
 # Paraglide
 /src/lib/paraglide
 project.inlang/cache
+
+# Database backups include email addresses
+backup-*

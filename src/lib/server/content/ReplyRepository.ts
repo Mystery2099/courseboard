@@ -15,6 +15,7 @@ export class ReplyRepository {
 		bodyMarkdown: 1,
 		createdAt: 1,
 		mentions: 1,
+		images: 1,
 		author: 1
 	} as const;
 

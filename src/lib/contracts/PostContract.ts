@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MULTILINE_TEXT_PATTERN, objectIdSchema, timestampIdCursorSchema } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
+import { imageAttachmentsSchema, type AttachedImageResponse } from './ImageContract.ts';
 import type { ReviewData } from './ReviewContract.ts';
 
 /** Questions and discussions use the general composer; reviews have their own publishing rules. */
@@ -65,10 +66,11 @@ function bodySchema(maxLength: number) {
 export const createPostSchema = z.object({
 	kind: z.enum(THREAD_KINDS),
 	title: titleSchema,
-	bodyMarkdown: bodySchema(POST_BODY_MAX_LENGTH)
+	bodyMarkdown: bodySchema(POST_BODY_MAX_LENGTH),
+	images: imageAttachmentsSchema
 });
 
-export type CreatePostRequest = z.infer<typeof createPostSchema>;
+export type CreatePostRequest = z.input<typeof createPostSchema>;
 
 export const postListQuerySchema = z
 	.object({
@@ -106,7 +108,8 @@ export const createReplySchema = z.object({
 	/** A top-level reply of the same post. Replies nest one level, so a nested reply can't be a parent. */
 	parentReplyId: objectIdSchema.nullable().default(null),
 	/** Chosen once per reply by the client and reused on Retry, so a retry never stores a duplicate. */
-	submissionId: z.uuid()
+	submissionId: z.uuid(),
+	images: imageAttachmentsSchema
 });
 
 export type CreateReplyRequest = z.input<typeof createReplySchema>;
@@ -149,6 +152,7 @@ export interface PostDetailResponse extends PostSummaryResponse {
 	bodyMarkdown: string;
 	/** The `@username` mentions the server confirmed, which the body links to profiles. */
 	mentionedUsernames: string[];
+	images: AttachedImageResponse[];
 	acceptedReplyId: string | null;
 	/** What the caller may do here, so the client shows only controls the server will accept. */
 	viewerPermissions: {
@@ -167,6 +171,7 @@ export interface ReplyResponse {
 	bodyMarkdown: string;
 	/** The `@username` mentions the server confirmed, which the body links to profiles. */
 	mentionedUsernames: string[];
+	images: AttachedImageResponse[];
 	createdAt: string;
 }
 
@@ -187,13 +192,16 @@ export interface ReplyListResponse {
 }
 
 export type PostCreationResult =
-	{ kind: 'created'; post: PostDetailResponse } | { kind: 'course-not-found' };
+	| { kind: 'created'; post: PostDetailResponse }
+	| { kind: 'course-not-found' }
+	| { kind: 'image-unavailable' };
 
 export type ReplyCreationResult =
 	| { kind: 'created'; reply: ReplyResponse }
 	| { kind: 'post-not-found' }
 	| { kind: 'post-locked' }
-	| { kind: 'parent-reply-unavailable' };
+	| { kind: 'parent-reply-unavailable' }
+	| { kind: 'image-unavailable' };
 
 export type AcceptedReplyChangeResult =
 	| { kind: 'changed'; post: PostDetailResponse }

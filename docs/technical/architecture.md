@@ -87,10 +87,10 @@ Profile pages for other students live at `/users/{username}`. They show the pers
 | Method and path | Access | Result |
 | --- | --- | --- |
 | `GET /api/courses/{courseId}/posts?kind=…&filter=…&after=…` | Admitted user | One page of 20 posts without bodies, each with author, reply count, `hasAcceptedReply`, and `isLocked`. `kind` is `question`, `discussion`, or `review`; leaving it out lists all three, as Overview does. Reviews include their published participation and ratings. `filter` is `active` (default), `newest`, or `unanswered`; reviews can also use `lowest-workload` or `highest-workload`, and take `workload` (1 to 5) and `wouldTakeAgain` (`yes` or `no`). A workload order's cursor starts with the workload |
-| `POST /api/courses/{courseId}/posts` | Admitted user with a profile | JSON `{ kind, title, bodyMarkdown }`; creates only questions and discussions with status 201. Reviews use their own endpoint so eligibility can't be bypassed |
-| `GET /api/posts/{postId}` | Admitted user | The post with its body, `acceptedReplyId`, and `viewerPermissions` |
-| `GET /api/posts/{postId}/replies?after=…` | Admitted user | One page of 30 replies, oldest first |
-| `POST /api/posts/{postId}/replies` | Admitted user with a profile | JSON `{ bodyMarkdown, parentReplyId?, submissionId }`; returns the reply with status 201. 409 `post-locked` or `parent-reply-unavailable` |
+| `POST /api/courses/{courseId}/posts` | Admitted user with a profile | JSON `{ kind, title, bodyMarkdown, images? }`; creates only questions and discussions with status 201. `images` is up to two `{ imageId, altText }` from `POST /api/images`. Reviews use their own endpoint so eligibility can't be bypassed. 409 `image-unavailable` when an image isn't the caller's waiting upload |
+| `GET /api/posts/{postId}` | Admitted user | The post with its body, `images` (`{ id, altText, width, height }`), `acceptedReplyId`, and `viewerPermissions` |
+| `GET /api/posts/{postId}/replies?after=…` | Admitted user | One page of 30 replies, oldest first, each with its `images` |
+| `POST /api/posts/{postId}/replies` | Admitted user with a profile | JSON `{ bodyMarkdown, parentReplyId?, submissionId, images? }`; returns the reply with status 201. `images` works as on posts. 409 `post-locked`, `parent-reply-unavailable`, or `image-unavailable` |
 | `PUT /api/posts/{postId}/accepted-reply` | The question's author | JSON `{ replyId }`; chooses or replaces the accepted reply and returns the post. 409 on a discussion |
 | `DELETE /api/posts/{postId}/accepted-reply` | The question's author | No body; clears it and returns the post |
 | `PUT /api/posts/{postId}/lock` | The course's moderators and active administrators | JSON `{}`; locks the thread and returns the post. 403 `forbidden` for anyone else |
@@ -102,6 +102,8 @@ Profile pages for other students live at `/users/{username}`. They show the pers
 | `PUT` and `DELETE /api/posts/{postId}/replies/{replyId}/reactions/{emoji}` | Admitted user with a profile | The same for a reply. 404 `reply-not-found` for a reply of another post |
 | `GET /api/mentions?after=…` | Admitted user with a profile | One page of 20 posts and replies that mention the caller, newest first, each with course code, post kind and title, author, and a plain-text excerpt. Removed and deleted posts, and replies on them, are left out |
 | `GET /api/mentions/suggestions?prefix=…` | Admitted user with a profile | Up to six active, onboarded people whose username or a word of their display name starts with `prefix`, username matches first, never the caller. Feeds the `@` list in Markdown fields |
+| `POST /api/images` | Admitted user with a profile | The raw JPEG, PNG, or WebP bytes as the body, up to 8 MB; returns `{ id, width, height }` with status 201, stored as WebP and waiting for a post or reply. 408 for a body that took over a minute, 413 `image-too-large`, 415 `image-type-unsupported`, 422 `image-unreadable`, 429 `too-many-uploads` (30 an hour), 503 `image-uploads-busy` while four uploads are in progress or `image-uploads-disabled` without R2, 507 `image-storage-full` |
+| `GET /api/images/{imageId}` | Admitted user | The image as `image/webp`, read from R2 through the app. 404 `image-not-found` unless it is attached to a post, or a reply of a post, that can still be read |
 | `GET /api/courses/{courseId}/reviews` | Admitted user | Published-review statistics, the caller's `ownReviewId` or null, and their qualifying history attempts with only id, status, and term |
 | `POST /api/courses/{courseId}/reviews` | Admitted user with a profile and qualifying history | JSON `{ historyEntryId, acknowledgedStatus, acknowledgedTerm, disclosureAcknowledged: true, title, bodyMarkdown, workload, wouldTakeAgain }`; returns the review post with status 201. 409 `history-required` when the entry no longer qualifies or its status or term no longer match what was acknowledged, or `review-exists` |
 | `PUT /api/posts/{postId}/review` | Review author | JSON `{ title, bodyMarkdown, workload, wouldTakeAgain }`; returns the updated post. A missing, removed, or another author's review answers 404 |
@@ -134,10 +136,11 @@ SvelteKit server
   |-- MongoDB queries, writes, and review aggregations
   |-- image processing (Sharp) and authorized delivery
   `-- Socket.IO authentication, subscriptions, and events
-            |
-            v
-         MongoDB Atlas
-         (courses, histories, memberships, posts, replies, reports, images)
+            |                                   |
+            v                                   v
+         MongoDB Atlas                      Cloudflare R2
+         (courses, histories, memberships,  (image bytes, private,
+          posts, replies, reports, images)   read only by the server)
 ```
 
 I don't want Svelte components deciding whether a user can access somebody else's history, and I don't want WebSocket state becoming a second, competing database. The server validates changes and stores them, then sends clients the information they're allowed to see. If a client reconnects or misses an event, it can get the real state back from MongoDB. The [diagrams](diagrams.md) show the request checks, admission, and realtime write path in more detail, and the [MongoDB model](mongodb-model.md) covers collections, indexes, and queries.

@@ -26,6 +26,8 @@
 	} from '#lib/client/navigation/CourseChannel.ts';
 	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import { ReplySubmissionQueue } from '#lib/client/content/ReplySubmissionQueue.svelte.ts';
+	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import { onAccountChange } from '#lib/client/AccountChange.svelte.ts';
 	import { ComposerDraftTarget } from '#lib/client/content/ComposerDrafts.svelte.ts';
 	import { getAccountLocalData } from '#lib/client/AccountLocalData.ts';
 	import type { ReplyAction } from '#lib/client/content/ReplyAction.ts';
@@ -37,6 +39,7 @@
 		type ReplyResponse
 	} from '#lib/contracts/PostContract.ts';
 	import type { ThreadReactionsResponse } from '#lib/contracts/ReactionContract.ts';
+	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 	import { ThreadReactions } from '#lib/client/content/ThreadReactions.svelte.ts';
 	import PendingReplyCard from './PendingReplyCard.svelte';
 	import ReplyCard from './ReplyCard.svelte';
@@ -288,6 +291,22 @@
 	const branchReplyDraft = $derived(
 		replyTarget ? composerDrafts.open(replyDraftTarget(replyTarget.parentReplyId)) : null
 	);
+	// Images are shared the same way, but follow the reply being answered rather than its branch,
+	// so images chosen for one reply are never sent with another.
+	const threadReplyImages = new ComposerImageUploads();
+	const branchReplyImages = new ComposerImageUploads();
+	// Another account never sends images this one chose.
+	onAccountChange(accountLocalData, () => {
+		threadReplyImages.clear();
+		branchReplyImages.clear();
+	});
+	let branchReplyImagesTargetId: string | null = null;
+	$effect.pre(() => {
+		const replyId = replyTarget?.replyId ?? null;
+		if (replyId === branchReplyImagesTargetId) return;
+		branchReplyImagesTargetId = replyId;
+		branchReplyImages.clear();
+	});
 	let dockedReplyComposer = $state<ReturnType<typeof DockedReplyComposer> | null>(null);
 	let threadReplyComposer = $state<ReturnType<typeof ReplyComposer> | null>(null);
 	let threadReplyComposerContainer = $state<HTMLDivElement | null>(null);
@@ -351,8 +370,12 @@
 	}
 
 	/** Queues the reply, then brings its pending card into view without moving focus. */
-	async function sendReply(bodyMarkdown: string, parentReplyId: string | null) {
-		const submissionId = submissionQueue.submit(bodyMarkdown, parentReplyId);
+	async function sendReply(
+		bodyMarkdown: string,
+		images: ImageAttachment[],
+		parentReplyId: string | null
+	) {
+		const submissionId = submissionQueue.submit(bodyMarkdown, images, parentReplyId);
 		// A thread-level reply leaves any open reply to someone, and its draft, in place.
 		if (parentReplyId !== null) replyTarget = null;
 		await tick();
@@ -770,18 +793,25 @@
 						<PendingReplyCard
 							{pendingReply}
 							onRetry={() => submissionQueue.retry(pendingReply.submissionId)}
+							onRetryWithoutImages={() =>
+								submissionQueue.retryWithoutImages(pendingReply.submissionId)}
 							onDiscard={() => submissionQueue.discard(pendingReply.submissionId)}
 						/>
 					{/each}
 					{#if replyTarget?.parentReplyId === branch.reply.id && branchReplyDraft && !post.isLocked}
 						<div class="hidden desktop:block">
-							<ReplyComposer
-								bind:this={branchReplyComposer}
-								label={m.thread_reply_to({ name: replyTarget.authorName })}
-								draft={branchReplyDraft}
-								onSubmit={(bodyMarkdown) => sendReply(bodyMarkdown, branch.reply.id)}
-								onCancel={() => (replyTarget = null)}
-							/>
+							<!-- Answering another reply starts fresh, so a waiting send stays with its reply. -->
+							{#key replyTarget.replyId}
+								<ReplyComposer
+									bind:this={branchReplyComposer}
+									label={m.thread_reply_to({ name: replyTarget.authorName })}
+									draft={branchReplyDraft}
+									imageUploads={branchReplyImages}
+									onSubmit={(bodyMarkdown, images) =>
+										sendReply(bodyMarkdown, images, branch.reply.id)}
+									onCancel={() => (replyTarget = null)}
+								/>
+							{/key}
 						</div>
 					{/if}
 				</div>
@@ -814,6 +844,7 @@
 			<PendingReplyCard
 				{pendingReply}
 				onRetry={() => submissionQueue.retry(pendingReply.submissionId)}
+				onRetryWithoutImages={() => submissionQueue.retryWithoutImages(pendingReply.submissionId)}
 				onDiscard={() => submissionQueue.discard(pendingReply.submissionId)}
 			/>
 		{/each}
@@ -834,7 +865,8 @@
 				bind:this={threadReplyComposer}
 				label={m.thread_your_reply()}
 				draft={threadReplyDraft}
-				onSubmit={(bodyMarkdown) => sendReply(bodyMarkdown, null)}
+				imageUploads={threadReplyImages}
+				onSubmit={(bodyMarkdown, images) => sendReply(bodyMarkdown, images, null)}
 			/>
 		</div>
 	{/if}
@@ -845,7 +877,9 @@
 		bind:this={dockedReplyComposer}
 		replyTargetName={replyTarget?.authorName ?? null}
 		draft={branchReplyDraft ?? threadReplyDraft}
-		onSubmit={(bodyMarkdown) => sendReply(bodyMarkdown, replyTarget?.parentReplyId ?? null)}
+		imageUploads={replyTarget ? branchReplyImages : threadReplyImages}
+		onSubmit={(bodyMarkdown, images) =>
+			sendReply(bodyMarkdown, images, replyTarget?.parentReplyId ?? null)}
 		onClearReplyTarget={() => (replyTarget = null)}
 		onShowReplyTarget={(moveFocus) => replyTarget && revealReply(replyTarget.replyId, moveFocus)}
 	/>

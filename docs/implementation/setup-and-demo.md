@@ -120,7 +120,7 @@ db.moderatorAssignments.find(
 );
 ```
 
-Image attachments and content reports are still planned, so they aren't part of this demo.
+Content reports are still planned, so they aren't part of this demo.
 
 ## Running it yourself
 
@@ -151,8 +151,15 @@ Copy `.env.example` to `.env` and fill it in:
 | `MONGODB_URI` | MongoDB connection string, including credentials |
 | `MONGODB_DATABASE_NAME` | Database name; defaults to `academic_platform` |
 | `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID` | Optional. Clerk user ID of the first administrator (`user_…`) |
+| `BODY_SIZE_LIMIT` | `9M`, read by the built server only. adapter-node otherwise refuses bodies over 512 KB, which would turn away most image uploads |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Optional, all four or none. A private Cloudflare R2 bucket for image bytes and an API token limited to it. Without all four, image uploads are off; a partial set also logs an error |
 
-On Render, `render.yaml` sets the Node version, the database name, and `PROTOCOL_HEADER`. The Clerk keys, MongoDB URI, and bootstrap ID are entered in the Render dashboard.
+On Render, `render.yaml` sets the Node version, the database name, `PROTOCOL_HEADER`, and `BODY_SIZE_LIMIT` (9 MB, for image uploads). The Clerk keys, MongoDB URI, bootstrap ID, and R2 settings are entered in the Render dashboard.
+
+### Image storage
+
+1. In the Cloudflare dashboard, create a private R2 bucket used only for images, with the Standard storage class. Give each database its own bucket: local development against a local database uses a separate bucket (or none), so recovering one never touches the other's images.
+2. Under **R2 → API Tokens**, create a token with **Object Read & Write** on that bucket only, and copy its access key ID and secret into the R2 variables. The account ID is in the bucket's S3 endpoint.
 
 ### First administrator
 
@@ -179,6 +186,7 @@ Everything runs on free plans. Whether any provider has asked for a card is stil
 
 - **Render Free:** sleeps after about 15 minutes idle, with a cold start of up to a minute; 750 instance hours a month, enough for one service.
 - **MongoDB Atlas Free (M0):** 512 MB of storage and shared resources.
+- **Cloudflare R2 Free:** 10 GB of storage, 1 million writes and 10 million reads a month, and no download fees. The app stops accepting images at 9.5 GB, since R2 bills past the free tier instead of refusing.
 - **Clerk development instance:** a "Development mode" badge and a cap on users, far more than this class needs.
 
 Limits can change, so check the providers' pages before relying on these.

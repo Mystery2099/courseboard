@@ -21,13 +21,13 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 | Security misconfiguration | Secrets live in Render's dashboard and a local `.env` that git ignores. API writes require JSON and reject other origins, and API responses aren't cached. SvelteKit's built-in CSP support adds nonces to its scripts, and the response hook sets `X-Content-Type-Options`, `Referrer-Policy`, frame restrictions, `Permissions-Policy`, and HSTS | Done |
 | Vulnerable and outdated components | CI runs `pnpm audit` on production dependencies and fails on high-severity advisories. The lockfile pins exact versions | Done |
 | Identification and authentication failures | Clerk handles sign-up, required email verification, sessions, and brute-force protection on sign-in. Suspension denies requests and disconnects sockets. MFA is deferred because Clerk charges for it in production | Clerk done; suspension planned |
-| Software and data integrity failures | Render only deploys `master` after CI passes. Uploaded images are decoded and re-encoded by Sharp, which strips metadata, rather than stored as uploaded | CI done; images planned |
+| Software and data integrity failures | Render only deploys `master` after CI passes. Uploaded images are typed from their bytes, then decoded and re-encoded by Sharp, which strips metadata, rather than stored as uploaded | Done |
 | Logging and monitoring failures | Moderation actions record the actor, target, reason, and time. Render keeps application logs, and `/api/health` reports database reachability | Health check done; moderation log planned |
 | Server-side request forgery | The server never fetches URLs supplied by users, and Markdown can't embed external images | Done by design |
 
 ## Abuse and limits
 
-Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 100 MB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. I'm planning limits on invitation redemption, image uploads, and creating posts, replies, and reports, plus the size limits already in the spec: bounded request bodies, Markdown length, two images per post, and 2 MB per image. Invitations already keep strangers out, which removes most of the spam risk.
+Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. I'm planning limits on invitation redemption, image uploads, and creating posts, replies, and reports, plus the size limits already in the spec: bounded request bodies, Markdown length, two images per post or reply, 8 MB and 24 megapixels per upload, 2 MB per stored image, and 512 KB per JSON request or form. Image uploads are limited to 30 an hour per person. At most four uploads are received or waiting at once, each body must arrive within a minute, calls to R2 give up after 30 seconds of silence, and the server decodes one at a time so two large images can't exhaust the instance's memory. Uploads left unpublished for a day are deleted in the background every hour and after each upload, never in its way. Invitations already keep strangers out, which removes most of the spam risk.
 
 Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swept so it stays bounded. An author can store 30 mentions an hour, and 5 of the same person; a mention over either limit stays plain text and the post or reply is still saved, so a queued reply can't fail because of one. Each author can send one person one live notice every 10 minutes. A restart resets the counts, which only loosens the limits briefly.
 
@@ -37,26 +37,79 @@ Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swe
 
 | Data | Where it lives | Recovery |
 | --- | --- | --- |
-| Application data, including images | MongoDB Atlas Free | Regular `mongodump` exports, described below |
+| Application data, including image records | MongoDB Atlas Free | Regular `mongodump` exports, described below |
+| Image bytes | Private Cloudflare R2 bucket | Not backed up; R2 stores objects redundantly. A lost image shows as broken but leaves its post or reply intact |
 | Accounts and credentials | Clerk | Clerk manages its own storage; MongoDB profiles link to Clerk user IDs |
 | Code and configuration | GitHub | `render.yaml` and `.env.example` describe every setting |
 | Secrets | Render dashboard and my local `.env` | Also kept in my password manager so they can be re-entered or rotated |
 
-Atlas Free doesn't include automated cloud backups, so I'll export the database myself:
+Atlas Free doesn't include automated cloud backups, so I'll export the database myself. A dump taken while the app is writing can catch a post without its image record, so I'll first suspend the Render service and its previews and stop any local `pnpm dev`, the same as for a restore. `DB` is the app's database: the `MONGODB_DATABASE_NAME` set on Render, which `render.yaml` sets to `academic_platform`. I set it by hand rather than trusting the shell. Each backup is a folder named by database and UTC second, holding the archive and the document count of every collection, and a restore is checked against those counts. A run writes into its own temporary folder and renames it in one step once the dump has succeeded and the counts list `posts`. The rename fails if that backup already exists, so overlapping or failed runs never publish a mismatched pair. A leftover `.partial` folder is a failed run and can be deleted:
 
 ```sh
-mongodump --uri "$MONGODB_URI" --gzip --archive="backup-$(date +%F).gz"
+DB=academic_platform   # MONGODB_DATABASE_NAME on Render
+BACKUP="backup-$DB-$(date -u +%Y-%m-%dT%H%M%SZ)"
+WORK=$(mktemp -d "$BACKUP.partial.XXXXXX") \
+  && mongodump --uri "$MONGODB_URI" --db "$DB" --gzip --archive="$WORK/archive.gz" \
+  && mongosh "$MONGODB_URI" --quiet --eval "const d = db.getSiblingDB('$DB'); print(JSON.stringify(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()]))))" > "$WORK/counts.txt" \
+  && grep -q '"posts":' "$WORK/counts.txt" \
+  && mv -T "$WORK" "$BACKUP" && echo "saved $BACKUP"
 ```
 
 I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include email addresses. I'll keep the last few and delete the rest.
 
+Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. The restore and the cleanup below replace data and delete objects, so nothing may write while they run, and nothing is deleted from R2 until the restore is confirmed complete.
+
 To restore into the same cluster, or a new one if Atlas is unavailable:
 
-```sh
-mongorestore --uri "$MONGODB_URI" --gzip --archive=backup-YYYY-MM-DD.gz --drop
-```
+1. Stop everything that uses this database: suspend the Render service and its PR previews in the dashboard, stop any local `pnpm dev`, and don't push or open pull requests until step 6, since a new preview would be another writer. Confirm the bucket belongs to this database alone, since later steps delete objects.
+2. Name the archive, its database, and the target explicitly. `DB` must match `MONGODB_DATABASE_NAME` on Render, and the host list must name the cluster I mean. A usable counts file lists `posts`; without one, follow the note after step 6:
 
-The app recreates its indexes on startup. **I'll test a restore at least once** before the demonstration, because an untested backup isn't much of a plan.
+   ```sh
+   BACKUP=backup-academic_platform-YYYY-MM-DDTHHMMSSZ
+   ARCHIVE="$BACKUP/archive.gz"
+   COUNTS="$BACKUP/counts.txt"
+   DB=academic_platform   # MONGODB_DATABASE_NAME on Render
+   RESTORE_URI="mongodb+srv://…"   # the cluster being restored into
+   count_documents() { mongosh "$RESTORE_URI" --quiet --eval "const d = db.getSiblingDB('$1'); print(JSON.stringify(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()]))))"; }
+   grep -q '"posts":' "$COUNTS" && echo "counts usable" || echo "no usable counts: follow the note after step 6"
+   mongosh "$RESTORE_URI" --quiet --eval "db.hello().hosts"
+   ```
+
+3. Prove the archive restores before touching the live database: restore it into a new scratch database on the same cluster. Its name is random, and the check stops if the random part is missing or the name is already taken, so it never touches a database it didn't create. It passes only if the restore succeeds and every collection's count matches `$COUNTS`. A dry run isn't enough, since it never reads the documents. The cluster needs room for a second copy of the database; if it runs out, the check fails and nothing live has been touched. The scratch copy is dropped either way:
+
+   ```sh
+   CHECK_DB="restore_check_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+   echo "$CHECK_DB" | grep -Eqx 'restore_check_[0-9a-f]{16}' \
+     && mongosh "$RESTORE_URI" --quiet --eval "quit(db.getMongo().getDBNames().includes('$CHECK_DB') ? 1 : 0)" && {
+     mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --nsFrom "$DB.*" --nsTo "$CHECK_DB.*" --gzip --archive="$ARCHIVE" \
+       && count_documents "$CHECK_DB" | diff - "$COUNTS" && echo "archive verified"
+     mongosh "$RESTORE_URI" --quiet --eval "db.getSiblingDB('$CHECK_DB').dropDatabase()"
+   }
+   ```
+
+   Only after `archive verified`, empty the live database, so collections the backup doesn't have, such as `images` in a backup older than image uploads, don't survive, and restore it. Anything but `restore verified` means the live data is incomplete: keep everything suspended and run this block again until it passes:
+
+   ```sh
+   mongosh "$RESTORE_URI" --quiet --eval "db.getSiblingDB('$DB').dropDatabase()" \
+     && mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --gzip --archive="$ARCHIVE" \
+     && count_documents "$DB" | diff - "$COUNTS" && echo "restore verified"
+   ```
+
+4. Open `mongosh "$RESTORE_URI"`, run `use <DB>`, and delete the restored records of images nobody published: `db.images.deleteMany({ state: { $ne: 'attached' } })`. Their uploads were never sent with a post, so nothing is lost.
+5. List the bucket's keys, for example with `AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto aws s3 ls "s3://$R2_BUCKET_NAME/images/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"` (the AWS CLI reads only its own variable names), and delete every object whose ID has no record in `images`. Then delete every record whose object isn't in the listing, such as a published image removed after the backup; its post shows the image as unavailable either way. Finally, rebuild the counter from the records that remain, in the same `mongosh` session:
+
+   ```js
+   const [total] = db.images.aggregate([{ $group: { _id: null, bytes: { $sum: '$byteSize' } } }]).toArray();
+   db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
+   ```
+
+6. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
+
+An archive made before these steps, such as `backup-2026-11-08.gz`, has no counts file, and one whose counts file is empty or lacks `posts` can't be trusted either. Its restore can't be checked, so I set `ARCHIVE` to its file name instead of using `BACKUP`, and `DB` by hand as usual. I'll still restore it with steps 1 to 3, replacing each `diff` with reading `count_documents` and checking that the restore succeeded and the counts look plausible, and delete unpublished records as in step 4, but skip deleting anything from R2 in step 5 and only rebuild the counter. Objects left without a record then use space the counter doesn't see; I'll remove them by hand once the restored posts look right.
+
+The app recreates its indexes on startup.
+
+**I'll test a restore at least once** before the demonstration, because an untested backup isn't much of a plan.
 
 ### What could go wrong
 

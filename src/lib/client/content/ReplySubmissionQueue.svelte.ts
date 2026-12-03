@@ -1,6 +1,7 @@
 import { ApiRequestError } from '#lib/client/ApiRequest.ts';
 import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 import { m } from '#lib/paraglide/messages.js';
+import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
 import { PostApiClient } from './PostApiClient.ts';
 import type { UnconfirmedReply, UnconfirmedReplyStorage } from './UnconfirmedReplyStorage.ts';
@@ -9,16 +10,26 @@ export interface PendingReply {
 	submissionId: string;
 	parentReplyId: string | null;
 	bodyMarkdown: string;
+	images: ImageAttachment[];
 	status: 'sending' | 'failed';
 	errorMessage: string | null;
+	/** The server refused it because its images expired, so it can be sent without them. */
+	wereImagesUnavailable: boolean;
 }
 
 function toUnconfirmedReply(
 	pendingReply: PendingReply,
 	refusalMessage: string | null
 ): UnconfirmedReply {
-	const { submissionId, parentReplyId, bodyMarkdown } = pendingReply;
-	return { submissionId, parentReplyId, bodyMarkdown, refusalMessage };
+	const { submissionId, parentReplyId, bodyMarkdown, images, wereImagesUnavailable } = pendingReply;
+	return {
+		submissionId,
+		parentReplyId,
+		bodyMarkdown,
+		images,
+		refusalMessage,
+		wereImagesUnavailable
+	};
 }
 
 /**
@@ -58,14 +69,16 @@ export class ReplySubmissionQueue {
 	}
 
 	/** Queues a reply and returns its submission id. */
-	submit(bodyMarkdown: string, parentReplyId: string | null): string {
+	submit(bodyMarkdown: string, images: ImageAttachment[], parentReplyId: string | null): string {
 		const submissionId = crypto.randomUUID();
 		const pendingReply: PendingReply = {
 			submissionId,
 			parentReplyId,
 			bodyMarkdown,
+			images,
 			status: 'sending',
-			errorMessage: null
+			errorMessage: null,
+			wereImagesUnavailable: false
 		};
 		this.unconfirmedReplies.save(toUnconfirmedReply(pendingReply, null));
 		this.pendingReplies.push(pendingReply);
@@ -78,9 +91,18 @@ export class ReplySubmissionQueue {
 		if (!pendingReply || pendingReply.status === 'sending') return;
 		pendingReply.status = 'sending';
 		pendingReply.errorMessage = null;
+		pendingReply.wereImagesUnavailable = false;
 		// Choosing Retry overrides an earlier refusal, so an interrupted retry is sent again next visit.
 		this.unconfirmedReplies.update(toUnconfirmedReply(pendingReply, null));
 		void this.send(submissionId);
+	}
+
+	/** Sends a reply again without its images, for when they expired before it was stored. */
+	retryWithoutImages(submissionId: string): void {
+		const pendingReply = this.find(submissionId);
+		if (!pendingReply || pendingReply.status === 'sending') return;
+		pendingReply.images = [];
+		this.retry(submissionId);
 	}
 
 	discard(submissionId: string): void {
@@ -97,7 +119,8 @@ export class ReplySubmissionQueue {
 			const reply = await PostApiClient.createReply(this.postId, {
 				bodyMarkdown: pendingReply.bodyMarkdown,
 				parentReplyId: pendingReply.parentReplyId,
-				submissionId
+				submissionId,
+				images: pendingReply.images
 			});
 			this.storedReplies.push(reply);
 			this.discard(submissionId);
@@ -107,6 +130,8 @@ export class ReplySubmissionQueue {
 			pendingReply.errorMessage = describeRequestFailure(cause, m.error_unavailable);
 			// A refusal, unlike a lost connection, isn't sent again on its own the next visit.
 			const wasRefused = cause instanceof ApiRequestError && cause.status < 500;
+			pendingReply.wereImagesUnavailable =
+				cause instanceof ApiRequestError && cause.code === 'image-unavailable';
 			// Updates only, so a late failure can't bring back a reply discarded meanwhile in another view.
 			this.unconfirmedReplies.update(
 				toUnconfirmedReply(pendingReply, wasRefused ? pendingReply.errorMessage : null)

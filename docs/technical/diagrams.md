@@ -57,6 +57,7 @@ erDiagram
     POSTS ||--o{ REPLIES : has
     REPLIES |o--o{ REPLIES : "one level of nesting"
     POSTS ||--o{ IMAGES : "up to two"
+    REPLIES ||--o{ IMAGES : "up to two"
     USERS ||--o{ REPORTS : files
     SPACES ||--o{ REPORTS : "scoped to"
     USERS ||--o{ MODERATOR_ASSIGNMENTS : holds
