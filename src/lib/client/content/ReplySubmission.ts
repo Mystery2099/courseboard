@@ -1,16 +1,40 @@
 import { describeValidationIssue } from '#lib/client/ErrorPresentation.ts';
+import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 import { createReplySchema } from '#lib/contracts/PostContract.ts';
 import type { ComposerDraft } from './ComposerDrafts.svelte.ts';
+import type { ComposerImageUploads } from './ComposerImageUploads.svelte.ts';
 
-export type ReplyBodySubmission =
-	{ isValid: true; bodyMarkdown: string } | { isValid: false; errorMessage: string };
+export type ReplySubmissionResult =
+	| { kind: 'sent' }
+	| { kind: 'invalid-body'; errorMessage: string }
+	| { kind: 'invalid-images' }
+	/** Uploads are still running from an earlier press, one failed, or the wait was cancelled. */
+	| { kind: 'not-sent' };
 
-/** Checks a draft's text as a reply. A valid reply is taken from the draft, which then clears. */
-export function takeReplyBody(draft: ComposerDraft): ReplyBodySubmission {
-	const parsed = createReplySchema.shape.bodyMarkdown.safeParse(draft.bodyMarkdown);
-	if (!parsed.success) {
-		return { isValid: false, errorMessage: describeValidationIssue(parsed.error.issues[0]) };
+/**
+ * Checks a reply's text and image descriptions, waits for its uploads, then hands it to `send`.
+ * The text is taken when Send is pressed, so anything typed while uploads finish stays in the draft.
+ */
+export async function submitReply(
+	draft: ComposerDraft,
+	uploads: ComposerImageUploads,
+	send: (bodyMarkdown: string, images: ImageAttachment[]) => void
+): Promise<ReplySubmissionResult> {
+	if (uploads.isWaitingToSend) return { kind: 'not-sent' };
+	const submittedText = draft.bodyMarkdown;
+	const parsedBody = createReplySchema.shape.bodyMarkdown.safeParse(submittedText);
+	const isAltTextValid = uploads.checkAltText();
+	if (!parsedBody.success) {
+		return {
+			kind: 'invalid-body',
+			errorMessage: describeValidationIssue(parsedBody.error.issues[0])
+		};
 	}
-	draft.clearIfUnchanged({ title: '', bodyMarkdown: draft.bodyMarkdown });
-	return { isValid: true, bodyMarkdown: parsed.data };
+	if (!isAltTextValid) return { kind: 'invalid-images' };
+	const images = await uploads.waitForAttachments();
+	if (!images) return { kind: 'not-sent' };
+	draft.clearIfUnchanged({ title: '', bodyMarkdown: submittedText });
+	uploads.clear();
+	send(parsedBody.data, images);
+	return { kind: 'sent' };
 }

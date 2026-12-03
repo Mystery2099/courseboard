@@ -4,6 +4,7 @@
 	import ArrowUp from 'lucide-svelte/icons/arrow-up';
 	import CaseSensitive from 'lucide-svelte/icons/case-sensitive';
 	import CornerUpLeft from 'lucide-svelte/icons/corner-up-left';
+	import ImagePlus from 'lucide-svelte/icons/image-plus';
 	import X from 'lucide-svelte/icons/x';
 	import { REPLY_BODY_MAX_LENGTH } from '#lib/contracts/PostContract.ts';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
@@ -11,7 +12,12 @@
 	import { stayAboveOnScreenKeyboard } from '#lib/client/navigation/OnScreenKeyboardInset.ts';
 	import { getPhoneDock } from '#lib/client/navigation/PhoneDock.svelte.ts';
 	import type { ComposerDraft } from '#lib/client/content/ComposerDrafts.svelte.ts';
-	import { takeReplyBody } from '#lib/client/content/ReplyBodySubmission.ts';
+	import { submitReply } from '#lib/client/content/ReplySubmission.ts';
+	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
+	import { focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
+	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
+	import ComposerImagePicker from './ComposerImagePicker.svelte';
 	import MentionSuggestions from './MentionSuggestions.svelte';
 
 	const MAXIMUM_FIELD_HEIGHT_PX = 128;
@@ -29,7 +35,7 @@
 		replyTargetName: string | null;
 		/** The draft for whichever reply the bar is writing, so changing target swaps the text. */
 		draft: ComposerDraft;
-		onSubmit: (bodyMarkdown: string) => void;
+		onSubmit: (bodyMarkdown: string, images: ImageAttachment[]) => void;
 		onClearReplyTarget: () => void;
 		/** Shows the reply being answered, moving focus to it unless the field should keep it. */
 		onShowReplyTarget: (moveFocus: boolean) => void;
@@ -41,6 +47,8 @@
 	let errorMessage = $state<string | null>(null);
 	let isFormattingHelpOpen = $state(false);
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
+	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
+	const imageUploads = new ComposerImageUploads();
 	let barHeight = $state(64);
 	/** Whether the last Send click came from a pointer; keyboard clicks have no click count. */
 	let wasSendClickedByPointer = false;
@@ -74,11 +82,14 @@
 		fitFieldHeight();
 	});
 
-	// An error about one reply's text doesn't apply once the bar switches to another's.
+	// An error about one reply's text doesn't apply once the bar switches to another's, and a reply
+	// waiting for its uploads isn't sent to a different target.
 	$effect.pre(() => {
 		void draft;
 		errorMessage = null;
+		imageUploads.cancelWaiting();
 	});
+	$effect(() => () => imageUploads.cancelWaiting());
 
 	// A keyboard opening or the phone turning changes the visible height, and with it the cap.
 	$effect(() => {
@@ -95,18 +106,16 @@
 		return () => root.style.removeProperty('--docked-reply-composer-height');
 	});
 
-	function submit(event: SubmitEvent) {
+	async function submit(event: SubmitEvent) {
 		event.preventDefault();
+		const form = event.currentTarget as HTMLFormElement;
 		const isKeyboardSend = !wasSendClickedByPointer;
 		wasSendClickedByPointer = false;
-		const submission = takeReplyBody(draft);
-		if (!submission.isValid) {
-			errorMessage = submission.errorMessage;
-			bodyField?.focus();
-			return;
-		}
-		errorMessage = null;
-		onSubmit(submission.bodyMarkdown);
+		const result = await submitReply(draft, imageUploads, onSubmit);
+		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
+		if (result.kind === 'invalid-body') bodyField?.focus();
+		if (result.kind === 'invalid-images') void focusFirstInvalidField(form);
+		if (result.kind !== 'sent') return;
 		// Send pressed from a keyboard keeps focus; return it to the field. A tap leaves focus where
 		// it was, so a phone keyboard the reader closed stays closed.
 		if (isKeyboardSend && document.activeElement !== bodyField) {
@@ -150,6 +159,7 @@
 		novalidate
 		{@attach submitFormOnShortcut}
 		{@attach stayAboveOnScreenKeyboard}
+		{@attach acceptPastedAndDroppedImages(imageUploads)}
 	>
 		<div class="relative mx-auto max-w-3xl">
 			<MentionSuggestions field={bodyField} placement="above" />
@@ -188,6 +198,9 @@
 			{#if errorMessage}
 				<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>
 			{/if}
+			<div class="max-h-[30vh] overflow-y-auto has-[fieldset]:mb-2">
+				<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
+			</div>
 			<div class="flex items-end gap-1">
 				<Button
 					variant="ghost"
@@ -198,6 +211,14 @@
 					onmousedown={keepFieldFocused}
 					onclick={() => (isFormattingHelpOpen = !isFormattingHelpOpen)}
 					><CaseSensitive size={22} /></Button
+				>
+				<Button
+					variant="ghost"
+					size="icon"
+					aria-label={m.composer_add_image()}
+					disabled={!imageUploads.canAddMore}
+					onmousedown={keepFieldFocused}
+					onclick={() => imagePicker?.chooseFiles()}><ImagePlus size={22} /></Button
 				>
 				<label for={fieldId} class="sr-only">{fieldLabel}</label>
 				<textarea
@@ -217,7 +238,10 @@
 					variant="filled"
 					size="icon"
 					type="submit"
-					aria-label={m.thread_send_reply()}
+					disabled={imageUploads.isWaitingToSend}
+					aria-label={imageUploads.isWaitingToSend
+						? m.composer_image_uploading()
+						: m.thread_send_reply()}
 					onmousedown={keepFieldFocused}
 					onclick={(event) => (wasSendClickedByPointer = event.detail > 0)}
 					><ArrowUp size={22} /></Button

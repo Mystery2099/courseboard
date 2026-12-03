@@ -10,6 +10,8 @@ import {
 	type ReplyResponse
 } from '#lib/contracts/PostContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { AttachedImageMapper, ImageUnavailableError } from '#lib/server/media/AttachedImage.ts';
+import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -31,7 +33,8 @@ export class ReplyService {
 		private readonly replies: ReplyRepository,
 		private readonly posts: PostRepository,
 		private readonly events: ContentEventPublisher,
-		private readonly mentions: MentionService
+		private readonly mentions: MentionService,
+		private readonly images: ImageService
 	) {}
 
 	/** Returns null when the post doesn't exist or the id is malformed. */
@@ -110,7 +113,9 @@ export class ReplyService {
 
 		const post = await this.posts.findById(postObjectId);
 		if (!post) return { kind: 'post-not-found' };
-		if (post.lockedAt) return this.refuseLockedUnlessStored(authorId, request.submissionId);
+		if (post.lockedAt) {
+			return this.refuseUnlessStored(authorId, request.submissionId, { kind: 'post-locked' });
+		}
 
 		const parentReplyId = request.parentReplyId ? new ObjectId(request.parentReplyId) : null;
 		if (parentReplyId) {
@@ -137,12 +142,31 @@ export class ReplyService {
 		try {
 			const wasStored = await session.withTransaction(async () => {
 				if (!(await this.posts.recordReply(postObjectId, reply.createdAt, session))) return false;
+				if (request.images.length > 0) {
+					const images = await this.images.attachImages(
+						request.images,
+						authorId,
+						{ postId: postObjectId, replyId: reply._id },
+						session
+					);
+					// Throwing aborts the transaction, so no image stays claimed without its reply.
+					if (!images) throw new ImageUnavailableError();
+					reply.images = images;
+				}
 				await this.replies.insert(reply, session);
 				return true;
 			});
 			// The post was locked or removed after the check above.
-			if (!wasStored) return this.refuseLockedUnlessStored(authorId, request.submissionId);
+			if (!wasStored) {
+				return this.refuseUnlessStored(authorId, request.submissionId, { kind: 'post-locked' });
+			}
 		} catch (cause) {
+			// A concurrent request with the same submission may have claimed the images with its reply.
+			if (cause instanceof ImageUnavailableError) {
+				return this.refuseUnlessStored(authorId, request.submissionId, {
+					kind: 'image-unavailable'
+				});
+			}
 			if (!MongoErrorClassifier.isDuplicateKeyError(cause)) {
 				throw cause;
 			}
@@ -172,17 +196,16 @@ export class ReplyService {
 	}
 
 	/**
-	 * A concurrent request with the same submission may have stored the reply just before the lock,
-	 * so look once more before telling the client it wasn't sent.
+	 * A concurrent request with the same submission may have stored the reply just before the
+	 * refusal, so look once more before telling the client it wasn't sent.
 	 */
-	private async refuseLockedUnlessStored(
+	private async refuseUnlessStored(
 		authorId: ObjectId,
-		submissionId: string
+		submissionId: string,
+		refusal: ReplyCreationResult
 	): Promise<ReplyCreationResult> {
 		const stored = await this.replies.findBySubmission(authorId, submissionId);
-		return stored
-			? { kind: 'created', reply: ReplyService.toResponse(stored) }
-			: { kind: 'post-locked' };
+		return stored ? { kind: 'created', reply: ReplyService.toResponse(stored) } : refusal;
 	}
 
 	private static toResponse(reply: ReplyWithAuthor): ReplyResponse {
@@ -193,6 +216,7 @@ export class ReplyService {
 			author: reply.author,
 			bodyMarkdown: reply.bodyMarkdown,
 			mentionedUsernames: (reply.mentions ?? []).map((mentioned) => mentioned.username),
+			images: AttachedImageMapper.toResponses(reply.images),
 			createdAt: reply.createdAt.toISOString()
 		};
 	}
@@ -202,5 +226,6 @@ export const replyService = new ReplyService(
 	replyRepository,
 	postRepository,
 	contentEventPublisher,
-	mentionService
+	mentionService,
+	imageService
 );

@@ -3,6 +3,9 @@ import { ObjectId, type ClientSession } from 'mongodb';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
+import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
+import { ImageRepository } from '#lib/server/media/ImageRepository.ts';
+import { ImageService } from '#lib/server/media/ImageService.ts';
 import { MentionRepository } from '#lib/server/mentions/MentionRepository.ts';
 import { MentionService } from '#lib/server/mentions/MentionService.ts';
 import { ApplicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
@@ -78,7 +81,13 @@ function createService(storedPost: PostDetail | null = post) {
 	const insert = vi.spyOn(replies, 'insert').mockResolvedValue();
 	const events = createEventPublisher();
 	return {
-		service: new ReplyService(replies, posts, events, createMentionService(events)),
+		service: new ReplyService(
+			replies,
+			posts,
+			events,
+			createMentionService(events),
+			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1))
+		),
 		replies,
 		recordReply,
 		insert,

@@ -5,12 +5,12 @@
 	import MentionSuggestions from './MentionSuggestions.svelte';
 	import ComposerImagePicker from './ComposerImagePicker.svelte';
 	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import {
-		describeErrorCode,
 		describeFieldIssues,
 		describeRequestFailure,
 		focusFirstInvalidField
@@ -52,27 +52,11 @@
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	// Uploaded images aren't part of the saved draft, so they stay with this dialog.
 	const imageUploads = new ComposerImageUploads();
-	let altTextErrors = $state<Record<string, string | undefined>>({});
-	let isWaitingForImages = $state(false);
-	let hasFailedImages = $state(false);
-	let isDraggingFiles = $state(false);
 
-	// Images can be pasted or dropped anywhere in the form, as in chat apps.
-	function pasteImages(event: ClipboardEvent) {
-		if (imageUploads.addFromTransfer(event.clipboardData)) event.preventDefault();
-	}
-
-	function showDropTarget(event: DragEvent) {
-		if (!event.dataTransfer?.types.includes('Files')) return;
-		event.preventDefault();
-		isDraggingFiles = true;
-	}
-
-	function dropImages(event: DragEvent) {
-		event.preventDefault();
-		isDraggingFiles = false;
-		imageUploads.addFromTransfer(event.dataTransfer);
-	}
+	// Closing the dialog cancels a post still waiting for its uploads.
+	$effect(() => {
+		if (!open) imageUploads.cancelWaiting();
+	});
 
 	interface PublishRequest {
 		request: CreatePostRequest;
@@ -93,7 +77,7 @@
 		}
 	}));
 
-	const isSubmitting = $derived(publishMutation.isPending || isWaitingForImages);
+	const isSubmitting = $derived(publishMutation.isPending || imageUploads.isWaitingToSend);
 	const submitLabel = $derived(isSubmitting ? m.post_composer_posting() : m.post_composer_post());
 
 	async function submit(event: SubmitEvent) {
@@ -104,28 +88,20 @@
 		const submittedDraft = draft;
 		const submittedText = { title: draft.title, bodyMarkdown: draft.bodyMarkdown };
 		const textCheck = createPostSchema.safeParse({ kind, ...submittedText });
-		altTextErrors = Object.fromEntries(
-			imageUploads.images
-				.filter((image) => !image.altText.trim())
-				.map((image) => [image.localId, describeErrorCode('alt-text-required')])
-		);
+		const isAltTextValid = imageUploads.checkAltText();
 		fieldErrors = textCheck.success ? {} : describeFieldIssues(textCheck.error);
-		if (!textCheck.success || Object.keys(altTextErrors).length > 0) {
+		if (!textCheck.success || !isAltTextValid) {
 			void focusFirstInvalidField(form);
 			return;
 		}
 		// Posting waits for uploads still running; failed ones must be retried or removed first.
-		isWaitingForImages = true;
-		await imageUploads.settle();
-		isWaitingForImages = false;
-		hasFailedImages = imageUploads.hasFailures;
-		if (hasFailedImages) return;
-		const parsed = createPostSchema.safeParse({
-			...textCheck.data,
-			images: imageUploads.toAttachments()
+		const images = await imageUploads.waitForAttachments();
+		if (!images) return;
+		publishMutation.mutate({
+			request: { ...textCheck.data, images },
+			submittedDraft,
+			submittedText
 		});
-		if (!parsed.success) return;
-		publishMutation.mutate({ request: parsed.data, submittedDraft, submittedText });
 	}
 </script>
 
@@ -139,20 +115,11 @@
 >
 	<form
 		id={formId}
-		class={[
-			'flex flex-col gap-5 rounded-card outline-offset-8',
-			isDraggingFiles && 'outline-2 outline-primary outline-dashed'
-		]}
+		class="flex flex-col gap-5 rounded-card outline-offset-8 data-dragging-files:outline-2 data-dragging-files:outline-primary data-dragging-files:outline-dashed"
 		onsubmit={submit}
-		onpaste={pasteImages}
-		ondragover={showDropTarget}
-		ondragleave={(event) => {
-			if (!event.currentTarget.contains(event.relatedTarget as Node | null))
-				isDraggingFiles = false;
-		}}
-		ondrop={dropImages}
 		novalidate
 		{@attach submitFormOnShortcut}
+		{@attach acceptPastedAndDroppedImages(imageUploads)}
 	>
 		<label class="flex flex-col gap-1">
 			<span class="text-sm font-semibold">{m.common_title()}</span>
@@ -196,10 +163,7 @@
 			<MentionSuggestions field={bodyField} />
 		</div>
 		<MarkdownFormattingHelp id="{formId}-body-help" allowsMentions />
-		<ComposerImagePicker uploads={imageUploads} {altTextErrors} />
-		{#if hasFailedImages && imageUploads.hasFailures}
-			<p class="text-sm text-error" role="alert">{m.post_composer_images_failed()}</p>
-		{/if}
+		<ComposerImagePicker uploads={imageUploads} />
 		{#if publishMutation.error}
 			<p class="text-sm text-error" role="alert">
 				{describeRequestFailure(publishMutation.error, m.post_composer_publish_failed)}

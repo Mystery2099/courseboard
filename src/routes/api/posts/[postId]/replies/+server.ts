@@ -42,5 +42,7 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
 					'parent-reply-unavailable',
 					'Reply to the post or to one of its top-level replies.'
 				);
+			case 'image-unavailable':
+				return apiError(409, 'image-unavailable', 'An attached image is no longer available.');
 		}
 	});

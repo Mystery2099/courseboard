@@ -10,7 +10,7 @@ import { BoundedRequestBody } from '#lib/server/http/BoundedRequestBody.ts';
 import { imageService, type ImageUploadResult } from '#lib/server/media/ImageService.ts';
 import type { RequestHandler } from './$types';
 
-/** Uploads one image, sent as the raw request body, for a post that hasn't been published yet. */
+/** Uploads one image, sent as the raw request body, for a post or reply not yet published. */
 export const POST: RequestHandler = ({ locals, request }) =>
 	apiResponse(async () => {
 		requireApiIdentity(locals);
@@ -28,6 +28,8 @@ function toResponse(result: ImageUploadResult): Response {
 			return json(result.image, { status: 201 });
 		case 'uploads-disabled':
 			return apiError(503, 'image-uploads-disabled', 'Image uploads are turned off.');
+		case 'busy':
+			return apiError(503, 'unavailable', 'Too many images are uploading. Try again in a moment.');
 		case 'rate-limited':
 			return apiError(429, 'too-many-uploads', 'Too many uploads. Try again later.');
 		case 'unsupported-type':

@@ -12,13 +12,14 @@ import {
 	type ReviewListOrder
 } from '#lib/contracts/PostContract.ts';
 import { courseIdSchema } from '#lib/contracts/CourseCatalogContract.ts';
-import type { PostImageAttachment } from '#lib/contracts/ImageContract.ts';
+import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 import { AccessDeniedError, AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { courseRepository, type CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import {
 	contentEventPublisher,
 	type ContentEventPublisher
 } from '#lib/server/realtime/ContentEventPublisher.ts';
+import { ImageUnavailableError } from '#lib/server/media/AttachedImage.ts';
 import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -229,15 +230,15 @@ export class PostService {
 	/** Claims the images and inserts the post together, or does neither. */
 	private async insertWithImages(
 		post: PostDocument,
-		attachments: readonly PostImageAttachment[]
+		attachments: readonly ImageAttachment[]
 	): Promise<boolean> {
 		const session = mongoClientProvider.startSession();
 		try {
 			await session.withTransaction(async () => {
-				const images = await this.images.attachToPost(
+				const images = await this.images.attachImages(
 					attachments,
 					post.authorId,
-					post._id,
+					{ postId: post._id, replyId: null },
 					session
 				);
 				// Throwing aborts the transaction, so no image stays claimed without its post.
@@ -320,8 +321,6 @@ export class PostService {
 		return { orderedAt: at, postId: id };
 	}
 }
-
-class ImageUnavailableError extends Error {}
 
 export const postService = new PostService(
 	postRepository,

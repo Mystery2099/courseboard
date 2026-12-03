@@ -1,26 +1,33 @@
 import type { AccountLocalStorage } from '#lib/client/AccountLocalStorage.ts';
+import { imageAttachmentsSchema, type ImageAttachment } from '#lib/contracts/ImageContract.ts';
 
 /** A reply handed to the server that it hasn't confirmed storing yet. */
 export interface UnconfirmedReply {
 	submissionId: string;
 	parentReplyId: string | null;
 	bodyMarkdown: string;
+	/** Already uploaded, so a reply sent again on the next visit keeps its images. */
+	images: ImageAttachment[];
 	/** Set when the server refused it, so it waits for Retry instead of being sent again. */
 	refusalMessage: string | null;
 }
 
 function parseUnconfirmedReply(value: unknown): UnconfirmedReply | null {
 	if (typeof value !== 'object' || value === null) return null;
-	const { submissionId, parentReplyId, bodyMarkdown, refusalMessage } = value as Record<
+	const { submissionId, parentReplyId, bodyMarkdown, images, refusalMessage } = value as Record<
 		string,
 		unknown
 	>;
 	if (typeof submissionId !== 'string' || typeof bodyMarkdown !== 'string') return null;
 	if (parentReplyId !== null && typeof parentReplyId !== 'string') return null;
+	// Replies kept before images existed have none.
+	const parsedImages = imageAttachmentsSchema.safeParse(images ?? []);
+	if (!parsedImages.success) return null;
 	return {
 		submissionId,
 		parentReplyId,
 		bodyMarkdown,
+		images: parsedImages.data,
 		refusalMessage: typeof refusalMessage === 'string' ? refusalMessage : null
 	};
 }
@@ -56,6 +63,7 @@ export class UnconfirmedReplyStorage {
 			submissionId: reply.submissionId,
 			parentReplyId: reply.parentReplyId,
 			bodyMarkdown: reply.bodyMarkdown,
+			images: reply.images,
 			refusalMessage: reply.refusalMessage
 		});
 	}

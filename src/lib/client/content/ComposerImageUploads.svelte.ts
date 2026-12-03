@@ -1,13 +1,19 @@
+import { describeValidationIssue } from '#lib/client/ErrorPresentation.ts';
 import { ImageApiClient } from '#lib/client/content/ImageApiClient.ts';
-import { POST_IMAGE_LIMIT, type PostImageAttachment } from '#lib/contracts/ImageContract.ts';
+import {
+	IMAGE_ATTACHMENT_LIMIT,
+	imageAltTextSchema,
+	type ImageAttachment
+} from '#lib/contracts/ImageContract.ts';
 
 export type ComposerImageStatus = 'uploading' | 'uploaded' | 'failed';
 
-/** One image chosen in the composer, uploaded as soon as it is picked. */
+/** One image chosen in a composer, uploaded as soon as it is picked. */
 export class ComposerImage {
 	readonly localId = crypto.randomUUID();
 	status = $state<ComposerImageStatus>('uploading');
 	altText = $state('');
+	altTextError = $state<string | null>(null);
 	/** A data URL, since the Content Security Policy doesn't allow blob URLs for images. */
 	previewUrl = $state<string | null>(null);
 	failure = $state<unknown>(null);
@@ -26,6 +32,17 @@ export class ComposerImage {
 		return this.settled;
 	}
 
+	/** Sets `altTextError` and returns whether the description can be sent. */
+	checkAltText(): boolean {
+		const parsed = imageAltTextSchema.safeParse(this.altText);
+		this.altTextError = parsed.success ? null : describeValidationIssue(parsed.error.issues[0]);
+		return parsed.success;
+	}
+
+	toAttachment(): ImageAttachment | null {
+		return this.imageId ? { imageId: this.imageId, altText: this.altText.trim() } : null;
+	}
+
 	private async attemptUpload(): Promise<void> {
 		this.status = 'uploading';
 		this.failure = null;
@@ -37,30 +54,38 @@ export class ComposerImage {
 			this.status = 'failed';
 		}
 	}
-
-	toAttachment(): PostImageAttachment | null {
-		return this.imageId ? { imageId: this.imageId, altText: this.altText } : null;
-	}
 }
 
 /**
- * The images of a post being written. They aren't saved with the text draft: an upload nobody
- * publishes is deleted by the server after a day.
+ * The images of a post or reply being written. They aren't saved with the text draft: an upload
+ * nobody sends is deleted by the server after a day. While sending waits for uploads, the images
+ * can't change, so what is sent is what was on screen when Send was pressed.
  */
 export class ComposerImageUploads {
 	images = $state<ComposerImage[]>([]);
+	isWaitingToSend = $state(false);
+	/** Set when sending stopped on a failed upload, until that upload is retried or removed. */
+	private wasStoppedByFailure = $state(false);
+	private sendAttempt = 0;
 
 	get canAddMore(): boolean {
-		return this.images.length < POST_IMAGE_LIMIT;
+		return !this.isWaitingToSend && this.images.length < IMAGE_ATTACHMENT_LIMIT;
 	}
 
 	get hasFailures(): boolean {
 		return this.images.some((image) => image.status === 'failed');
 	}
 
-	/** Waits for uploads still running, so publishing can follow without a second click. */
-	async settle(): Promise<void> {
-		await Promise.all(this.images.map((image) => image.settled));
+	get showsFailureNotice(): boolean {
+		return this.wasStoppedByFailure && this.hasFailures;
+	}
+
+	/** Adds a pasted image, unless text is being pasted into a field, as from a spreadsheet. */
+	addFromPaste(event: ClipboardEvent): void {
+		const target = event.target;
+		const isTextField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+		if (isTextField && event.clipboardData?.types.includes('text/plain')) return;
+		if (this.addFromTransfer(event.clipboardData)) event.preventDefault();
 	}
 
 	/** Adds the image files from a paste or drop and returns whether there were any. */
@@ -82,14 +107,40 @@ export class ComposerImageUploads {
 	}
 
 	remove(image: ComposerImage): void {
+		if (this.isWaitingToSend) return;
 		this.images = this.images.filter((candidate) => candidate !== image);
 	}
 
 	clear(): void {
+		this.cancelWaiting();
 		this.images = [];
 	}
 
-	toAttachments(): PostImageAttachment[] {
+	/** Checks every description, showing what is wrong, and returns whether all can be sent. */
+	checkAltText(): boolean {
+		return this.images.map((image) => image.checkAltText()).every(Boolean);
+	}
+
+	/**
+	 * Waits for uploads still running, so sending can follow without a second press. Null when an
+	 * upload failed or the wait was cancelled, such as by closing the composer.
+	 */
+	async waitForAttachments(): Promise<ImageAttachment[] | null> {
+		const attempt = ++this.sendAttempt;
+		this.isWaitingToSend = true;
+		this.wasStoppedByFailure = false;
+		await Promise.all(this.images.map((image) => image.settled));
+		if (attempt !== this.sendAttempt) return null;
+		this.isWaitingToSend = false;
+		if (this.hasFailures) {
+			this.wasStoppedByFailure = true;
+			return null;
+		}
 		return this.images.flatMap((image) => image.toAttachment() ?? []);
+	}
+
+	cancelWaiting(): void {
+		this.sendAttempt++;
+		this.isWaitingToSend = false;
 	}
 }

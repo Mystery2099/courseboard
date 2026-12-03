@@ -1,6 +1,7 @@
 import { ApiRequestError } from '#lib/client/ApiRequest.ts';
 import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 import { m } from '#lib/paraglide/messages.js';
+import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
 import { PostApiClient } from './PostApiClient.ts';
 import type { UnconfirmedReply, UnconfirmedReplyStorage } from './UnconfirmedReplyStorage.ts';
@@ -9,6 +10,7 @@ export interface PendingReply {
 	submissionId: string;
 	parentReplyId: string | null;
 	bodyMarkdown: string;
+	images: ImageAttachment[];
 	status: 'sending' | 'failed';
 	errorMessage: string | null;
 }
@@ -17,8 +19,8 @@ function toUnconfirmedReply(
 	pendingReply: PendingReply,
 	refusalMessage: string | null
 ): UnconfirmedReply {
-	const { submissionId, parentReplyId, bodyMarkdown } = pendingReply;
-	return { submissionId, parentReplyId, bodyMarkdown, refusalMessage };
+	const { submissionId, parentReplyId, bodyMarkdown, images } = pendingReply;
+	return { submissionId, parentReplyId, bodyMarkdown, images, refusalMessage };
 }
 
 /**
@@ -58,12 +60,13 @@ export class ReplySubmissionQueue {
 	}
 
 	/** Queues a reply and returns its submission id. */
-	submit(bodyMarkdown: string, parentReplyId: string | null): string {
+	submit(bodyMarkdown: string, images: ImageAttachment[], parentReplyId: string | null): string {
 		const submissionId = crypto.randomUUID();
 		const pendingReply: PendingReply = {
 			submissionId,
 			parentReplyId,
 			bodyMarkdown,
+			images,
 			status: 'sending',
 			errorMessage: null
 		};
@@ -97,7 +100,8 @@ export class ReplySubmissionQueue {
 			const reply = await PostApiClient.createReply(this.postId, {
 				bodyMarkdown: pendingReply.bodyMarkdown,
 				parentReplyId: pendingReply.parentReplyId,
-				submissionId
+				submissionId,
+				images: pendingReply.images
 			});
 			this.storedReplies.push(reply);
 			this.discard(submissionId);

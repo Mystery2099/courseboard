@@ -8,21 +8,25 @@
 	import {
 		ACCEPTED_IMAGE_TYPES,
 		IMAGE_ALT_TEXT_MAX_LENGTH,
-		IMAGE_UPLOAD_MAX_BYTES,
-		POST_IMAGE_LIMIT
+		IMAGE_ATTACHMENT_LIMIT,
+		IMAGE_UPLOAD_MAX_BYTES
 	} from '#lib/contracts/ImageContract.ts';
 
 	let {
 		uploads,
-		altTextErrors
+		compact = false
 	}: {
 		uploads: ComposerImageUploads;
-		/** Keyed by each image's `localId`. */
-		altTextErrors: Record<string, string | undefined>;
+		/** For the phone reply bar: only the chosen images, since the bar has its own Add button. */
+		compact?: boolean;
 	} = $props();
 
 	const pickerId = $props.id();
 	let fileInput = $state<HTMLInputElement | null>(null);
+
+	export function chooseFiles() {
+		fileInput?.click();
+	}
 
 	function addChosenFiles(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
@@ -32,84 +36,102 @@
 	}
 </script>
 
-<fieldset class="flex flex-col gap-3" aria-describedby="{pickerId}-help">
-	<legend class="text-sm font-semibold">{m.post_composer_images()}</legend>
-	<p id="{pickerId}-help" class="text-sm text-on-surface-variant">
-		{m.post_composer_images_help({
-			limit: POST_IMAGE_LIMIT,
-			maximumMegabytes: IMAGE_UPLOAD_MAX_BYTES / (1024 * 1024)
-		})}
-	</p>
-	{#each uploads.images as image, index (image.localId)}
-		{@const position = index + 1}
-		<div class="flex gap-3 rounded-card border p-3">
-			<div class="size-19 shrink-0 overflow-hidden rounded-field bg-surface-container">
-				{#if image.previewUrl}
-					<img
-						src={image.previewUrl}
-						alt={m.post_composer_image_preview({ position })}
-						class="size-full object-cover"
-					/>
-				{/if}
-			</div>
-			<div class="flex min-w-0 grow flex-col gap-1">
-				<label class="flex flex-col gap-1">
-					<span class="text-sm font-semibold">{m.post_composer_image_alt({ position })}</span>
-					<input
-						type="text"
-						class="min-h-11 rounded-field px-3 py-2 text-base"
-						bind:value={image.altText}
-						maxlength={IMAGE_ALT_TEXT_MAX_LENGTH}
-						aria-invalid={altTextErrors[image.localId] ? 'true' : undefined}
-						aria-describedby="{pickerId}-{image.localId}-status"
-					/>
-				</label>
-				<p id="{pickerId}-{image.localId}-status" class="flex flex-col text-sm" aria-live="polite">
-					{#if altTextErrors[image.localId]}
-						<span class="text-error">{altTextErrors[image.localId]}</span>
+<input
+	bind:this={fileInput}
+	type="file"
+	accept={ACCEPTED_IMAGE_TYPES}
+	multiple
+	class="sr-only"
+	tabindex="-1"
+	aria-hidden="true"
+	onchange={addChosenFiles}
+/>
+{#if !compact || uploads.images.length > 0}
+	<fieldset
+		class={['flex flex-col', compact ? 'gap-2' : 'gap-3']}
+		aria-describedby="{pickerId}-help"
+		disabled={uploads.isWaitingToSend}
+	>
+		<legend class={compact ? 'sr-only' : 'text-sm font-semibold'}>{m.composer_images()}</legend>
+		<p id="{pickerId}-help" class={compact ? 'sr-only' : 'text-sm text-on-surface-variant'}>
+			{m.composer_images_help({
+				limit: IMAGE_ATTACHMENT_LIMIT,
+				maximumMegabytes: IMAGE_UPLOAD_MAX_BYTES / (1024 * 1024)
+			})}
+		</p>
+		{#each uploads.images as image, index (image.localId)}
+			{@const position = index + 1}
+			{@const statusId = `${pickerId}-${image.localId}-status`}
+			<div class={['flex rounded-card border', compact ? 'gap-2 p-2' : 'gap-3 p-3']}>
+				<div
+					class={[
+						'shrink-0 overflow-hidden rounded-field bg-surface-container',
+						compact ? 'size-12' : 'size-19'
+					]}
+				>
+					{#if image.previewUrl}
+						<img
+							src={image.previewUrl}
+							alt={m.composer_image_preview({ position })}
+							class="size-full object-cover"
+						/>
 					{/if}
-					{#if image.status === 'uploading'}
-						<span class="text-on-surface-variant">{m.post_composer_image_uploading()}</span>
-					{:else if image.status === 'failed'}
-						<span class="text-error"
-							>{m.post_composer_image_failed()}: {describeRequestFailure(
-								image.failure,
-								m.post_composer_image_failed
-							)}</span
+				</div>
+				<div class="flex min-w-0 grow flex-col gap-1">
+					<label class="flex flex-col gap-1">
+						<span class={compact ? 'sr-only' : 'text-sm font-semibold'}
+							>{m.composer_image_alt({ position })}</span
 						>
+						<input
+							type="text"
+							class="min-h-11 rounded-field px-3 py-2 text-base"
+							placeholder={compact ? m.composer_image_alt({ position }) : undefined}
+							bind:value={image.altText}
+							maxlength={IMAGE_ALT_TEXT_MAX_LENGTH}
+							aria-invalid={image.altTextError ? 'true' : undefined}
+							aria-describedby={statusId}
+						/>
+					</label>
+					<p id={statusId} class="flex flex-col text-sm empty:hidden" aria-live="polite">
+						{#if image.altTextError}
+							<span class="text-error">{image.altTextError}</span>
+						{/if}
+						{#if image.status === 'uploading'}
+							<span class="text-on-surface-variant">{m.composer_image_uploading()}</span>
+						{:else if image.status === 'failed'}
+							<span class="text-error"
+								>{m.composer_image_failed()}: {describeRequestFailure(
+									image.failure,
+									m.composer_image_failed
+								)}</span
+							>
+						{/if}
+					</p>
+					{#if image.status === 'failed'}
+						<div>
+							<Button variant="text" size="compact" onclick={() => image.upload()}
+								>{m.composer_image_retry()}</Button
+							>
+						</div>
 					{/if}
-				</p>
-				{#if image.status === 'failed'}
-					<div>
-						<Button variant="text" size="compact" onclick={() => image.upload()}
-							>{m.post_composer_image_retry()}</Button
-						>
-					</div>
-				{/if}
+				</div>
+				<Button
+					variant="ghost"
+					size="icon"
+					aria-label={m.composer_image_remove({ position })}
+					onclick={() => uploads.remove(image)}><X size={20} aria-hidden="true" /></Button
+				>
 			</div>
-			<Button
-				variant="ghost"
-				size="icon"
-				aria-label={m.post_composer_image_remove({ position })}
-				onclick={() => uploads.remove(image)}><X size={20} aria-hidden="true" /></Button
-			>
-		</div>
-	{/each}
-	{#if uploads.canAddMore}
-		<input
-			bind:this={fileInput}
-			type="file"
-			accept={ACCEPTED_IMAGE_TYPES}
-			multiple
-			class="sr-only"
-			tabindex="-1"
-			aria-hidden="true"
-			onchange={addChosenFiles}
-		/>
-		<div>
-			<Button variant="outlined" size="compact" onclick={() => fileInput?.click()}
-				><ImagePlus size={18} aria-hidden="true" /> {m.post_composer_add_image()}</Button
-			>
-		</div>
-	{/if}
-</fieldset>
+		{/each}
+		{#if uploads.showsFailureNotice}
+			<p class="text-sm text-error" role="alert">{m.composer_images_failed()}</p>
+		{/if}
+		{#if !compact && uploads.canAddMore}
+			<div>
+				<Button variant="outlined" size="compact" onclick={chooseFiles}
+					><ImagePlus size={18} aria-hidden="true" /> {m.composer_add_image()}</Button
+				>
+			</div>
+		{/if}
+	</fieldset>
+{/if}

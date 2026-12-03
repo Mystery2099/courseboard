@@ -2,19 +2,20 @@ import { ObjectId, type ClientSession } from 'mongodb';
 import {
 	imageIdSchema,
 	type ImageUploadResponse,
-	type PostImageAttachment
+	type ImageAttachment
 } from '#lib/contracts/ImageContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { postRepository, type PostRepository } from '#lib/server/content/PostRepository.ts';
-import type { PostImage } from '#lib/server/content/Post.ts';
 import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
+import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
+import type { AttachedImage } from './AttachedImage.ts';
 import { ImageProcessor } from './ImageProcessor.ts';
 import { imageRepository, type ImageRepository } from './ImageRepository.ts';
 import { R2ImageObjectStore, type ImageObjectStore } from './R2ImageObjectStore.ts';
 import { SerialTaskQueue } from './SerialTaskQueue.ts';
-import type { ImageDocument } from './StoredImage.ts';
+import type { ImageDocument, ImagePlacement } from './StoredImage.ts';
 
 /** Stays under R2's 10 GB free tier, leaving room for rounding and anything else in the bucket. */
 export const IMAGE_STORAGE_LIMIT_BYTES = 9_500_000_000;
@@ -23,17 +24,20 @@ const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 /** Uploads that no post claimed within this time are deleted. */
 const ABANDONED_UPLOAD_AGE_MILLISECONDS = 24 * HOUR_IN_MILLISECONDS;
 const ABANDONED_UPLOADS_PER_SWEEP = 10;
+/** Uploads being received or waiting to be processed. Each holds up to the upload limit in memory. */
+const MAX_UPLOADS_IN_PROGRESS = 4;
 
 export type ImageUploadResult =
 	| { kind: 'uploaded'; image: ImageUploadResponse }
 	| { kind: 'uploads-disabled' }
 	| { kind: 'rate-limited' }
+	| { kind: 'busy' }
 	| { kind: 'unsupported-type' }
 	| { kind: 'too-large' }
 	| { kind: 'unreadable' }
 	| { kind: 'storage-full' };
 
-/** Reads the request body, returning null once it passes the size limit. */
+/** Reads the request body, returning null once it passes the size limit or takes too long. */
 export type ImageBodyReader = () => Promise<Buffer | null>;
 
 /**
@@ -42,8 +46,9 @@ export type ImageBodyReader = () => Promise<Buffer | null>;
  * at once.
  */
 export class ImageService {
-	/** Decoding a large image takes much of the instance's memory, so uploads run one at a time. */
-	private readonly uploadQueue = new SerialTaskQueue();
+	/** Decoding a large image takes much of the instance's memory, so decoding runs one at a time. */
+	private readonly processingQueue = new SerialTaskQueue();
+	private uploadsInProgress = 0;
 
 	constructor(
 		private readonly images: ImageRepository,
@@ -63,11 +68,28 @@ export class ImageService {
 		const uploader = AccessPolicy.requireOnboardedUser(actor);
 		const objectStore = this.objectStore;
 		if (!objectStore) return { kind: 'uploads-disabled' };
-		if (!this.uploadsByUser.tryAcquire(uploader.id)) return { kind: 'rate-limited' };
+		if (this.uploadsInProgress >= MAX_UPLOADS_IN_PROGRESS) return { kind: 'busy' };
+		this.uploadsInProgress++;
+		try {
+			if (!this.uploadsByUser.tryAcquire(uploader.id)) return { kind: 'rate-limited' };
+			// The counter document must exist before an upload can be counted against the limit.
+			await DatabaseIndexInitializer.ensureIndexes();
+			return await this.receiveAndStore(readBody, uploader.id, objectStore);
+		} finally {
+			this.uploadsInProgress--;
+		}
+	}
 
-		return this.uploadQueue.run(async () => {
-			const upload = await readBody();
-			if (!upload) return { kind: 'too-large' };
+	/** Bodies arrive outside the queue, so a slow connection doesn't hold up anyone else's upload. */
+	private async receiveAndStore(
+		readBody: ImageBodyReader,
+		uploaderId: string,
+		objectStore: ImageObjectStore
+	): Promise<ImageUploadResult> {
+		const upload = await readBody();
+		if (!upload) return { kind: 'too-large' };
+
+		return this.processingQueue.run(async () => {
 			const processing = await ImageProcessor.process(upload);
 			if (processing.kind !== 'processed') return processing;
 			await this.sweepAbandonedUploads(objectStore);
@@ -76,7 +98,7 @@ export class ImageService {
 			const imageId = new ObjectId();
 			const image: ImageDocument = {
 				_id: imageId,
-				uploaderId: new ObjectId(uploader.id),
+				uploaderId: new ObjectId(uploaderId),
 				postId: null,
 				state: 'uploading',
 				objectKey: `images/${imageId.toHexString()}.webp`,
@@ -105,25 +127,33 @@ export class ImageService {
 	}
 
 	/**
-	 * Claims the uploader's waiting images for a new post inside its transaction. Returns null when
-	 * any of them can't be claimed, so the caller aborts and nothing is attached.
+	 * Claims the uploader's waiting images for a new post or reply inside its transaction. Returns
+	 * null when any of them can't be claimed, so the caller aborts and nothing is attached.
 	 */
-	async attachToPost(
-		attachments: readonly PostImageAttachment[],
+	async attachImages(
+		attachments: readonly ImageAttachment[],
 		uploaderId: ObjectId,
-		postId: ObjectId,
+		placement: ImagePlacement,
 		session: ClientSession
-	): Promise<PostImage[] | null> {
-		const postImages: PostImage[] = [];
+	): Promise<AttachedImage[] | null> {
+		const attachedImages: AttachedImage[] = [];
 		for (const { imageId, altText } of attachments) {
-			const image = await this.images.attach(new ObjectId(imageId), uploaderId, postId, session);
+			const image = await this.images.attach(new ObjectId(imageId), uploaderId, placement, session);
 			if (!image) return null;
-			postImages.push({ imageId: image._id, altText, width: image.width, height: image.height });
+			attachedImages.push({
+				imageId: image._id,
+				altText,
+				width: image.width,
+				height: image.height
+			});
 		}
-		return postImages;
+		return attachedImages;
 	}
 
-	/** The image's bytes, or null unless it belongs to a post the reader can still see. */
+	/**
+	 * The image's bytes, or null unless the reader can still see the post it belongs to, directly or
+	 * through one of its replies.
+	 */
 	async openImage(
 		imageId: string,
 		actor: ApplicationUser | null
@@ -139,7 +169,12 @@ export class ImageService {
 	private async sweepAbandonedUploads(objectStore: ImageObjectStore): Promise<void> {
 		const createdBefore = new Date(Date.now() - ABANDONED_UPLOAD_AGE_MILLISECONDS);
 		const abandoned = await this.images.findAbandoned(createdBefore, ABANDONED_UPLOADS_PER_SWEEP);
-		for (const image of abandoned) await this.deleteImage(image, objectStore);
+		for (const image of abandoned) {
+			// A failed deletion stays claimed for the next sweep and never fails the upload that ran it.
+			await this.deleteImage(image, objectStore).catch((cause: unknown) =>
+				console.error(`Couldn't delete abandoned image ${image._id.toHexString()}:`, cause)
+			);
+		}
 	}
 
 	/**

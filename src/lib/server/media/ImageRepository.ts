@@ -5,6 +5,7 @@ import {
 	IMAGE_STORAGE_USAGE_COLLECTION_NAME,
 	IMAGE_STORAGE_USAGE_ID,
 	type ImageDocument,
+	type ImagePlacement,
 	type ImageStorageUsageDocument
 } from './StoredImage.ts';
 
@@ -82,18 +83,18 @@ export class ImageRepository {
 	}
 
 	/**
-	 * Attaches one of the uploader's waiting images to a post. Returns null when the image doesn't
-	 * exist, belongs to someone else, or is already attached.
+	 * Attaches one of the uploader's waiting images to a post or reply. Returns null when the image
+	 * doesn't exist, belongs to someone else, or is already attached.
 	 */
 	async attach(
 		imageId: ObjectId,
 		uploaderId: ObjectId,
-		postId: ObjectId,
+		{ postId, replyId }: ImagePlacement,
 		session: ClientSession
 	): Promise<ImageDocument | null> {
 		return this.images().findOneAndUpdate(
 			{ _id: imageId, uploaderId, state: 'pending', postId: null },
-			{ $set: { state: 'attached', postId } },
+			{ $set: { state: 'attached', postId, ...(replyId && { replyId }) } },
 			{ returnDocument: 'after', session }
 		);
 	}

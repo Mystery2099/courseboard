@@ -5,6 +5,7 @@ import { courseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { postRepository } from '#lib/server/content/PostRepository.ts';
 import { PostService } from '#lib/server/content/PostService.ts';
 import { replyRepository } from '#lib/server/content/ReplyRepository.ts';
+import { ReplyService } from '#lib/server/content/ReplyService.ts';
 import { reviewRepository } from '#lib/server/content/ReviewRepository.ts';
 import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { mentionService } from '#lib/server/mentions/MentionService.ts';
@@ -82,8 +83,24 @@ it.skipIf(!testMongoDbUri)(
 				mentionService,
 				images
 			);
+			const replies = new ReplyService(
+				replyRepository,
+				postRepository,
+				contentEventPublisher,
+				mentionService,
+				images
+			);
 			const author = createUser('author');
 			const reader = createUser('reader');
+			// Threads and replies read their authors from the users collection.
+			await database.collection('users').insertMany(
+				[author, reader].map((user) => ({
+					_id: new ObjectId(user.id),
+					clerkUserId: user.clerkUserId,
+					username: user.profile.username,
+					displayName: user.profile.displayName
+				}))
+			);
 			const courseId = new ObjectId();
 			await database.collection('courses').insertOne({
 				_id: courseId,
@@ -148,12 +165,40 @@ it.skipIf(!testMongoDbUri)(
 			if (!delivered) throw new Error('The image was not delivered.');
 			expect(Buffer.from(await new Response(delivered).arrayBuffer())).toEqual(storedObject);
 
+			// A reply's image is claimed with the reply, and a retried submission returns it unchanged.
+			const replyUpload = await images.uploadImage(async () => photo, reader);
+			if (replyUpload.kind !== 'uploaded') throw new Error('Reply upload failed.');
+			const replyRequest = {
+				bodyMarkdown: 'Here is mine.',
+				submissionId: crypto.randomUUID(),
+				images: [{ imageId: replyUpload.image.id, altText: 'Another bar' }]
+			};
+			const repliedWithImage = await replies.createReply(created.post.id, replyRequest, reader);
+			if (repliedWithImage.kind !== 'created')
+				throw new Error(`Reply failed: ${repliedWithImage.kind}`);
+			expect(repliedWithImage.reply.images).toEqual([
+				{ id: replyUpload.image.id, altText: 'Another bar', width: 2048, height: 512 }
+			]);
+			expect(await replies.createReply(created.post.id, replyRequest, reader)).toEqual(
+				repliedWithImage
+			);
+			expect(
+				await replies.createReply(
+					created.post.id,
+					{ ...replyRequest, submissionId: crypto.randomUUID() },
+					reader
+				)
+			).toEqual({ kind: 'image-unavailable' });
+			expect(await database.collection('replies').countDocuments()).toBe(1);
+			expect(await images.openImage(replyUpload.image.id, author)).not.toBeNull();
+
 			await postRepository.markRemoved(
 				new ObjectId(created.post.id),
 				new ObjectId(reader.id),
 				new Date()
 			);
 			expect(await images.openImage(upload.image.id, reader)).toBeNull();
+			expect(await images.openImage(replyUpload.image.id, author)).toBeNull();
 
 			// An upload nobody published for a day is swept, bytes and count included.
 			const abandoned = await images.uploadImage(async () => photo, author);
@@ -164,7 +209,7 @@ it.skipIf(!testMongoDbUri)(
 					{ _id: new ObjectId(abandoned.image.id) },
 					{ $set: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) } }
 				);
-			expect(objectStore.objects.size).toBe(2);
+			expect(objectStore.objects.size).toBe(3);
 			const third = await images.uploadImage(async () => photo, author);
 			expect(third.kind).toBe('uploaded');
 			expect(
@@ -172,7 +217,7 @@ it.skipIf(!testMongoDbUri)(
 					_id: new ObjectId(abandoned.image.id)
 				})
 			).toBe(0);
-			expect(objectStore.objects.size).toBe(2);
+			expect(objectStore.objects.size).toBe(3);
 			expect(await usedBytes()).toBe(await storedBytes());
 
 			// At the limit, nothing more is stored and nothing already stored changes.
@@ -181,8 +226,8 @@ it.skipIf(!testMongoDbUri)(
 				.collection('imageStorageUsage')
 				.updateOne({ _id: 'r2' as never }, { $set: { usedBytes: IMAGE_STORAGE_LIMIT_BYTES - 10 } });
 			expect((await images.uploadImage(async () => photo, author)).kind).toBe('storage-full');
-			expect(objectStore.objects.size).toBe(2);
-			expect(await database.collection('images').countDocuments()).toBe(2);
+			expect(objectStore.objects.size).toBe(3);
+			expect(await database.collection('images').countDocuments()).toBe(3);
 			expect(bytesBeforeLimit).toBe(await storedBytes());
 		} finally {
 			await database.dropDatabase().catch(() => undefined);

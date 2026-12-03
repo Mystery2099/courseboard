@@ -1,6 +1,7 @@
 import type { Filter, ObjectId } from 'mongodb';
 import type { PostKind, ReviewListOrder } from '#lib/contracts/PostContract.ts';
 import type { ReviewData } from '#lib/contracts/ReviewContract.ts';
+import type { AttachedImage } from '#lib/server/media/AttachedImage.ts';
 import type { MentionedUser } from '#lib/server/mentions/MentionedUser.ts';
 
 export const POSTS_COLLECTION_NAME = 'posts';
@@ -41,15 +42,7 @@ export interface PostDocument {
 	/** Questions and discussions only. Absent on older posts and when nobody is mentioned. */
 	mentions?: MentionedUser[];
 	/** Questions and discussions only. Absent when the post has no images. */
-	images?: PostImage[];
-}
-
-/** An attached image's display details, kept on the post so a thread renders without another read. */
-export interface PostImage {
-	imageId: ObjectId;
-	altText: string;
-	width: number;
-	height: number;
+	images?: AttachedImage[];
 }
 
 export interface ContentAuthor {

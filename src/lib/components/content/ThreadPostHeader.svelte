@@ -8,8 +8,8 @@
 	import Lock from 'lucide-svelte/icons/lock';
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import type { PostDetailResponse } from '#lib/contracts/PostContract.ts';
-	import { resolve } from '$app/paths';
 	import type { ReactionCountResponse, ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
+	import AttachedImages from './AttachedImages.svelte';
 	import ContentByline from './ContentByline.svelte';
 	import MarkdownBody from './MarkdownBody.svelte';
 	import ReactionBar from './ReactionBar.svelte';
@@ -79,24 +79,7 @@
 		mentionedUsernames={post.mentionedUsernames}
 		topHeadingLevel={2}
 	/>
-	{#if post.images.length > 0}
-		<div class="mt-4 flex flex-col gap-3">
-			{#each post.images as image (image.id)}
-				{@const contentPath = resolve('/api/images/[imageId]', { imageId: image.id })}
-				<!-- Opens the full-size image, since the thread scales it down to fit. -->
-				<a href={contentPath} target="_blank" rel="noopener" class="self-start">
-					<img
-						src={contentPath}
-						alt={image.altText}
-						width={image.width}
-						height={image.height}
-						loading="lazy"
-						class="h-auto max-h-[70vh] w-auto max-w-full rounded-card border object-contain"
-					/>
-				</a>
-			{/each}
-		</div>
-	{/if}
+	<AttachedImages class="mt-4" images={post.images} />
 	{#if reactions}
 		<div class="mt-3">
 			<ReactionBar {reactions} onToggle={onToggleReaction} />

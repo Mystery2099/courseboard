@@ -1,4 +1,5 @@
 import type { ObjectId } from 'mongodb';
+import type { AttachedImage } from '#lib/server/media/AttachedImage.ts';
 import type { MentionedUser } from '#lib/server/mentions/MentionedUser.ts';
 import type { ContentAuthor } from './Post.ts';
 
@@ -16,11 +17,13 @@ export interface ReplyDocument {
 	createdAt: Date;
 	/** Absent on older replies and when nobody is mentioned. */
 	mentions?: MentionedUser[];
+	/** Absent when the reply has no images. */
+	images?: AttachedImage[];
 }
 
 export interface ReplyWithAuthor extends Pick<
 	ReplyDocument,
-	'_id' | 'postId' | 'parentReplyId' | 'bodyMarkdown' | 'createdAt' | 'mentions'
+	'_id' | 'postId' | 'parentReplyId' | 'bodyMarkdown' | 'createdAt' | 'mentions' | 'images'
 > {
 	author: ContentAuthor;
 }

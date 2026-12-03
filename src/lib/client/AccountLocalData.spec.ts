@@ -78,6 +78,7 @@ describe('account local data', () => {
 			submissionId: 'submission-1',
 			parentReplyId: null,
 			bodyMarkdown: 'from A',
+			images: [],
 			refusalMessage: null
 		});
 		accountId.current = 'user_b';
@@ -85,6 +86,7 @@ describe('account local data', () => {
 			submissionId: 'submission-2',
 			parentReplyId: null,
 			bodyMarkdown: 'late',
+			images: [],
 			refusalMessage: null
 		});
 		sentByA.remove('submission-1');
@@ -96,6 +98,7 @@ describe('account local data', () => {
 				submissionId: 'submission-1',
 				parentReplyId: null,
 				bodyMarkdown: 'from A',
+				images: [],
 				refusalMessage: null
 			}
 		]);
@@ -137,6 +140,7 @@ describe('account local data', () => {
 			submissionId: 'submission-1',
 			parentReplyId: null,
 			bodyMarkdown: 'text',
+			images: [],
 			refusalMessage: null
 		};
 		unconfirmedReplies.update(reply);

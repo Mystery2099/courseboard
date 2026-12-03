@@ -44,7 +44,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 ## Stage 3: content safety and realtime
 
 - [x] Implement safe Markdown rendering, formatting help, and account-isolated local drafts without a toolbar or preview. *Rendering and formatting help are built with markdown-it. Drafts are kept in local storage per account for the reply bar, inline replies, and new posts.*
-- [x] Implement two-image post attachments, server validation/processing, metadata stripping, authorized delivery, and atomic quota enforcement. *Questions and discussions only; reviews, replies, and an admin view of image usage are deferred.*
+- [x] Implement two-image post attachments, server validation/processing, metadata stripping, authorized delivery, and atomic quota enforcement. *Questions, discussions, and replies; reviews and an admin view of image usage are deferred.*
 - [x] Let administrators assign course moderators who can lock and unlock threads in their assigned courses. *Checked through the page and API, including a refused lock in another course.*
 - [ ] Implement reports, restoration, audit records, and active socket disconnection on suspension. *Moderators and administrators can remove posts, and administrators can suspend and reinstate members; removed posts keep who removed them and when.*
 - [ ] Rate-limit invitation redemption, image uploads, and creating posts, replies, and reports. *Image uploads are limited to 30 an hour per person.*

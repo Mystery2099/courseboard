@@ -37,6 +37,7 @@
 		type ReplyResponse
 	} from '#lib/contracts/PostContract.ts';
 	import type { ThreadReactionsResponse } from '#lib/contracts/ReactionContract.ts';
+	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 	import { ThreadReactions } from '#lib/client/content/ThreadReactions.svelte.ts';
 	import PendingReplyCard from './PendingReplyCard.svelte';
 	import ReplyCard from './ReplyCard.svelte';
@@ -351,8 +352,12 @@
 	}
 
 	/** Queues the reply, then brings its pending card into view without moving focus. */
-	async function sendReply(bodyMarkdown: string, parentReplyId: string | null) {
-		const submissionId = submissionQueue.submit(bodyMarkdown, parentReplyId);
+	async function sendReply(
+		bodyMarkdown: string,
+		images: ImageAttachment[],
+		parentReplyId: string | null
+	) {
+		const submissionId = submissionQueue.submit(bodyMarkdown, images, parentReplyId);
 		// A thread-level reply leaves any open reply to someone, and its draft, in place.
 		if (parentReplyId !== null) replyTarget = null;
 		await tick();
@@ -779,7 +784,8 @@
 								bind:this={branchReplyComposer}
 								label={m.thread_reply_to({ name: replyTarget.authorName })}
 								draft={branchReplyDraft}
-								onSubmit={(bodyMarkdown) => sendReply(bodyMarkdown, branch.reply.id)}
+								onSubmit={(bodyMarkdown, images) =>
+									sendReply(bodyMarkdown, images, branch.reply.id)}
 								onCancel={() => (replyTarget = null)}
 							/>
 						</div>
@@ -834,7 +840,7 @@
 				bind:this={threadReplyComposer}
 				label={m.thread_your_reply()}
 				draft={threadReplyDraft}
-				onSubmit={(bodyMarkdown) => sendReply(bodyMarkdown, null)}
+				onSubmit={(bodyMarkdown, images) => sendReply(bodyMarkdown, images, null)}
 			/>
 		</div>
 	{/if}
@@ -845,7 +851,8 @@
 		bind:this={dockedReplyComposer}
 		replyTargetName={replyTarget?.authorName ?? null}
 		draft={branchReplyDraft ?? threadReplyDraft}
-		onSubmit={(bodyMarkdown) => sendReply(bodyMarkdown, replyTarget?.parentReplyId ?? null)}
+		onSubmit={(bodyMarkdown, images) =>
+			sendReply(bodyMarkdown, images, replyTarget?.parentReplyId ?? null)}
 		onClearReplyTarget={() => (replyTarget = null)}
 		onShowReplyTarget={(moveFocus) => replyTarget && revealReply(replyTarget.replyId, moveFocus)}
 	/>

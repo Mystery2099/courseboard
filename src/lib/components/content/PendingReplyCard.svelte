@@ -21,6 +21,11 @@
 		markdown={pendingReply.bodyMarkdown}
 		topHeadingLevel={3}
 	/>
+	{#each pendingReply.images as image (image.imageId)}
+		<p class="mt-1 text-sm text-on-surface-variant">
+			{m.pending_reply_image({ altText: image.altText })}
+		</p>
+	{/each}
 	{#if pendingReply.status === 'sending'}
 		<p class="mt-2 text-sm text-on-surface-variant" role="status">{m.pending_reply_sending()}</p>
 	{:else}

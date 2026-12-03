@@ -27,7 +27,7 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 
 ## Abuse and limits
 
-Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. I'm planning limits on invitation redemption, image uploads, and creating posts, replies, and reports, plus the size limits already in the spec: bounded request bodies, Markdown length, two images per post, 8 MB and 24 megapixels per upload, and 2 MB per stored image. Image uploads are limited to 30 an hour per person, and the server processes one at a time so two large images can't exhaust the instance's memory. Invitations already keep strangers out, which removes most of the spam risk.
+Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. I'm planning limits on invitation redemption, image uploads, and creating posts, replies, and reports, plus the size limits already in the spec: bounded request bodies, Markdown length, two images per post or reply, 8 MB and 24 megapixels per upload, 2 MB per stored image, and 512 KB per JSON request. Image uploads are limited to 30 an hour per person. At most four uploads are received or waiting at once, each body must arrive within a minute, and the server decodes one at a time so two large images can't exhaust the instance's memory. Invitations already keep strangers out, which removes most of the spam risk.
 
 Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swept so it stays bounded. An author can store 30 mentions an hour, and 5 of the same person; a mention over either limit stays plain text and the post or reply is still saved, so a queued reply can't fail because of one. Each author can send one person one live notice every 10 minutes. A restart resets the counts, which only loosens the limits briefly.
 
@@ -38,7 +38,7 @@ Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swe
 | Data | Where it lives | Recovery |
 | --- | --- | --- |
 | Application data, including image records | MongoDB Atlas Free | Regular `mongodump` exports, described below |
-| Image bytes | Private Cloudflare R2 bucket | Not backed up; R2 stores objects redundantly. A lost image shows as broken but leaves its post intact |
+| Image bytes | Private Cloudflare R2 bucket | Not backed up; R2 stores objects redundantly. A lost image shows as broken but leaves its post or reply intact |
 | Accounts and credentials | Clerk | Clerk manages its own storage; MongoDB profiles link to Clerk user IDs |
 | Code and configuration | GitHub | `render.yaml` and `.env.example` describe every setting |
 | Secrets | Render dashboard and my local `.env` | Also kept in my password manager so they can be re-entered or rotated |
