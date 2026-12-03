@@ -55,7 +55,7 @@ Image bytes aren't in the backup, so a restore can leave R2 out of step with it:
 
 To restore into the same cluster, or a new one if Atlas is unavailable:
 
-1. Remove the R2 variables from every instance that uses this database: the Render service, its PR previews, and any local `.env`. Uploads are then off everywhere while posts and replies keep working. Confirm the bucket belongs to this database alone, since the next steps delete objects. Then restore:
+1. Remove the R2 variables from every instance that uses this database, and restart each one, since they're read at startup: the Render service (saving redeploys it), its PR previews, and any local `pnpm dev`. Image handling is then off everywhere: posts and replies keep working, but their images show as unavailable until step 5. Confirm the bucket belongs to this database alone, since the next steps delete objects. Then restore:
 
    ```sh
    mongorestore --uri "$MONGODB_URI" --gzip --archive=backup-YYYY-MM-DD.gz --drop
@@ -70,7 +70,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
    ```
 
-5. Put the R2 variables back on each instance.
+5. Put the R2 variables back on each instance and restart it.
 
 The app recreates its indexes on startup.
 
