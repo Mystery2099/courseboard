@@ -24,6 +24,7 @@ const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
 /** Uploads that no post claimed within this time are deleted. */
 const ABANDONED_UPLOAD_AGE_MILLISECONDS = 24 * HOUR_IN_MILLISECONDS;
 const ABANDONED_UPLOADS_PER_SWEEP = 10;
+const SWEEP_TIMER_KEY = Symbol.for('courseboard.imageSweepTimer');
 /** Uploads being received or waiting to be processed. Each holds up to the upload limit in memory. */
 const MAX_UPLOADS_IN_PROGRESS = 4;
 
@@ -161,12 +162,20 @@ export class ImageService {
 		return this.objectStore.get(image.objectKey);
 	}
 
-	/** Sweeps now and every hour after, so abandoned uploads go even when nobody uploads again. */
+	/**
+	 * Sweeps now and every hour after, so abandoned uploads go even when nobody uploads again. The
+	 * timer is kept per process, so a development reload replaces it instead of adding another.
+	 */
 	startSweeping(): void {
+		const sweepTimers = globalThis as { [SWEEP_TIMER_KEY]?: ReturnType<typeof setInterval> };
+		clearInterval(sweepTimers[SWEEP_TIMER_KEY]);
 		if (!this.objectStore) return;
 		void this.sweepAbandonedUploads();
 		// Unreferenced, so the timer never keeps the process alive on its own.
-		setInterval(() => void this.sweepAbandonedUploads(), HOUR_IN_MILLISECONDS).unref();
+		sweepTimers[SWEEP_TIMER_KEY] = setInterval(
+			() => void this.sweepAbandonedUploads(),
+			HOUR_IN_MILLISECONDS
+		).unref();
 	}
 
 	/**
