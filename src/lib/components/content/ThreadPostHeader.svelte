@@ -147,10 +147,7 @@
 							<AlertDialog.Action
 								variant="destructive"
 								disabled={isRemovePending}
-								onclick={() => {
-									isConfirmingRemoval = false;
-									onRemove();
-								}}>{m.thread_remove_post()}</AlertDialog.Action
+								onclick={onRemove}>{m.thread_remove_post()}</AlertDialog.Action
 							>
 						</AlertDialog.Footer>
 					</AlertDialog.Content>

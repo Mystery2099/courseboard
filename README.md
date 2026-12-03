@@ -21,7 +21,7 @@ Every course belongs to an institution and gets one discussion space with Overvi
 - One editable review per person per course, with workload, term, whether they'd take it again, and written feedback. Reviews disclose self-reported participation after a warning, even if the history entry stays private.
 - Course and post search, plus people filtering that never uses hidden history in matches, snippets, or counts.
 - Safe Markdown rendering, link previews, and local draft recovery.
-- Platform administrators assign course moderators, who can lock, unlock, and remove threads in their assigned courses. Administrators can also suspend and reinstate members.
+- Platform administrators assign course moderators, who can lock and unlock threads and remove posts in their assigned courses. Administrators can also suspend and reinstate members.
 - WebSocket updates for new posts, reviews, and replies, plus live reactions, mention notices, and thread locking. New activity waits behind a notice while someone is reading earlier content, and the app refreshes after reconnecting.
 
 Signing in resumes the last accessible course, with Explore as the fallback. Followed courses are shortcuts rather than a combined Home feed. Browsing lists use infinite scrolling with a Load more fallback; replies use explicit Load more.

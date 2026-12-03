@@ -58,10 +58,9 @@
 					<AlertDialog.Cancel bind:ref={cancelButton}>{m.common_cancel()}</AlertDialog.Cancel>
 					<AlertDialog.Action
 						variant="destructive"
-						onclick={() => {
-							isConfirmingSuspension = false;
-							suspensionMutation.mutate(true);
-						}}>{m.person_suspend_account()}</AlertDialog.Action
+						disabled={suspensionMutation.isPending}
+						onclick={() => suspensionMutation.mutate(true)}
+						>{m.person_suspend_account()}</AlertDialog.Action
 					>
 				</AlertDialog.Footer>
 			</AlertDialog.Content>

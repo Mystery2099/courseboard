@@ -553,11 +553,19 @@
 	const removeMutation = createMutation(() => ({
 		mutationFn: () => PostApiClient.removePost(postId),
 		onSuccess: async () => {
-			// Leave first, so the open thread doesn't refetch a post that is gone.
-			await goto(resolve(COURSE_CHANNEL_ROUTE_IDS[POST_KIND_CHANNELS[post.kind]], { courseId }));
-			queryClient.removeQueries({ queryKey: postQueryKeys.detail(postId) });
-			void queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
-			void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) });
+			try {
+				// Leave first, so the open thread doesn't refetch a post that is gone. Someone who
+				// already went elsewhere while the request ran stays there.
+				if (isThreadOpen) {
+					await goto(
+						resolve(COURSE_CHANNEL_ROUTE_IDS[POST_KIND_CHANNELS[post.kind]], { courseId })
+					);
+				}
+			} finally {
+				queryClient.removeQueries({ queryKey: postQueryKeys.detail(postId) });
+				void queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
+				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) });
+			}
 		}
 	}));
 
