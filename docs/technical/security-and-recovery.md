@@ -72,7 +72,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    mongosh "$RESTORE_URI" --quiet --eval "db.hello().hosts"
    ```
 
-3. Prove the archive restores before touching the live database: restore it into a scratch database on the same cluster. It must exit successfully with 0 failed documents, and its `posts` and `images` counts must match `$COUNTS` (a collection missing from the file should count 0). Then drop the scratch copy. A dry run isn't enough, since it never reads the documents:
+3. Prove the archive restores before touching the live database: restore it into a scratch database on the same cluster. It must exit successfully with 0 failed documents, and its `posts` and `images` counts must match `$COUNTS` (a collection missing from the file should count 0). Then drop the scratch copy. A dry run isn't enough, since it never reads the documents. The cluster needs room for a second copy of the database; if it runs out, the check fails and nothing live has been touched:
 
    ```sh
    mongosh "$RESTORE_URI" --quiet --eval "db.getSiblingDB('restore_check').dropDatabase()"

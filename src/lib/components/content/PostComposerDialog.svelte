@@ -11,6 +11,7 @@
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		describeFieldIssues,
 		describeRequestFailure,
@@ -70,9 +71,17 @@
 
 	let accountSession = $state(0);
 	const isSameAccountSession = (sentInSession: number) => sentInSession === accountSession;
+	// The accounts with a publish still out. The mutation itself only remembers the latest one.
+	const publishingAccountIds = new SvelteSet<string | null>();
 
 	const publishMutation = createMutation(() => ({
 		mutationFn: ({ request }: PublishRequest) => PostApiClient.createPost(courseId, request),
+		onMutate: ({ accountId }) => {
+			publishingAccountIds.add(accountId);
+		},
+		onSettled: (_post, _error, { accountId }) => {
+			publishingAccountIds.delete(accountId);
+		},
 		onSuccess: async (post, { submittedDraft, submittedText, accountSession: sentInSession }) => {
 			// The draft that was sent, even if the dialog has since moved to another channel, keeping
 			// anything typed while it was publishing.
@@ -98,9 +107,7 @@
 	const publishVariables = $derived(publishMutation.variables);
 	// Post stays disabled while this account's own publish is out, so switching away and back can't
 	// send the same post twice. Another account's publish doesn't hold it.
-	const isOwnPublishPending = $derived(
-		publishMutation.isPending && publishVariables?.accountId === accountLocalData.currentAccountId
-	);
+	const isOwnPublishPending = $derived(publishingAccountIds.has(accountLocalData.currentAccountId));
 	// A failure is shown only to the session that sent it.
 	const publishError = $derived(
 		publishVariables && isSameAccountSession(publishVariables.accountSession)
@@ -111,7 +118,7 @@
 	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads. A post
 	// already sent keeps its images locked until it succeeds or fails, even after closing.
 	$effect(() => {
-		if (!open && !publishMutation.isPending) imageUploads.cancelWaiting();
+		if (!open && !isOwnPublishPending) imageUploads.cancelWaiting();
 	});
 	$effect(() => () => imageUploads.cancelWaiting());
 
