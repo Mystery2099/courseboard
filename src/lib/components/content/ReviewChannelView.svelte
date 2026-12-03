@@ -119,7 +119,7 @@
 	</p>
 {/if}
 
-{#if savedReviewId}
+{#if savedReviewId && !context.isOwnReviewRemoved}
 	<p class="mt-4 text-sm outline-none" role="status" tabindex="-1" bind:this={publishedNotice}>
 		{m.reviews_published()}
 		<a

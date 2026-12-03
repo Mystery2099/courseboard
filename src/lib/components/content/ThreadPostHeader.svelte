@@ -147,7 +147,11 @@
 							<AlertDialog.Action
 								variant="destructive"
 								disabled={isRemovePending}
-								onclick={onRemove}>{m.thread_remove_post()}</AlertDialog.Action
+								onclick={() => {
+									// Action doesn't close the dialog, and a refusal must show beside the button.
+									isConfirmingRemoval = false;
+									onRemove();
+								}}>{m.thread_remove_post()}</AlertDialog.Action
 							>
 						</AlertDialog.Footer>
 					</AlertDialog.Content>

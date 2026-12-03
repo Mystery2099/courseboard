@@ -59,8 +59,11 @@
 					<AlertDialog.Action
 						variant="destructive"
 						disabled={suspensionMutation.isPending}
-						onclick={() => suspensionMutation.mutate(true)}
-						>{m.person_suspend_account()}</AlertDialog.Action
+						onclick={() => {
+							// Action doesn't close the dialog, and a refusal must show beside the button.
+							isConfirmingSuspension = false;
+							suspensionMutation.mutate(true);
+						}}>{m.person_suspend_account()}</AlertDialog.Action
 					>
 				</AlertDialog.Footer>
 			</AlertDialog.Content>

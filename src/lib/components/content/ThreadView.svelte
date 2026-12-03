@@ -10,7 +10,7 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import ArrowDown from 'lucide-svelte/icons/arrow-down';
 	import CircleCheck from 'lucide-svelte/icons/circle-check';
 	import CircleX from 'lucide-svelte/icons/circle-x';
@@ -555,8 +555,8 @@
 		onSuccess: async () => {
 			try {
 				// Leave first, so the open thread doesn't refetch a post that is gone. Someone who
-				// already went elsewhere while the request ran stays there.
-				if (isThreadOpen) {
+				// already went, or is going, elsewhere while the request ran stays there.
+				if (isThreadOpen && !navigating.to) {
 					await goto(
 						resolve(COURSE_CHANNEL_ROUTE_IDS[POST_KIND_CHANNELS[post.kind]], { courseId })
 					);
