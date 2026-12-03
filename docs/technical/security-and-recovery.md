@@ -50,8 +50,8 @@ DB=academic_platform   # MONGODB_DATABASE_NAME on Render
 BACKUP="backup-$DB-$(date -u +%Y-%m-%dT%H%M%SZ)"
 WORK=$(mktemp -d "$BACKUP.partial.XXXXXX") \
   && mongodump --uri "$MONGODB_URI" --db "$DB" --gzip --archive="$WORK/archive.gz" \
-  && mongosh "$MONGODB_URI" --quiet --eval "const d = db.getSiblingDB('$DB'); printjson(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()])))" > "$WORK/counts.txt" \
-  && grep -q posts "$WORK/counts.txt" \
+  && mongosh "$MONGODB_URI" --quiet --eval "const d = db.getSiblingDB('$DB'); print(JSON.stringify(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()]))))" > "$WORK/counts.txt" \
+  && grep -q '"posts":' "$WORK/counts.txt" \
   && mv -T "$WORK" "$BACKUP" && echo "saved $BACKUP"
 ```
 
@@ -70,8 +70,8 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    COUNTS="$BACKUP/counts.txt"
    DB=academic_platform   # MONGODB_DATABASE_NAME on Render
    RESTORE_URI="mongodb+srv://…"   # the cluster being restored into
-   count_documents() { mongosh "$RESTORE_URI" --quiet --eval "const d = db.getSiblingDB('$1'); printjson(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()])))"; }
-   grep -q posts "$COUNTS" && echo "counts usable" || echo "no usable counts: follow the note after step 6"
+   count_documents() { mongosh "$RESTORE_URI" --quiet --eval "const d = db.getSiblingDB('$1'); print(JSON.stringify(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()]))))"; }
+   grep -q '"posts":' "$COUNTS" && echo "counts usable" || echo "no usable counts: follow the note after step 6"
    mongosh "$RESTORE_URI" --quiet --eval "db.hello().hosts"
    ```
 
