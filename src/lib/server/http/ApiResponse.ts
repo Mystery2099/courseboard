@@ -3,6 +3,10 @@ import { ZodError } from 'zod';
 import type { ApiErrorResponse } from '#lib/contracts/ApiContract.ts';
 import type { RequestErrorCode } from '#lib/contracts/ErrorContract.ts';
 import { AccessDeniedError, AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { BoundedRequestBody, RequestBodyTimeoutError } from './BoundedRequestBody.ts';
+
+/** Far above any JSON write, while the image route's body limit applies to every route. */
+const JSON_BODY_MAX_BYTES = 512 * 1024;
 
 const ACCESS_DENIED_STATUSES: Partial<Record<AccessDeniedError['code'], number>> = {
 	unauthenticated: 401,
@@ -26,6 +30,9 @@ export async function apiResponse(operation: () => Promise<Response>): Promise<R
 		}
 		if (cause instanceof AccessDeniedError) {
 			return apiError(ACCESS_DENIED_STATUSES[cause.code] ?? 403, cause.code, cause.message);
+		}
+		if (cause instanceof RequestBodyTimeoutError) {
+			return apiError(408, 'invalid-input', 'The request took too long to arrive.');
 		}
 		if (cause instanceof ZodError) {
 			return apiError(400, 'invalid-input', 'Check the supplied request details.');
@@ -53,8 +60,10 @@ export async function readApiJson(request: Request): Promise<unknown> {
 	if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') {
 		throw new ApiInputError(415, 'Use application/json.');
 	}
+	const body = await BoundedRequestBody.read(request, JSON_BODY_MAX_BYTES);
+	if (!body) throw new ApiInputError(413, 'The request body is too large.');
 	try {
-		return await request.json();
+		return JSON.parse(body.toString('utf8'));
 	} catch {
 		throw new ApiInputError(400, 'Supply a valid JSON body.');
 	}
