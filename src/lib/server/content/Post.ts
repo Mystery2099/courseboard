@@ -33,6 +33,9 @@ export interface PostDocument {
 	lastActivityAt: Date;
 	/** Older questions and discussions have no state and are treated as published. */
 	state?: 'published' | 'removed' | 'deleted';
+	/** Set with `removedById` when a moderator or administrator removes the post. */
+	removedAt?: Date;
+	removedById?: ObjectId;
 	reviewData?: ReviewData;
 	editedAt?: Date;
 	/** Questions and discussions only. Absent on older posts and when nobody is mentioned. */

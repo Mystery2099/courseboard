@@ -41,6 +41,13 @@ export const THREAD_ROUTE_IDS = {
 	review: '/(app)/courses/[courseId]/reviews/[postId]'
 } as const satisfies Record<PostKind, string>;
 
+/** The channel that lists each kind of post. */
+export const POST_KIND_CHANNELS = {
+	question: 'questions',
+	discussion: 'discussion',
+	review: 'reviews'
+} as const satisfies Record<PostKind, CourseChannel>;
+
 /** The channel a route belongs to, or null outside a course space. */
 export function findCourseChannel(routeId: string | null): CourseChannel | null {
 	if (!routeId?.startsWith(COURSE_CHANNEL_ROUTE_IDS.overview)) return null;

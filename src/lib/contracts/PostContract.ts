@@ -154,6 +154,7 @@ export interface PostDetailResponse extends PostSummaryResponse {
 	viewerPermissions: {
 		canChooseAcceptedReply: boolean;
 		canLock: boolean;
+		canRemove: boolean;
 		canEditReview: boolean;
 	};
 }

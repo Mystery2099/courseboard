@@ -88,4 +88,8 @@ export class PostApiClient {
 	static unlockPost(postId: string): Promise<PostDetailResponse> {
 		return ApiRequest.delete(`/api/posts/${postId}/lock`);
 	}
+
+	static removePost(postId: string): Promise<void> {
+		return ApiRequest.delete(`/api/posts/${postId}`);
+	}
 }

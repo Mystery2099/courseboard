@@ -306,4 +306,23 @@ describe('post service', () => {
 		expect(thread?.viewerPermissions.canLock).toBe(false);
 		expect(setLockedAt).not.toHaveBeenCalled();
 	});
+
+	it("lets only the course's moderators and administrators remove a post", async () => {
+		const { service, posts, isAssigned } = createService();
+		const markRemoved = vi.spyOn(posts, 'markRemoved').mockResolvedValue(true);
+		isAssigned.mockResolvedValue(false);
+
+		// Being the author isn't enough.
+		await expect(service.removePost(postId.toHexString(), asker)).rejects.toBeInstanceOf(
+			AccessDeniedError
+		);
+		expect(markRemoved).not.toHaveBeenCalled();
+
+		isAssigned.mockResolvedValue(true);
+		expect(await service.removePost(postId.toHexString(), moderator)).toBe(true);
+		expect(markRemoved).toHaveBeenCalledWith(postId, new ObjectId(moderator.id), expect.any(Date));
+		expect(
+			(await service.getPost(postId.toHexString(), moderator))?.viewerPermissions
+		).toMatchObject({ canRemove: true });
+	});
 });

@@ -41,7 +41,7 @@ import { reviewRepository, type ReviewRepository } from './ReviewRepository.ts';
 /**
  * Reads every post kind and publishes questions and discussions without requiring course history
  * or following. Reviews publish through ReviewService. Only a question's author chooses its accepted
- * reply. The course's moderators and administrators lock threads.
+ * reply. The course's moderators and administrators lock and remove threads.
  */
 export class PostService {
 	private static readonly PAGE_SIZE = 20;
@@ -204,6 +204,18 @@ export class PostService {
 			});
 		}
 		return PostResponseMapper.toDetailResponse({ ...post, lockedAt }, moderator, true);
+	}
+
+	/**
+	 * Hides the post from feeds, search, statistics, and its own page, keeping it in the database.
+	 * Returns false when the post doesn't exist or was already removed.
+	 */
+	async removePost(postId: string, actor: ApplicationUser | null): Promise<boolean> {
+		const moderator = AccessPolicy.requireAdmittedUser(actor);
+		const post = await this.findPost(postId);
+		if (!post) return false;
+		await this.moderation.requireModerator(moderator, post.courseId);
+		return this.posts.markRemoved(post._id, new ObjectId(moderator.id), new Date());
 	}
 
 	private async changeAcceptedReply(

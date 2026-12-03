@@ -28,7 +28,12 @@ const review: PostDetailResponse = {
 		workload: 4,
 		wouldTakeAgain: false
 	},
-	viewerPermissions: { canChooseAcceptedReply: false, canLock: false, canEditReview: true }
+	viewerPermissions: {
+		canChooseAcceptedReply: false,
+		canLock: false,
+		canRemove: false,
+		canEditReview: true
+	}
 };
 
 afterEach(() => vi.restoreAllMocks());
