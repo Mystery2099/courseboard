@@ -27,6 +27,16 @@ class MongoClientProvider {
 		return this.getOrCreateClient().startSession();
 	}
 
+	/** Runs `work` in one transaction, retried by the driver on transient errors. */
+	async runInTransaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
+		const session = this.startSession();
+		try {
+			return await session.withTransaction(() => work(session));
+		} finally {
+			await session.endSession();
+		}
+	}
+
 	private getOrCreateClient(): MongoClient {
 		if (this.client) return this.client;
 		const client = new MongoClient(MONGODB_URI, {

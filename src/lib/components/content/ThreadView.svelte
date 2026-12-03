@@ -18,6 +18,8 @@
 	import LinkIcon from 'lucide-svelte/icons/link';
 	import ReplyIcon from 'lucide-svelte/icons/reply';
 	import { PostApiClient, postQueryKeys } from '#lib/client/content/PostApiClient.ts';
+	import { ApiRequestError } from '#lib/client/ApiRequest.ts';
+	import type { RemovePostRequest } from '#lib/contracts/ModerationContract.ts';
 	import { formatReplyCount, groupReplies } from '#lib/client/content/PostPresentation.ts';
 	import {
 		COURSE_CHANNEL_ROUTE_IDS,
@@ -76,10 +78,18 @@
 	const postQuery = createQuery(() => ({
 		queryKey: postQueryKeys.detail(postId),
 		queryFn: () => PostApiClient.getPost(postId),
+		// A removed post stays removed, so asking again only delays the notice.
+		retry: (failureCount, error) =>
+			!(error instanceof ApiRequestError && error.status === 404) && failureCount < 3,
 		initialData: initialPost,
 		initialDataUpdatedAt: initialLoadedAt
 	}));
 	const post = $derived(postQuery.data);
+	// A refetch after a live removal answers 404; the thread stays readable but takes no replies.
+	const isRemoved = $derived(
+		postQuery.error instanceof ApiRequestError && postQuery.error.status === 404
+	);
+	const acceptsReplies = $derived(!post.isLocked && !isRemoved);
 
 	const repliesQuery = createInfiniteQuery(() => ({
 		queryKey: postQueryKeys.replies(postId),
@@ -351,6 +361,18 @@
 		});
 	});
 
+	// A live removal swaps the composers for the removed notice; focus follows when it was in one.
+	let removedNotice = $state<HTMLParagraphElement | null>(null);
+	$effect.pre(() => {
+		if (!isRemoved) return;
+		const focusedBeforeSwap = untrack(() => document.activeElement);
+		if (!focusedBeforeSwap || focusedBeforeSwap === document.body) return;
+		void tick().then(() => {
+			if (!focusedBeforeSwap.isConnected || !isStillShown(focusedBeforeSwap))
+				removedNotice?.focus();
+		});
+	});
+
 	function setReplyTarget(reply: ReplyResponse) {
 		replyTarget = {
 			replyId: reply.id,
@@ -574,7 +596,7 @@
 	}));
 
 	const removeMutation = createMutation(() => ({
-		mutationFn: () => PostApiClient.removePost(postId),
+		mutationFn: (request: RemovePostRequest) => PostApiClient.removePost(postId, request),
 		onSuccess: async () => {
 			try {
 				// Leave first, so the open thread doesn't refetch a post that is gone. Someone who
@@ -629,7 +651,7 @@
 		const actions: ReplyAction[] = [];
 		// Answers go in the reply's branch, so one whose branch isn't loaded yet can't be answered.
 		const canReply = !isUnderHiddenBranch(reply.parentReplyId);
-		if (canReply && !post.isLocked) {
+		if (canReply && acceptsReplies) {
 			actions.push({
 				id: 'reply',
 				label: m.common_reply(),
@@ -662,7 +684,7 @@
 					m.thread_reply_link_copy_failed()
 				)
 		});
-		if (post.viewerPermissions.canChooseAcceptedReply) {
+		if (post.viewerPermissions.canChooseAcceptedReply && !isRemoved) {
 			const isAccepted = reply.id === post.acceptedReplyId;
 			actions.push({
 				id: 'accept-answer',
@@ -717,7 +739,7 @@
 		isAccepted={reply.id === post.acceptedReplyId}
 		isLinked={reply.id === linkedReply?.reply.id}
 		actions={replyActionsFor(reply)}
-		reactions={reactions ? (reactions.replies[reply.id] ?? []) : null}
+		reactions={reactions && !isRemoved ? (reactions.replies[reply.id] ?? []) : null}
 		reactionError={reactionFailure?.replyId === reply.id ? reactionFailure.error : null}
 		copyNotice={copyNotice?.replyId === reply.id ? copyNotice.message : ''}
 		parentReplyAuthorName={parentReplyOf(reply)?.author.displayName ?? null}
@@ -729,6 +751,7 @@
 
 <ThreadPostHeader
 	{post}
+	{isRemoved}
 	reactions={reactions?.post ?? null}
 	reactionError={reactionFailure && reactionFailure.replyId === null ? reactionFailure.error : null}
 	isLockPending={lockMutation.isPending}
@@ -736,7 +759,7 @@
 	{actionError}
 	onToggleReaction={(emoji, isAdding) => threadReactions.toggle(null, emoji, isAdding)}
 	onToggleLock={() => lockMutation.mutate(!post.isLocked)}
-	onRemove={() => removeMutation.mutate()}
+	onRemove={(request) => removeMutation.mutate(request)}
 	onReviewSaved={showUpdatedPost}
 />
 
@@ -798,7 +821,7 @@
 							onDiscard={() => submissionQueue.discard(pendingReply.submissionId)}
 						/>
 					{/each}
-					{#if replyTarget?.parentReplyId === branch.reply.id && branchReplyDraft && !post.isLocked}
+					{#if replyTarget?.parentReplyId === branch.reply.id && branchReplyDraft && acceptsReplies}
 						<div class="hidden desktop:block">
 							<!-- Answering another reply starts fresh, so a waiting send stays with its reply. -->
 							{#key replyTarget.replyId}
@@ -850,7 +873,16 @@
 		{/each}
 	</div>
 
-	{#if post.isLocked}
+	{#if isRemoved}
+		<p
+			bind:this={removedNotice}
+			class="mt-6 rounded-2xl bg-surface-container p-4 text-sm"
+			role="status"
+			tabindex="-1"
+		>
+			{m.thread_removed_notice()}
+		</p>
+	{:else if post.isLocked}
 		<p
 			bind:this={lockedNotice}
 			class="mt-6 rounded-2xl bg-surface-container p-4 text-sm"
@@ -872,7 +904,7 @@
 	{/if}
 </section>
 
-{#if !post.isLocked}
+{#if acceptsReplies}
 	<DockedReplyComposer
 		bind:this={dockedReplyComposer}
 		replyTargetName={replyTarget?.authorName ?? null}

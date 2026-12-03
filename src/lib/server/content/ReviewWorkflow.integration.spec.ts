@@ -168,7 +168,11 @@ it.skipIf(!testMongoDbUri)(
 			await database.collection('posts').insertMany(hiddenReviews);
 			// A removed or deleted post can't be locked, even by a caller that read it moments before.
 			for (const review of hiddenReviews) {
-				expect(await postRepository.setLockedAt(review._id, new Date())).toBeNull();
+				expect(
+					await mongoClientProvider.runInTransaction((session) =>
+						postRepository.setLockedAt(review._id, new Date(), session)
+					)
+				).toBeNull();
 			}
 			expect(await database.collection('posts').countDocuments({ lockedAt: { $ne: null } })).toBe(
 				0

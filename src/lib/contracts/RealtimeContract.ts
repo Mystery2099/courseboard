@@ -11,6 +11,7 @@ export const REALTIME_MESSAGES = {
 	unsubscribeFromCourse: 'course.unsubscribe',
 	postCreated: 'post.created',
 	postLockChanged: 'post.lock.changed',
+	postRemoved: 'post.removed',
 	replyCreated: 'reply.created',
 	reactionChanged: 'reaction.changed',
 	mentionCreated: 'mention.created'
@@ -33,6 +34,12 @@ export interface PostCreatedEvent {
 
 /** A moderator locked or unlocked the thread; the open thread refetches it to learn which. */
 export interface PostLockChangedEvent {
+	courseId: string;
+	postId: string;
+}
+
+/** A moderator removed the post; lists drop it and an open thread learns it is gone. */
+export interface PostRemovedEvent {
 	courseId: string;
 	postId: string;
 }

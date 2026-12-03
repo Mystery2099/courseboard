@@ -8,6 +8,13 @@
 	import Lock from 'lucide-svelte/icons/lock';
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import type { PostDetailResponse } from '#lib/contracts/PostContract.ts';
+	import {
+		REMOVAL_NOTE_MAX_LENGTH,
+		REMOVAL_REASONS,
+		type RemovalReason,
+		type RemovePostRequest
+	} from '#lib/contracts/ModerationContract.ts';
+	import { REMOVAL_REASON_LABELS } from '#lib/client/moderation/ModerationLabels.ts';
 	import type { ReactionCountResponse, ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
 	import AttachedImages from './AttachedImages.svelte';
 	import ContentByline from './ContentByline.svelte';
@@ -19,6 +26,7 @@
 
 	let {
 		post,
+		isRemoved,
 		reactions,
 		reactionError,
 		isLockPending,
@@ -30,6 +38,8 @@
 		onReviewSaved
 	}: {
 		post: PostDetailResponse;
+		/** A moderator removed the post while it was open; it stays readable but can't be changed. */
+		isRemoved: boolean;
 		/** Null on a review thread, which takes no reactions. */
 		reactions: ReactionCountResponse[] | null;
 		/** Why the last reaction toggle on the post failed, if it did. */
@@ -40,13 +50,31 @@
 		actionError: Error | null;
 		onToggleReaction: (emoji: ReactionEmoji, isAdding: boolean) => void;
 		onToggleLock: () => void;
-		onRemove: () => void;
+		onRemove: (request: RemovePostRequest) => void;
 		onReviewSaved: (updatedPost: PostDetailResponse) => void;
 	} = $props();
 
 	let isReviewEditorOpen = $state(false);
 	let isConfirmingRemoval = $state(false);
 	let keepPostButton = $state<HTMLButtonElement | null>(null);
+	let removalReason = $state<RemovalReason | null>(null);
+	let removalNote = $state('');
+	let removalProblem = $state<string | null>(null);
+
+	function confirmRemoval(): void {
+		if (!removalReason) {
+			removalProblem = m.thread_remove_post_reason_required();
+			return;
+		}
+		const note = removalNote.trim();
+		if (removalReason === 'other' && !note) {
+			removalProblem = m.validation_removal_note_required();
+			return;
+		}
+		// Action doesn't close the dialog, and a refusal must show on the page.
+		isConfirmingRemoval = false;
+		onRemove({ reason: removalReason, note: note || undefined });
+	}
 </script>
 
 <article>
@@ -80,7 +108,7 @@
 		topHeadingLevel={2}
 	/>
 	<AttachedImages class="mt-3" images={post.images} />
-	{#if reactions}
+	{#if reactions && !isRemoved}
 		<div class="mt-3">
 			<ReactionBar {reactions} onToggle={onToggleReaction} />
 		</div>
@@ -90,7 +118,7 @@
 			{describeRequestFailure(reactionError, m.reaction_failed)}
 		</p>
 	{/if}
-	{#if post.viewerPermissions.canEditReview}
+	{#if post.viewerPermissions.canEditReview && !isRemoved}
 		<details bind:open={isReviewEditorOpen} class="group/disclosure mt-4 rounded-card border p-4">
 			<summary
 				class="-mx-3 flex min-h-11 items-center rounded-full state-layer-primary px-3 font-semibold text-primary transition-colors duration-150"
@@ -116,7 +144,7 @@
 			{/if}
 		</details>
 	{/if}
-	{#if post.viewerPermissions.canLock || post.viewerPermissions.canRemove}
+	{#if !isRemoved && (post.viewerPermissions.canLock || post.viewerPermissions.canRemove)}
 		<div class="mt-4 flex flex-wrap items-center gap-2">
 			{#if post.viewerPermissions.canLock}
 				<Button variant="outlined" size="compact" disabled={isLockPending} onclick={onToggleLock}
@@ -135,7 +163,9 @@
 						class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
 						aria-disabled={isRemovePending}>{m.thread_remove_post()}</AlertDialog.Trigger
 					>
+					<!-- The reasons make it taller than a small phone, so it scrolls within the screen. -->
 					<AlertDialog.Content
+						class="max-h-[calc(100dvh-2rem)] overflow-y-auto"
 						onOpenAutoFocus={(event) => {
 							event.preventDefault();
 							keepPostButton?.focus();
@@ -146,6 +176,38 @@
 							<AlertDialog.Description>{m.thread_remove_post_explanation()}</AlertDialog.Description
 							>
 						</AlertDialog.Header>
+						<fieldset>
+							<legend class="text-sm font-semibold">{m.thread_remove_post_reason()}</legend>
+							<div class="mt-2 flex flex-col gap-1">
+								{#each REMOVAL_REASONS as reason (reason)}
+									<label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2">
+										<input
+											type="radio"
+											name="removal-reason"
+											value={reason}
+											bind:group={removalReason}
+											onchange={() => (removalProblem = null)}
+										/>
+										{REMOVAL_REASON_LABELS[reason]()}
+									</label>
+								{/each}
+							</div>
+						</fieldset>
+						<label class="flex flex-col gap-1 text-sm">
+							{removalReason === 'other'
+								? m.thread_remove_post_note_required()
+								: m.thread_remove_post_note()}
+							<textarea
+								class="min-h-20 rounded-field px-3 py-2 text-base"
+								bind:value={removalNote}
+								maxlength={REMOVAL_NOTE_MAX_LENGTH}
+								oninput={() => (removalProblem = null)}
+								aria-invalid={removalProblem ? 'true' : undefined}
+								aria-describedby={removalProblem ? 'removal-problem' : undefined}></textarea>
+						</label>
+						{#if removalProblem}
+							<p id="removal-problem" class="text-sm text-error" role="alert">{removalProblem}</p>
+						{/if}
 						<AlertDialog.Footer>
 							<!-- Cancel takes focus when the dialog opens, so Enter never removes by accident. -->
 							<AlertDialog.Cancel bind:ref={keepPostButton}
@@ -154,11 +216,7 @@
 							<AlertDialog.Action
 								variant="destructive"
 								disabled={isRemovePending}
-								onclick={() => {
-									// Action doesn't close the dialog, and a refusal must show on the page.
-									isConfirmingRemoval = false;
-									onRemove();
-								}}>{m.thread_remove_post()}</AlertDialog.Action
+								onclick={confirmRemoval}>{m.thread_remove_post()}</AlertDialog.Action
 							>
 						</AlertDialog.Footer>
 					</AlertDialog.Content>

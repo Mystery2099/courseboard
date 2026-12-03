@@ -38,6 +38,7 @@ function createService(kind: PostDocument['kind'] = 'question') {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
 		publishPostLockChanged: vi.fn(),
+		publishPostRemoved: vi.fn(),
 		publishReactionChanged: vi.fn(),
 		publishMentionCreated: vi.fn()
 	};

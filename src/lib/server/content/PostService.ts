@@ -24,10 +24,16 @@ import { imageService, type ImageService } from '#lib/server/media/ImageService.
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
+import { removePostSchema } from '#lib/contracts/ModerationContract.ts';
 import {
 	courseModerationAccess,
 	type CourseModerationAccess
 } from '#lib/server/moderation/CourseModerationAccess.ts';
+import type { ModerationActionDocument } from '#lib/server/moderation/ModerationAction.ts';
+import {
+	moderationActionRepository,
+	type ModerationActionRepository
+} from '#lib/server/moderation/ModerationActionRepository.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import type {
 	PostDetail,
@@ -58,7 +64,8 @@ export class PostService {
 		private readonly events: ContentEventPublisher,
 		private readonly moderation: CourseModerationAccess,
 		private readonly mentions: MentionService,
-		private readonly images: ImageService
+		private readonly images: ImageService,
+		private readonly moderationActions: ModerationActionRepository
 	) {}
 
 	/** Returns null when the course doesn't exist or the id is malformed. */
@@ -203,10 +210,21 @@ export class PostService {
 		await this.moderation.requireModerator(moderator, post.courseId);
 		// Locking again keeps the original time.
 		const lockedAt = isLocked ? (post.lockedAt ?? new Date()) : null;
-		const beforeWrite = await this.posts.setLockedAt(post._id, lockedAt);
-		if (!beforeWrite) return null;
-		// Compared with the state the write replaced, so a lock committed since the read still counts.
-		if (isLocked !== (beforeWrite.lockedAt !== null)) {
+		const isChanged = await mongoClientProvider.runInTransaction(async (session) => {
+			const beforeWrite = await this.posts.setLockedAt(post._id, lockedAt, session);
+			if (!beforeWrite) return null;
+			// Compared with the state the write replaced, so a lock committed since the read still counts.
+			const changed = isLocked !== (beforeWrite.lockedAt !== null);
+			if (changed) {
+				await this.moderationActions.insert(
+					PostService.postAction(isLocked ? 'post-locked' : 'post-unlocked', moderator, post),
+					session
+				);
+			}
+			return changed;
+		});
+		if (isChanged === null) return null;
+		if (isChanged) {
 			this.events.publishPostLockChanged({
 				courseId: post.courseId.toHexString(),
 				postId: post._id.toHexString()
@@ -216,15 +234,74 @@ export class PostService {
 	}
 
 	/**
-	 * Hides the post from feeds, search, statistics, and its own page, keeping it in the database.
-	 * Returns false when the post doesn't exist or was already removed.
+	 * Hides the post from feeds, search, statistics, and its own page, keeping it in the database, and
+	 * records why in the moderation log. Returns false when the post doesn't exist or was already removed.
 	 */
-	async removePost(postId: string, actor: ApplicationUser | null): Promise<boolean> {
+	async removePost(
+		postId: string,
+		input: unknown,
+		actor: ApplicationUser | null
+	): Promise<boolean> {
 		const moderator = AccessPolicy.requireAdmittedUser(actor);
+		const { reason, note } = removePostSchema.parse(input);
 		const post = await this.findPost(postId);
 		if (!post) return false;
 		await this.moderation.requireModerator(moderator, post.courseId);
-		return this.posts.markRemoved(post._id, new ObjectId(moderator.id), new Date());
+		const action = { ...PostService.postAction('post-removed', moderator, post), reason, note };
+		const isRemoved = await mongoClientProvider.runInTransaction(async (session) => {
+			if (!(await this.posts.markRemoved(post._id, action.actorId, action.createdAt, session))) {
+				return false;
+			}
+			await this.moderationActions.insert(action, session);
+			return true;
+		});
+		if (isRemoved) {
+			this.events.publishPostRemoved({
+				courseId: post.courseId.toHexString(),
+				postId: post._id.toHexString()
+			});
+		}
+		return isRemoved;
+	}
+
+	/** Publishes a removed post again. Returns false when no removed post has that id. */
+	async restorePost(postId: string, actor: ApplicationUser | null): Promise<boolean> {
+		const moderator = AccessPolicy.requireAdmittedUser(actor);
+		const parsedPostId = postIdSchema.safeParse(postId);
+		if (!parsedPostId.success) return false;
+		const postObjectId = new ObjectId(parsedPostId.data);
+		const post = await this.posts.findRemovedPostCourse(postObjectId);
+		if (!post) return false;
+		await this.moderation.requireModerator(moderator, post.courseId);
+		return mongoClientProvider.runInTransaction(async (session) => {
+			if (!(await this.posts.markRestored(postObjectId, session))) return false;
+			await this.moderationActions.insert(
+				PostService.postAction('post-restored', moderator, {
+					_id: postObjectId,
+					courseId: post.courseId
+				}),
+				session
+			);
+			return true;
+		});
+	}
+
+	private static postAction(
+		kind: ModerationActionDocument['kind'],
+		moderator: ApplicationUser,
+		post: Pick<PostDocument, '_id' | 'courseId'>
+	): ModerationActionDocument {
+		return {
+			_id: new ObjectId(),
+			kind,
+			actorId: new ObjectId(moderator.id),
+			courseId: post.courseId,
+			postId: post._id,
+			memberId: null,
+			reason: null,
+			note: null,
+			createdAt: new Date()
+		};
 	}
 
 	/** Claims the images and inserts the post together, or does neither. */
@@ -330,5 +407,6 @@ export const postService = new PostService(
 	contentEventPublisher,
 	courseModerationAccess,
 	mentionService,
-	imageService
+	imageService,
+	moderationActionRepository
 );

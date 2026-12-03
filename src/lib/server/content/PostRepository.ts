@@ -176,23 +176,48 @@ export class PostRepository {
 	}
 
 	/** Hides the post from every reader, keeping it for review. Returns false when no visible post matched. */
-	async markRemoved(postId: ObjectId, removedById: ObjectId, removedAt: Date): Promise<boolean> {
+	async markRemoved(
+		postId: ObjectId,
+		removedById: ObjectId,
+		removedAt: Date,
+		session: ClientSession
+	): Promise<boolean> {
 		const result = await this.collection().updateOne(
 			{ _id: postId, ...VISIBLE_POST_FILTER },
-			{ $set: { state: 'removed', removedAt, removedById } }
+			{ $set: { state: 'removed', removedAt, removedById } },
+			{ session }
 		);
 		return result.matchedCount === 1;
+	}
+
+	/** Publishes a removed post again. Returns false when no removed post matched. */
+	async markRestored(postId: ObjectId, session: ClientSession): Promise<boolean> {
+		const result = await this.collection().updateOne(
+			{ _id: postId, state: 'removed' },
+			{ $set: { state: 'published' }, $unset: { removedAt: '', removedById: '' } },
+			{ session }
+		);
+		return result.matchedCount === 1;
+	}
+
+	/** The course of a removed post, which every other lookup treats as missing. */
+	async findRemovedPostCourse(postId: ObjectId): Promise<Pick<PostDocument, 'courseId'> | null> {
+		return this.collection().findOne(
+			{ _id: postId, state: 'removed' },
+			{ projection: { _id: 0, courseId: 1 } }
+		);
 	}
 
 	/** Returns the lock time the post had before this write, or null when no post matched. */
 	async setLockedAt(
 		postId: ObjectId,
-		lockedAt: Date | null
+		lockedAt: Date | null,
+		session: ClientSession
 	): Promise<Pick<PostDocument, 'lockedAt'> | null> {
 		return this.collection().findOneAndUpdate(
 			{ _id: postId, ...VISIBLE_POST_FILTER },
 			{ $set: { lockedAt } },
-			{ projection: { _id: 0, lockedAt: 1 }, returnDocument: 'before' }
+			{ projection: { _id: 0, lockedAt: 1 }, returnDocument: 'before', session }
 		);
 	}
 }

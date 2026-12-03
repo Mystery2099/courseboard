@@ -162,12 +162,18 @@ export class ApplicationUserRepository {
 	}
 
 	/** Matches members only, so an administrator can never be suspended. Returns false when none matched. */
-	async setMemberStatus(userId: ObjectId, status: AccountStatus): Promise<boolean> {
-		const result = await this.collection().updateOne(
+	/** Returns the status the member had before, or null when no member matched. */
+	async setMemberStatus(
+		userId: ObjectId,
+		status: AccountStatus,
+		session: ClientSession
+	): Promise<AccountStatus | null> {
+		const before = await this.collection().findOneAndUpdate(
 			{ _id: userId, role: 'member' },
-			{ $set: { status } }
+			{ $set: { status } },
+			{ projection: { _id: 0, status: 1 }, returnDocument: 'before', session }
 		);
-		return result.matchedCount === 1;
+		return before?.status ?? null;
 	}
 
 	async findPublicProfileByUsername(username: string): Promise<PublicProfileRecord | null> {

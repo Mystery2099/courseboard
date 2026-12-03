@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ObjectId } from 'mongodb';
+import { ObjectId, type ClientSession } from 'mongodb';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { CourseModerationAccess } from '#lib/server/moderation/CourseModerationAccess.ts';
+import { ModerationActionRepository } from '#lib/server/moderation/ModerationActionRepository.ts';
 import { ModeratorAssignmentRepository } from '#lib/server/moderation/ModeratorAssignmentRepository.ts';
+import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { MentionRepository } from '#lib/server/mentions/MentionRepository.ts';
 import { MentionService } from '#lib/server/mentions/MentionService.ts';
@@ -57,6 +59,7 @@ function createEventPublisher() {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
 		publishPostLockChanged: vi.fn(),
+		publishPostRemoved: vi.fn(),
 		publishReactionChanged: vi.fn(),
 		publishMentionCreated: vi.fn()
 	};
@@ -84,6 +87,11 @@ function createService(storedPost: PostDetail | null = question) {
 	const isAssigned = vi.spyOn(assignments, 'isAssigned').mockResolvedValue(false);
 	const events = createEventPublisher();
 	const moderation = new CourseModerationAccess(assignments);
+	const moderationActions = new ModerationActionRepository();
+	const recordAction = vi.spyOn(moderationActions, 'insert').mockResolvedValue();
+	vi.spyOn(mongoClientProvider, 'runInTransaction').mockImplementation((work) =>
+		work({} as ClientSession)
+	);
 	return {
 		service: new PostService(
 			posts,
@@ -93,13 +101,15 @@ function createService(storedPost: PostDetail | null = question) {
 			events,
 			moderation,
 			createMentionService(events),
-			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1))
+			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1)),
+			moderationActions
 		),
 		posts,
 		replies,
 		reviews,
 		events,
-		isAssigned
+		isAssigned,
+		recordAction
 	};
 }
 
@@ -311,22 +321,67 @@ describe('post service', () => {
 		expect(setLockedAt).not.toHaveBeenCalled();
 	});
 
-	it("lets only the course's moderators and administrators remove a post", async () => {
-		const { service, posts, isAssigned } = createService();
+	it("lets only the course's moderators and administrators remove a post, with a reason", async () => {
+		const { service, posts, events, isAssigned, recordAction } = createService();
 		const markRemoved = vi.spyOn(posts, 'markRemoved').mockResolvedValue(true);
 		isAssigned.mockResolvedValue(false);
+		const spam = { reason: 'spam' };
 
 		// Being the author isn't enough.
-		await expect(service.removePost(postId.toHexString(), asker)).rejects.toBeInstanceOf(
+		await expect(service.removePost(postId.toHexString(), spam, asker)).rejects.toBeInstanceOf(
 			AccessDeniedError
 		);
 		expect(markRemoved).not.toHaveBeenCalled();
 
 		isAssigned.mockResolvedValue(true);
-		expect(await service.removePost(postId.toHexString(), moderator)).toBe(true);
-		expect(markRemoved).toHaveBeenCalledWith(postId, new ObjectId(moderator.id), expect.any(Date));
+		// "Something else" needs a note.
+		await expect(
+			service.removePost(postId.toHexString(), { reason: 'other', note: ' ' }, moderator)
+		).rejects.toThrow();
+		expect(markRemoved).not.toHaveBeenCalled();
+
+		expect(await service.removePost(postId.toHexString(), spam, moderator)).toBe(true);
+		expect(markRemoved).toHaveBeenCalledWith(
+			postId,
+			new ObjectId(moderator.id),
+			expect.any(Date),
+			expect.anything()
+		);
+		expect(recordAction).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ kind: 'post-removed', postId, reason: 'spam', note: null }),
+			expect.anything()
+		);
+		expect(events.publishPostRemoved).toHaveBeenCalledExactlyOnceWith({
+			courseId: courseId.toHexString(),
+			postId: postId.toHexString()
+		});
 		expect(
 			(await service.getPost(postId.toHexString(), moderator))?.viewerPermissions
 		).toMatchObject({ canRemove: true });
+	});
+
+	it("restores only removed posts, for the course's moderators", async () => {
+		const { service, posts, isAssigned, recordAction } = createService();
+		const findRemoved = vi
+			.spyOn(posts, 'findRemovedPostCourse')
+			.mockResolvedValue({ courseId: question.courseId });
+		const markRestored = vi.spyOn(posts, 'markRestored').mockResolvedValue(true);
+		isAssigned.mockResolvedValue(false);
+
+		await expect(service.restorePost(postId.toHexString(), asker)).rejects.toBeInstanceOf(
+			AccessDeniedError
+		);
+		expect(markRestored).not.toHaveBeenCalled();
+
+		isAssigned.mockResolvedValue(true);
+		expect(await service.restorePost(postId.toHexString(), moderator)).toBe(true);
+		expect(recordAction).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ kind: 'post-restored', postId }),
+			expect.anything()
+		);
+
+		findRemoved.mockResolvedValue(null);
+		expect(await service.restorePost(postId.toHexString(), moderator)).toBe(false);
+		expect(markRestored).toHaveBeenCalledTimes(1);
 	});
 });

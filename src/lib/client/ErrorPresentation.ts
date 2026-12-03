@@ -58,7 +58,8 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'review-filter-requires-review': m.validation_review_filter_requires_review,
 	'cursor-order-mismatch': m.validation_cursor_order_mismatch,
 	'profile-change-required': m.validation_profile_change_required,
-	'alt-text-required': m.validation_alt_text_required
+	'alt-text-required': m.validation_alt_text_required,
+	'removal-note-required': m.validation_removal_note_required
 };
 
 /** Translates an error code from the server; an unknown code reads as invalid input. */
