@@ -1,7 +1,9 @@
+import { ApiRequestError } from '#lib/client/ApiRequest.ts';
 import { describeValidationIssue } from '#lib/client/ErrorPresentation.ts';
 import { ImageApiClient } from '#lib/client/content/ImageApiClient.ts';
 import {
 	IMAGE_ATTACHMENT_LIMIT,
+	IMAGE_UPLOAD_MAX_BYTES,
 	imageAltTextSchema,
 	type ImageAttachment
 } from '#lib/contracts/ImageContract.ts';
@@ -22,6 +24,8 @@ export class ComposerImage {
 	private imageId: string | null = null;
 
 	constructor(private readonly file: File) {
+		// A file over the limit is refused here, before it is read into memory or sent.
+		if (this.isTooLarge) return;
 		const reader = new FileReader();
 		reader.onload = () => (this.previewUrl = reader.result as string);
 		reader.readAsDataURL(file);
@@ -43,7 +47,16 @@ export class ComposerImage {
 		return this.imageId ? { imageId: this.imageId, altText: this.altText.trim() } : null;
 	}
 
+	private get isTooLarge(): boolean {
+		return this.file.size > IMAGE_UPLOAD_MAX_BYTES;
+	}
+
 	private async attemptUpload(): Promise<void> {
+		if (this.isTooLarge) {
+			this.failure = new ApiRequestError(413, 'image-too-large', 'This image is too large.');
+			this.status = 'failed';
+			return;
+		}
 		this.status = 'uploading';
 		this.failure = null;
 		try {
@@ -59,19 +72,19 @@ export class ComposerImage {
 /**
  * The images of a post or reply being written. They aren't saved with the text draft: an upload
  * nobody sends is deleted by the server after a day. While sending waits for uploads, the images
- * can't change, so what is sent is what was on screen when Send was pressed. An image still
- * uploading can be removed, so a stalled upload never holds the send.
+ * can't change until the send finishes, so what is sent is what was on screen when Send was
+ * pressed. An image still uploading can be removed, so a stalled upload never holds the send.
  */
 export class ComposerImageUploads {
 	images = $state<ComposerImage[]>([]);
-	isWaitingToSend = $state(false);
+	isSending = $state(false);
 	/** Set when sending stopped on a failed upload, until that upload is retried or removed. */
 	private wasStoppedByFailure = $state(false);
 	private sendAttempt = 0;
 	private notifyRemoval: () => void = () => undefined;
 
 	get canAddMore(): boolean {
-		return !this.isWaitingToSend && this.images.length < IMAGE_ATTACHMENT_LIMIT;
+		return !this.isSending && this.images.length < IMAGE_ATTACHMENT_LIMIT;
 	}
 
 	get hasFailures(): boolean {
@@ -116,7 +129,7 @@ export class ComposerImageUploads {
 	}
 
 	canRemove(image: ComposerImage): boolean {
-		return !this.isWaitingToSend || image.status !== 'uploaded';
+		return !this.isSending || image.status !== 'uploaded';
 	}
 
 	remove(image: ComposerImage): void {
@@ -137,11 +150,12 @@ export class ComposerImageUploads {
 
 	/**
 	 * Waits for uploads still running, so sending can follow without a second press. Null when an
-	 * upload failed or the wait was cancelled, such as by closing the composer.
+	 * upload failed or the wait was cancelled, such as by closing the composer. Otherwise the images
+	 * stay locked until `clear` after a successful send, or `cancelWaiting` after a failed one.
 	 */
 	async waitForAttachments(): Promise<ImageAttachment[] | null> {
 		const attempt = ++this.sendAttempt;
-		this.isWaitingToSend = true;
+		this.isSending = true;
 		this.wasStoppedByFailure = false;
 		for (;;) {
 			const uploading = this.images.filter((image) => image.status === 'uploading');
@@ -151,8 +165,8 @@ export class ComposerImageUploads {
 			if (attempt !== this.sendAttempt) return null;
 		}
 		if (attempt !== this.sendAttempt) return null;
-		this.isWaitingToSend = false;
 		if (this.hasFailures) {
+			this.isSending = false;
 			this.wasStoppedByFailure = true;
 			return null;
 		}
@@ -161,6 +175,6 @@ export class ComposerImageUploads {
 
 	cancelWaiting(): void {
 		this.sendAttempt++;
-		this.isWaitingToSend = false;
+		this.isSending = false;
 	}
 }

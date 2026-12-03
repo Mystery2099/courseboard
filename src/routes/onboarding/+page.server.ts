@@ -7,6 +7,7 @@ import { courseCatalogService } from '#lib/server/catalog/CourseCatalogService.t
 import { demoCatalogLoader } from '#lib/server/catalog/DemoCatalogLoader.ts';
 import { userProfileService } from '#lib/server/users/UserProfileService.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { FormActionBody } from '#lib/server/http/FormActionBody.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = AccessGuard.requireAdmittedUser(locals);
@@ -35,7 +36,7 @@ export const actions: Actions = {
 	},
 	completeOnboarding: async ({ locals, request }) => {
 		const user = AccessGuard.requireAdmittedUser(locals);
-		const formData = await request.formData();
+		const formData = await FormActionBody.read(request);
 		const submitted = {
 			primaryInstitutionId: String(formData.get('primaryInstitutionId') ?? ''),
 			username: String(formData.get('username') ?? ''),

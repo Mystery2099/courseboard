@@ -250,10 +250,8 @@
 					variant="filled"
 					size="icon"
 					type="submit"
-					disabled={imageUploads.isWaitingToSend}
-					aria-label={imageUploads.isWaitingToSend
-						? m.composer_image_uploading()
-						: m.thread_send_reply()}
+					disabled={imageUploads.isSending}
+					aria-label={imageUploads.isSending ? m.composer_image_uploading() : m.thread_send_reply()}
 					onmousedown={keepFieldFocused}
 					onclick={(event) => (wasSendClickedByPointer = event.detail > 0)}
 					><ArrowUp size={22} /></Button

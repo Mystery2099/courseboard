@@ -75,10 +75,12 @@
 			await queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
 			open = false;
 			onCreated(post);
-		}
+		},
+		// The images unlock for another try.
+		onError: () => imageUploads.cancelWaiting()
 	}));
 
-	const isSubmitting = $derived(publishMutation.isPending || imageUploads.isWaitingToSend);
+	const isSubmitting = $derived(publishMutation.isPending || imageUploads.isSending);
 	const submitLabel = $derived(isSubmitting ? m.post_composer_posting() : m.post_composer_post());
 
 	async function submit(event: SubmitEvent) {

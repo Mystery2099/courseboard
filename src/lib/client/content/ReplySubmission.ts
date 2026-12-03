@@ -20,7 +20,7 @@ export async function submitReply(
 	uploads: ComposerImageUploads,
 	send: (bodyMarkdown: string, images: ImageAttachment[]) => void
 ): Promise<ReplySubmissionResult> {
-	if (uploads.isWaitingToSend) return { kind: 'not-sent' };
+	if (uploads.isSending) return { kind: 'not-sent' };
 	const submittedText = draft.bodyMarkdown;
 	const parsedBody = createReplySchema.shape.bodyMarkdown.safeParse(submittedText);
 	const isAltTextValid = uploads.checkAltText();

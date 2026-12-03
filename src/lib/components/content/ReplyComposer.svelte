@@ -79,8 +79,8 @@
 	{/if}
 	<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
 	<div class="flex flex-wrap gap-2">
-		<Button variant="filled" type="submit" disabled={imageUploads.isWaitingToSend}
-			>{imageUploads.isWaitingToSend ? m.composer_image_uploading() : m.common_reply()}</Button
+		<Button variant="filled" type="submit" disabled={imageUploads.isSending}
+			>{imageUploads.isSending ? m.composer_image_uploading() : m.common_reply()}</Button
 		>
 		{#if onCancel}
 			<Button variant="outlined" onclick={onCancel}>{m.common_cancel()}</Button>

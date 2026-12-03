@@ -63,7 +63,8 @@ export async function readApiJson(request: Request): Promise<unknown> {
 	const body = await BoundedRequestBody.read(request, JSON_BODY_MAX_BYTES);
 	if (!body) throw new ApiInputError(413, 'The request body is too large.');
 	try {
-		return JSON.parse(body.toString('utf8'));
+		// TextDecoder drops a byte-order mark, as request.json() does.
+		return JSON.parse(new TextDecoder().decode(body));
 	} catch {
 		throw new ApiInputError(400, 'Supply a valid JSON body.');
 	}

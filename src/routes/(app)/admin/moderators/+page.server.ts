@@ -9,6 +9,7 @@ import { AccessGuard } from '#lib/server/access/AccessGuard.ts';
 import { courseCatalogService } from '#lib/server/catalog/CourseCatalogService.ts';
 import { courseModeratorService } from '#lib/server/moderation/CourseModeratorService.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { FormActionBody } from '#lib/server/http/FormActionBody.ts';
 
 const removeAssignmentSchema = z.object({ assignmentId: moderatorAssignmentIdSchema });
 
@@ -24,7 +25,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
 	assign: async ({ locals, request }) => {
 		const administrator = AccessGuard.requireAdministrator(locals);
-		const formData = Object.fromEntries(await request.formData());
+		const formData = Object.fromEntries(await FormActionBody.read(request));
 		const parsed = assignModeratorSchema.safeParse(formData);
 		if (!parsed.success) {
 			const assignError: ErrorCode =
@@ -40,7 +41,9 @@ export const actions: Actions = {
 	},
 	remove: async ({ locals, request }) => {
 		const administrator = AccessGuard.requireAdministrator(locals);
-		const parsed = removeAssignmentSchema.safeParse(Object.fromEntries(await request.formData()));
+		const parsed = removeAssignmentSchema.safeParse(
+			Object.fromEntries(await FormActionBody.read(request))
+		);
 		if (!parsed.success) return fail(400, { removeError: 'invalid-input' satisfies ErrorCode });
 
 		if (!(await courseModeratorService.removeAssignment(parsed.data.assignmentId, administrator))) {

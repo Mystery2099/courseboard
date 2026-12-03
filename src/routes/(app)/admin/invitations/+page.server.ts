@@ -5,6 +5,7 @@ import { createInvitationSchema, invitationIdSchema } from '#lib/contracts/Invit
 import { AccessGuard } from '#lib/server/access/AccessGuard.ts';
 import { admissionService } from '#lib/server/admission/AdmissionService.ts';
 import type { Actions, PageServerLoad } from './$types';
+import { FormActionBody } from '#lib/server/http/FormActionBody.ts';
 
 const revokeInvitationSchema = z.object({ invitationId: invitationIdSchema });
 
@@ -16,7 +17,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
 	create: async ({ locals, request, url }) => {
 		const administrator = AccessGuard.requireAdministrator(locals);
-		const parsed = createInvitationSchema.safeParse(Object.fromEntries(await request.formData()));
+		const parsed = createInvitationSchema.safeParse(
+			Object.fromEntries(await FormActionBody.read(request))
+		);
 		if (!parsed.success) return fail(400, { createError: 'email-invalid' satisfies ErrorCode });
 
 		const invitation = await admissionService.createInvitation(parsed.data.email, administrator);
@@ -30,7 +33,9 @@ export const actions: Actions = {
 	},
 	revoke: async ({ locals, request }) => {
 		const administrator = AccessGuard.requireAdministrator(locals);
-		const parsed = revokeInvitationSchema.safeParse(Object.fromEntries(await request.formData()));
+		const parsed = revokeInvitationSchema.safeParse(
+			Object.fromEntries(await FormActionBody.read(request))
+		);
 		if (!parsed.success) return fail(400, { revokeError: 'invalid-input' satisfies ErrorCode });
 
 		const revoked = await admissionService.revokeInvitation(

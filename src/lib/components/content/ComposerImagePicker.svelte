@@ -86,7 +86,7 @@
 							class="min-h-11 rounded-field px-3 py-2 text-base"
 							placeholder={compact ? m.composer_image_alt({ position }) : undefined}
 							bind:value={image.altText}
-							disabled={uploads.isWaitingToSend}
+							disabled={uploads.isSending}
 							maxlength={IMAGE_ALT_TEXT_MAX_LENGTH}
 							aria-invalid={image.altTextError ? 'true' : undefined}
 							aria-describedby={statusId}
@@ -112,7 +112,7 @@
 							<Button
 								variant="text"
 								size="compact"
-								disabled={uploads.isWaitingToSend}
+								disabled={uploads.isSending}
 								onclick={() => image.upload()}>{m.composer_image_retry()}</Button
 							>
 						</div>
