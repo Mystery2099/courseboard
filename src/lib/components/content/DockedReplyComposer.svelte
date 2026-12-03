@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import ArrowUp from 'lucide-svelte/icons/arrow-up';
@@ -14,7 +13,7 @@
 	import { getPhoneDock } from '#lib/client/navigation/PhoneDock.svelte.ts';
 	import type { ComposerDraft } from '#lib/client/content/ComposerDrafts.svelte.ts';
 	import { submitReply } from '#lib/client/content/ReplySubmission.ts';
-	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import type { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
 	import { focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
 	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
@@ -26,19 +25,19 @@
 	const MAXIMUM_FIELD_HEIGHT_SHARE = 0.25;
 
 	let {
-		replyTargetId,
 		replyTargetName,
 		draft,
+		imageUploads,
 		onSubmit,
 		onClearReplyTarget,
 		onShowReplyTarget
 	}: {
-		/** The reply being answered, or null for a reply to the thread itself. */
-		replyTargetId: string | null;
 		/** Whose reply is being answered, or null for a reply to the thread itself. */
 		replyTargetName: string | null;
 		/** The draft for whichever reply the bar is writing, so changing target swaps the text. */
 		draft: ComposerDraft;
+		/** The images for that same reply, shared with the desktop composer writing it. */
+		imageUploads: ComposerImageUploads;
 		onSubmit: (bodyMarkdown: string, images: ImageAttachment[]) => void;
 		onClearReplyTarget: () => void;
 		/** Shows the reply being answered, moving focus to it unless the field should keep it. */
@@ -52,7 +51,6 @@
 	let isFormattingHelpOpen = $state(false);
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
-	const imageUploads = new ComposerImageUploads();
 	let barHeight = $state(64);
 	/** Whether the last Send click came from a pointer; keyboard clicks have no click count. */
 	let wasSendClickedByPointer = false;
@@ -91,16 +89,8 @@
 	$effect.pre(() => {
 		void draft;
 		errorMessage = null;
-		imageUploads.cancelWaiting();
-	});
-	$effect(() => () => imageUploads.cancelWaiting());
-	// Images chosen for one reply aren't sent with another. Replies in the same branch share a
-	// draft, so this follows the reply itself.
-	let imagesReplyTargetId = untrack(() => replyTargetId);
-	$effect.pre(() => {
-		if (replyTargetId === imagesReplyTargetId) return;
-		imagesReplyTargetId = replyTargetId;
-		imageUploads.clear();
+		const uploads = imageUploads;
+		return () => uploads.cancelWaiting();
 	});
 
 	// A keyboard opening or the phone turning changes the visible height, and with it the cap.

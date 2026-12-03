@@ -26,6 +26,7 @@
 	} from '#lib/client/navigation/CourseChannel.ts';
 	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import { ReplySubmissionQueue } from '#lib/client/content/ReplySubmissionQueue.svelte.ts';
+	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { ComposerDraftTarget } from '#lib/client/content/ComposerDrafts.svelte.ts';
 	import { getAccountLocalData } from '#lib/client/AccountLocalData.ts';
 	import type { ReplyAction } from '#lib/client/content/ReplyAction.ts';
@@ -289,6 +290,17 @@
 	const branchReplyDraft = $derived(
 		replyTarget ? composerDrafts.open(replyDraftTarget(replyTarget.parentReplyId)) : null
 	);
+	// Images are shared the same way, but follow the reply being answered rather than its branch,
+	// so images chosen for one reply are never sent with another.
+	const threadReplyImages = new ComposerImageUploads();
+	const branchReplyImages = new ComposerImageUploads();
+	let branchReplyImagesTargetId: string | null = null;
+	$effect.pre(() => {
+		const replyId = replyTarget?.replyId ?? null;
+		if (replyId === branchReplyImagesTargetId) return;
+		branchReplyImagesTargetId = replyId;
+		branchReplyImages.clear();
+	});
 	let dockedReplyComposer = $state<ReturnType<typeof DockedReplyComposer> | null>(null);
 	let threadReplyComposer = $state<ReturnType<typeof ReplyComposer> | null>(null);
 	let threadReplyComposerContainer = $state<HTMLDivElement | null>(null);
@@ -782,12 +794,13 @@
 					{/each}
 					{#if replyTarget?.parentReplyId === branch.reply.id && branchReplyDraft && !post.isLocked}
 						<div class="hidden desktop:block">
-							<!-- Answering another reply starts fresh, so images and a waiting send stay with their reply. -->
+							<!-- Answering another reply starts fresh, so a waiting send stays with its reply. -->
 							{#key replyTarget.replyId}
 								<ReplyComposer
 									bind:this={branchReplyComposer}
 									label={m.thread_reply_to({ name: replyTarget.authorName })}
 									draft={branchReplyDraft}
+									imageUploads={branchReplyImages}
 									onSubmit={(bodyMarkdown, images) =>
 										sendReply(bodyMarkdown, images, branch.reply.id)}
 									onCancel={() => (replyTarget = null)}
@@ -846,6 +859,7 @@
 				bind:this={threadReplyComposer}
 				label={m.thread_your_reply()}
 				draft={threadReplyDraft}
+				imageUploads={threadReplyImages}
 				onSubmit={(bodyMarkdown, images) => sendReply(bodyMarkdown, images, null)}
 			/>
 		</div>
@@ -855,9 +869,9 @@
 {#if !post.isLocked}
 	<DockedReplyComposer
 		bind:this={dockedReplyComposer}
-		replyTargetId={replyTarget?.replyId ?? null}
 		replyTargetName={replyTarget?.authorName ?? null}
 		draft={branchReplyDraft ?? threadReplyDraft}
+		imageUploads={replyTarget ? branchReplyImages : threadReplyImages}
 		onSubmit={(bodyMarkdown, images) =>
 			sendReply(bodyMarkdown, images, replyTarget?.parentReplyId ?? null)}
 		onClearReplyTarget={() => (replyTarget = null)}

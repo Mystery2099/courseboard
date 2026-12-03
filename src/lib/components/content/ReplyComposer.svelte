@@ -6,7 +6,7 @@
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
 	import type { ComposerDraft } from '#lib/client/content/ComposerDrafts.svelte.ts';
 	import { submitReply } from '#lib/client/content/ReplySubmission.ts';
-	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import type { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
 	import { focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
 	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
@@ -18,11 +18,14 @@
 	let {
 		label,
 		draft,
+		imageUploads,
 		onSubmit,
 		onCancel
 	}: {
 		label: string;
 		draft: ComposerDraft;
+		/** Owned by the thread, so the phone bar writing the same reply shows and sends the same images. */
+		imageUploads: ComposerImageUploads;
 		onSubmit: (bodyMarkdown: string, images: ImageAttachment[]) => void;
 		onCancel?: () => void;
 	} = $props();
@@ -33,10 +36,12 @@
 	let errorMessage = $state<string | null>(null);
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
-	const imageUploads = new ComposerImageUploads();
 
 	// A reply still waiting for its uploads isn't sent once its composer closes.
-	$effect(() => () => imageUploads.cancelWaiting());
+	$effect(() => {
+		const uploads = imageUploads;
+		return () => uploads.cancelWaiting();
+	});
 
 	export function focus() {
 		bodyField?.focus();
