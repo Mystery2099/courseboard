@@ -62,7 +62,7 @@ function createService() {
 	vi.spyOn(assignments, 'isAssigned').mockResolvedValue(false);
 	vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
 	vi.spyOn(courses, 'findSpaceId').mockResolvedValue(spaceId);
-	vi.spyOn(reviews, 'findIdByAuthor').mockResolvedValue(null);
+	vi.spyOn(reviews, 'findByAuthor').mockResolvedValue(null);
 	vi.spyOn(histories, 'findReviewAttempt').mockResolvedValue(attempt);
 	vi.spyOn(posts, 'insert').mockResolvedValue();
 	const events = createEventPublisher();
@@ -180,13 +180,13 @@ describe('review service', () => {
 
 	it('reports both an existing review and a concurrent duplicate as conflicts', async () => {
 		const { service, reviews, posts, events } = createService();
-		const findExisting = vi.spyOn(reviews, 'findIdByAuthor').mockResolvedValue(postId);
+		const findExisting = vi.spyOn(reviews, 'findByAuthor').mockResolvedValue({ _id: postId });
 		expect(await service.createReview(courseId.toHexString(), request, author)).toEqual({
 			kind: 'review-exists'
 		});
 		expect(posts.insert).not.toHaveBeenCalled();
 
-		findExisting.mockResolvedValueOnce(null).mockResolvedValue(postId);
+		findExisting.mockResolvedValueOnce(null).mockResolvedValue({ _id: postId });
 		vi.spyOn(posts, 'insert').mockRejectedValue(
 			new MongoServerError({ code: 11000, message: 'Duplicate' })
 		);
@@ -265,7 +265,15 @@ describe('review service', () => {
 		expect(context).toEqual({
 			statistics: { reviewCount: 0, averageWorkload: null, wouldTakeAgainPercentage: null },
 			ownReviewId: null,
+			isOwnReviewRemoved: false,
 			attempts: [{ id: entryId.toHexString(), status: 'taking', term: attempt.term }]
+		});
+
+		// A removed review has no page to open, but still stops the author from writing another.
+		vi.spyOn(reviews, 'findByAuthor').mockResolvedValue({ _id: postId, state: 'removed' });
+		expect(await service.getCourseContext(courseId.toHexString(), author)).toMatchObject({
+			ownReviewId: null,
+			isOwnReviewRemoved: true
 		});
 	});
 

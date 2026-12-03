@@ -99,12 +99,14 @@ export class ReviewRepository {
 	}
 
 	/** Includes removed reviews so moderation can't be bypassed by publishing a replacement. */
-	async findIdByAuthor(courseId: ObjectId, authorId: ObjectId): Promise<ObjectId | null> {
-		const review = await this.collection().findOne(
+	async findByAuthor(
+		courseId: ObjectId,
+		authorId: ObjectId
+	): Promise<Pick<PostDocument, '_id' | 'state'> | null> {
+		return this.collection().findOne(
 			{ courseId, authorId, kind: 'review' },
-			{ projection: { _id: 1 } }
+			{ projection: { _id: 1, state: 1 } }
 		);
-		return review?._id ?? null;
 	}
 
 	async getStatistics(courseId: ObjectId): Promise<ReviewStatisticsResponse> {

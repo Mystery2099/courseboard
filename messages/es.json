@@ -123,6 +123,7 @@
 	"reviews_published": "Se publicó tu reseña.",
 	"reviews_open_own": "Abrir tu reseña",
 	"reviews_open_or_edit_own": "Abrir o editar tu reseña",
+	"reviews_own_removed": "Una persona moderadora quitó tu reseña de este curso.",
 	"reviews_history_required": "Añade este curso a tu historial para escribir una reseña.",
 	"reviews_history_required_detail": "Se necesita una entrada de Cursando o Cursado. Las entradas de Planeando y seguir el curso no cuentan. Tu historial sigue siendo privado a menos que decidas lo contrario.",
 	"reviews_write": "Escribir una reseña",

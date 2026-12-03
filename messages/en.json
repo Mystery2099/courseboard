@@ -123,6 +123,7 @@
 	"reviews_published": "Your review was published.",
 	"reviews_open_own": "Open your review",
 	"reviews_open_or_edit_own": "Open or edit your review",
+	"reviews_own_removed": "A moderator removed your review of this course.",
 	"reviews_history_required": "Add this course to your history to write a review.",
 	"reviews_history_required_detail": "A Taking or Took entry is needed. Planning and following don’t qualify. Your history stays private unless you choose otherwise.",
 	"reviews_write": "Write a review",

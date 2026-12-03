@@ -53,14 +53,15 @@ export class ReviewService {
 		const id = new ObjectId(parsedCourseId.data);
 		if (!(await this.courses.findSpaceId(id))) return null;
 		const userId = new ObjectId(user.id);
-		const [statistics, ownReviewId, attempts] = await Promise.all([
+		const [statistics, ownReview, attempts] = await Promise.all([
 			this.reviews.getStatistics(id),
-			this.reviews.findIdByAuthor(id, userId),
+			this.reviews.findByAuthor(id, userId),
 			this.histories.findReviewAttempts(userId, id)
 		]);
 		return {
 			statistics,
-			ownReviewId: ownReviewId?.toHexString() ?? null,
+			ownReviewId: ownReview && ownReview.state !== 'removed' ? ownReview._id.toHexString() : null,
+			isOwnReviewRemoved: ownReview?.state === 'removed',
 			attempts: attempts.map((attempt) => ({
 				id: attempt._id.toHexString(),
 				status: attempt.status,
@@ -82,7 +83,7 @@ export class ReviewService {
 		const spaceId = await this.courses.findSpaceId(id);
 		if (!spaceId) return { kind: 'course-not-found' };
 		const authorId = new ObjectId(author.id);
-		if (await this.reviews.findIdByAuthor(id, authorId)) return { kind: 'review-exists' };
+		if (await this.reviews.findByAuthor(id, authorId)) return { kind: 'review-exists' };
 		const attempt = await this.histories.findReviewAttempt(
 			new ObjectId(request.historyEntryId),
 			authorId,
@@ -128,7 +129,7 @@ export class ReviewService {
 			if (!MongoErrorClassifier.isDuplicateKeyError(cause)) {
 				throw cause;
 			}
-			if (!(await this.reviews.findIdByAuthor(id, authorId))) throw cause;
+			if (!(await this.reviews.findByAuthor(id, authorId))) throw cause;
 			return { kind: 'review-exists' };
 		}
 		this.events.publishPostCreated(

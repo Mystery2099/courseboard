@@ -42,6 +42,7 @@
 			initialContext={{
 				statistics: { reviewCount: 0, averageWorkload: null, wouldTakeAgainPercentage: null },
 				ownReviewId: null,
+				isOwnReviewRemoved: false,
 				attempts
 			}}
 			initialLoadedAt={Date.now()}
