@@ -203,6 +203,8 @@ it.skipIf(!testMongoDbUri)(
 			// An upload nobody published for a day is swept, bytes and count included.
 			const abandoned = await images.uploadImage(async () => photo, author);
 			if (abandoned.kind !== 'uploaded') throw new Error('Second upload failed.');
+			// The upload starts a sweep of its own; let it finish before backdating.
+			await images.sweepAbandonedUploads();
 			await database
 				.collection('images')
 				.updateOne(
