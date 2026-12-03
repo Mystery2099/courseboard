@@ -8,6 +8,8 @@
 	let { data }: PageProps = $props();
 </script>
 
+<svelte:head><title>{m.app_name()}</title></svelte:head>
+
 <!--
 	The sign-in design: a tinted panel with the pitch beside the sign-in panel on desktop, stacked
 	on phones. Clerk's hosted page collects the email and password.
