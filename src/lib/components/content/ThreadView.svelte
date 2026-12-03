@@ -672,7 +672,7 @@
 					m.thread_reply_link_copy_failed()
 				)
 		});
-		if (post.viewerPermissions.canChooseAcceptedReply) {
+		if (post.viewerPermissions.canChooseAcceptedReply && !isRemoved) {
 			const isAccepted = reply.id === post.acceptedReplyId;
 			actions.push({
 				id: 'accept-answer',
@@ -727,7 +727,7 @@
 		isAccepted={reply.id === post.acceptedReplyId}
 		isLinked={reply.id === linkedReply?.reply.id}
 		actions={replyActionsFor(reply)}
-		reactions={reactions ? (reactions.replies[reply.id] ?? []) : null}
+		reactions={reactions && !isRemoved ? (reactions.replies[reply.id] ?? []) : null}
 		reactionError={reactionFailure?.replyId === reply.id ? reactionFailure.error : null}
 		copyNotice={copyNotice?.replyId === reply.id ? copyNotice.message : ''}
 		parentReplyAuthorName={parentReplyOf(reply)?.author.displayName ?? null}
