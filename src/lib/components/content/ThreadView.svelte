@@ -26,7 +26,10 @@
 	} from '#lib/client/navigation/CourseChannel.ts';
 	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import { ReplySubmissionQueue } from '#lib/client/content/ReplySubmissionQueue.svelte.ts';
-	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import {
+		ComposerImageUploads,
+		clearImagesOnAccountChange
+	} from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { ComposerDraftTarget } from '#lib/client/content/ComposerDrafts.svelte.ts';
 	import { getAccountLocalData } from '#lib/client/AccountLocalData.ts';
 	import type { ReplyAction } from '#lib/client/content/ReplyAction.ts';
@@ -294,6 +297,7 @@
 	// so images chosen for one reply are never sent with another.
 	const threadReplyImages = new ComposerImageUploads();
 	const branchReplyImages = new ComposerImageUploads();
+	clearImagesOnAccountChange(accountLocalData, threadReplyImages, branchReplyImages);
 	let branchReplyImagesTargetId: string | null = null;
 	$effect.pre(() => {
 		const replyId = replyTarget?.replyId ?? null;

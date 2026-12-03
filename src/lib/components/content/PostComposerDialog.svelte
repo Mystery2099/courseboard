@@ -4,7 +4,10 @@
 	import MarkdownFormattingHelp from './MarkdownFormattingHelp.svelte';
 	import MentionSuggestions from './MentionSuggestions.svelte';
 	import ComposerImagePicker from './ComposerImagePicker.svelte';
-	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import {
+		ComposerImageUploads,
+		clearImagesOnAccountChange
+	} from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
@@ -45,13 +48,15 @@
 
 	const formId = $props.id();
 	const queryClient = useQueryClient();
-	const composerDrafts = getAccountLocalData().composerDrafts;
+	const accountLocalData = getAccountLocalData();
+	const composerDrafts = accountLocalData.composerDrafts;
 	// Closing the dialog keeps the draft; each channel of each course has its own.
 	const draft = $derived(composerDrafts.open(ComposerDraftTarget.newPost(courseId, kind)));
 	let fieldErrors = $state<{ title?: string; bodyMarkdown?: string }>({});
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	// Uploaded images aren't part of the saved draft, so they stay with this dialog.
 	const imageUploads = new ComposerImageUploads();
+	clearImagesOnAccountChange(accountLocalData, imageUploads);
 
 	interface PublishRequest {
 		request: CreatePostRequest;

@@ -15,6 +15,11 @@ export class AccountLocalData {
 		this.composerDrafts = new ComposerDrafts(storage, resolveAccountId);
 	}
 
+	/** The signed-in account, or null when signed out. Reactive when read in an effect. */
+	get currentAccountId(): string | null {
+		return this.resolveAccountId();
+	}
+
 	/** Bound to the account signed in now; it stops writing once that account signs out or switches. */
 	unconfirmedReplies(postId: string): UnconfirmedReplyStorage {
 		return new UnconfirmedReplyStorage(
