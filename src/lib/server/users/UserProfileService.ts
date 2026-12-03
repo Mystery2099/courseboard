@@ -133,7 +133,11 @@ export class UserProfileService {
 				id: primaryInstitutionId.toHexString(),
 				name: institution?.name ?? 'Unknown institution'
 			},
-			isOwnProfile: profile._id.toHexString() === user.id
+			isOwnProfile: profile._id.toHexString() === user.id,
+			suspension:
+				user.role === 'administrator' && profile.role === 'member'
+					? { isSuspended: profile.status === 'suspended' }
+					: null
 		};
 	}
 

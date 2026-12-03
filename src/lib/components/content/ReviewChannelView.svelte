@@ -55,7 +55,9 @@
 <!-- Writing sits beside the heading, as Ask a question does, so it spends no row of its own. -->
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h2 class="text-xl font-semibold">{m.reviews_heading()}</h2>
-	{#if context.ownReviewId && !isComposerOpen}
+	{#if context.isOwnReviewRemoved}
+		<p class="text-sm text-on-surface-variant">{m.reviews_own_removed()}</p>
+	{:else if context.ownReviewId && !isComposerOpen}
 		<Button
 			variant="outlined"
 			size="compact"
@@ -117,7 +119,7 @@
 	</p>
 {/if}
 
-{#if savedReviewId}
+{#if savedReviewId && !context.isOwnReviewRemoved}
 	<p class="mt-4 text-sm outline-none" role="status" tabindex="-1" bind:this={publishedNotice}>
 		{m.reviews_published()}
 		<a
@@ -134,7 +136,7 @@
 	Who may review is explained once someone asks to write one, so reviews come first. Hidden rather
 	than removed when closed, so a half-written review survives collapsing it.
 -->
-{#if !context.ownReviewId || isComposerOpen}
+{#if !context.isOwnReviewRemoved && (!context.ownReviewId || isComposerOpen)}
 	<section
 		id="review-composer"
 		aria-label={m.reviews_write()}

@@ -100,6 +100,8 @@ erDiagram
         object reviewData "workload, takeAgain, snapshot"
         ObjectId acceptedReplyId
         string state "published, removed, deleted"
+        date removedAt
+        ObjectId removedById FK
         date lastActivityAt
     }
     REPLIES {

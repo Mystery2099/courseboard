@@ -36,6 +36,7 @@ export class PostResponseMapper {
 			viewerPermissions: {
 				canChooseAcceptedReply: post.kind === 'question' && isAuthor,
 				canLock: viewerCanModerate,
+				canRemove: viewerCanModerate,
 				canEditReview: post.kind === 'review' && isAuthor
 			}
 		};

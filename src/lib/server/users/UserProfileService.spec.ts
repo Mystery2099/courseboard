@@ -142,6 +142,8 @@ describe('user profile service', () => {
 		const findProfile = vi.spyOn(users, 'findPublicProfileByUsername').mockResolvedValue({
 			_id: new ObjectId('000000000000000000000005'),
 			clerkUserId: 'classmate',
+			role: 'member',
+			status: 'suspended',
 			username: 'sam_r',
 			displayName: 'Sam R.',
 			primaryInstitutionId: institutionId
@@ -155,7 +157,12 @@ describe('user profile service', () => {
 			displayName: 'Sam R.',
 			imageUrl: null,
 			primaryInstitution: { id: institutionId.toHexString(), name: 'Alfred State College' },
-			isOwnProfile: false
+			isOwnProfile: false,
+			suspension: null
+		});
+		const administrator = { ...newStudent, role: 'administrator' as const };
+		expect(await service.getPublicProfile('sam_r', administrator)).toMatchObject({
+			suspension: { isSuspended: true }
 		});
 	});
 
@@ -164,6 +171,8 @@ describe('user profile service', () => {
 		vi.spyOn(users, 'findPublicProfileByUsername').mockResolvedValue({
 			_id: new ObjectId(newStudent.id),
 			clerkUserId: 'student',
+			role: 'member',
+			status: 'active',
 			username: 'alex_m',
 			displayName: 'Alex',
 			primaryInstitutionId: null

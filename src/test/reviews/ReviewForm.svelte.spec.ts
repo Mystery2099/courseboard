@@ -28,7 +28,12 @@ const review: PostDetailResponse = {
 		workload: 4,
 		wouldTakeAgain: false
 	},
-	viewerPermissions: { canChooseAcceptedReply: false, canLock: false, canEditReview: true }
+	viewerPermissions: {
+		canChooseAcceptedReply: false,
+		canLock: false,
+		canRemove: false,
+		canEditReview: true
+	}
 };
 
 afterEach(() => vi.restoreAllMocks());
@@ -43,6 +48,7 @@ it('expands the composer, requires disclosure, retains a failed review, and refr
 		.mockResolvedValueOnce({
 			statistics: { reviewCount: 0, averageWorkload: null, wouldTakeAgainPercentage: null },
 			ownReviewId: null,
+			isOwnReviewRemoved: false,
 			attempts: [
 				{ id: '000000000000000000000003', status: 'taking', term: { season: 'fall', year: 2026 } }
 			]
@@ -50,6 +56,7 @@ it('expands the composer, requires disclosure, retains a failed review, and refr
 		.mockResolvedValue({
 			statistics: { reviewCount: 1, averageWorkload: 4, wouldTakeAgainPercentage: 0 },
 			ownReviewId: review.id,
+			isOwnReviewRemoved: false,
 			attempts: []
 		});
 	vi.spyOn(PostApiClient, 'listPosts').mockResolvedValue({ posts: [review], nextCursor: null });

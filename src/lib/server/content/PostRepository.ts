@@ -175,6 +175,15 @@ export class PostRepository {
 		return result.matchedCount === 1;
 	}
 
+	/** Hides the post from every reader, keeping it for review. Returns false when no visible post matched. */
+	async markRemoved(postId: ObjectId, removedById: ObjectId, removedAt: Date): Promise<boolean> {
+		const result = await this.collection().updateOne(
+			{ _id: postId, ...VISIBLE_POST_FILTER },
+			{ $set: { state: 'removed', removedAt, removedById } }
+		);
+		return result.matchedCount === 1;
+	}
+
 	/** Returns the lock time the post had before this write, or null when no post matched. */
 	async setLockedAt(
 		postId: ObjectId,

@@ -32,7 +32,9 @@ Confirmed November 7, 2026: one repository and one deployable application with c
 | `POST /api/moderators` | Active administrator | JSON `{ courseId, username }`, with or without the `@`; returns the assignment with status 201. Assigning someone again returns the existing assignment. 404 `course-not-found`, or `user-not-found` for a username no onboarded account has |
 | `DELETE /api/moderators/{assignmentId}` | Active administrator | No body; returns 204, or 404 `moderator-assignment-not-found` |
 
-A moderator can lock and unlock threads in their assigned courses and nowhere else; administrators can everywhere. `CourseModerationAccess` decides both the lock endpoint and the thread's `canLock`, and the check runs on every request, so a page left open after an assignment is removed still shows the button but the server refuses. Moderators have the `member` role, since the role is platform-wide and an assignment is per course. Reports, removal, and the moderation log aren't built.
+A moderator can lock and unlock threads and remove posts in their assigned courses and nowhere else; administrators can everywhere. `CourseModerationAccess` decides the lock and removal endpoints and the thread's `canLock` and `canRemove`, and the check runs on every request, so a page left open after an assignment is removed still shows the buttons but the server refuses. Moderators have the `member` role, since the role is platform-wide and an assignment is per course. Removal sets the post's `state` to `removed` with `removedAt` and `removedById`; every read already leaves removed posts out of feeds, search, statistics, mentions, profiles, and the thread page, so it needs no new filter. The post stays in the database, but no screen shows removed posts or restores them yet. Reports, a removal reason, and the moderation log aren't built.
+
+Administrators suspend and reinstate members from the member's profile page; administrators can't be suspended. Suspension sets the account's `status` to `suspended`. The current user is read from the database on every request, so the member's next page, API call, or socket subscription is refused, while their posts, replies, and history stay. A socket that is already connected isn't closed.
 
 Authentication uses the existing Clerk request middleware; actor identity and roles are never taken from request bodies. Writes reject a supplied Origin that differs from the request origin, and writes with a body require `application/json`; bodyless `DELETE` is safe because HTML forms can't send it and cross-origin fetches need a preflight. No cross-origin browser API access is enabled.
 
@@ -72,7 +74,9 @@ Onboarding has three steps: the school, then the display name and username, then
 | `PUT /api/history/{entryId}` | Owner | JSON `{ status, term, visibility, privateNote }`; replaces those fields. The course can't change |
 | `DELETE /api/history/{entryId}` | Owner | No body; returns 204 |
 | `GET /api/users/{username}/history` | Admitted user | Only that user's visible entries: course, status, and term. 404 for an unknown username |
-| `GET /api/users/{username}` | Admitted user | That user's display name, username, Clerk photo URL or null, primary institution (null when hidden), and `isOwnProfile`. Never email or role. 404 for an unknown username |
+| `GET /api/users/{username}` | Admitted user | That user's display name, username, Clerk photo URL or null, primary institution (null when hidden), and `isOwnProfile`. Never email or role. `suspension` is `{ isSuspended }` only for an administrator viewing a member, and null otherwise. 404 for an unknown username |
+| `PUT /api/users/{username}/suspension` | Active administrator | JSON `{}`; suspends the member and returns 204. 403 `forbidden` for an administrator's account, 404 for an unknown username |
+| `DELETE /api/users/{username}/suspension` | Active administrator | No body; reinstates the member and returns 204 |
 
 `status` is `planning`, `taking`, or `took`; `term` is `{ season, year }` with `season` one of `winter`, `spring`, `summer`, `fall`, and only Planning may send `null`. Another user's entry answers 404 exactly like a missing one. Someone with only private entries looks the same as someone with none, and administrators get no exception.
 
@@ -91,6 +95,7 @@ Profile pages for other students live at `/users/{username}`. They show the pers
 | `DELETE /api/posts/{postId}/accepted-reply` | The question's author | No body; clears it and returns the post |
 | `PUT /api/posts/{postId}/lock` | The course's moderators and active administrators | JSON `{}`; locks the thread and returns the post. 403 `forbidden` for anyone else |
 | `DELETE /api/posts/{postId}/lock` | The course's moderators and active administrators | No body; unlocks it |
+| `DELETE /api/posts/{postId}` | The course's moderators and active administrators | No body; removes the post and returns 204. 403 `forbidden` for anyone else, including its author; 404 if it's missing or already removed |
 | `GET /api/posts/{postId}/reactions` | Admitted user | Reaction counts for the post and every reply in its thread, each with `reactedByViewer`. 409 `reactions-not-allowed` on a review |
 | `PUT /api/posts/{postId}/reactions/{emoji}` | Admitted user with a profile | JSON `{}`; reacts to the post and returns 204. Repeating it changes nothing. `emoji` is `thumbs-up`, `heart`, `laugh`, `celebrate`, `thinking`, or `thanks` |
 | `DELETE /api/posts/{postId}/reactions/{emoji}` | Admitted user with a profile | No body; removes the caller's reaction and returns 204, also when there was none |

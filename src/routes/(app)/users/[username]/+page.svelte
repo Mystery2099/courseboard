@@ -5,6 +5,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import ProfileHeader from '#lib/components/profile/ProfileHeader.svelte';
 	import VisibleHistoryList from '#lib/components/history/VisibleHistoryList.svelte';
+	import AccountSuspensionControl from '#lib/components/profile/AccountSuspensionControl.svelte';
 	import {
 		AcademicHistoryApiClient,
 		academicHistoryQueryKeys
@@ -69,6 +70,14 @@
 				href={resolve('/(app)/profile')}>{m.person_edit_profile()}</a
 			>
 		</p>
+	{/if}
+
+	{#if data.person.suspension}
+		<AccountSuspensionControl
+			username={data.person.username}
+			displayName={data.person.displayName}
+			isSuspended={data.person.suspension.isSuspended}
+		/>
 	{/if}
 
 	<section class="mt-6 px-4 desktop:px-8" aria-labelledby="history-heading">

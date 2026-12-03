@@ -10,7 +10,7 @@
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import ArrowDown from 'lucide-svelte/icons/arrow-down';
 	import CircleCheck from 'lucide-svelte/icons/circle-check';
 	import CircleX from 'lucide-svelte/icons/circle-x';
@@ -19,7 +19,12 @@
 	import ReplyIcon from 'lucide-svelte/icons/reply';
 	import { PostApiClient, postQueryKeys } from '#lib/client/content/PostApiClient.ts';
 	import { formatReplyCount, groupReplies } from '#lib/client/content/PostPresentation.ts';
-	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
+	import {
+		COURSE_CHANNEL_ROUTE_IDS,
+		POST_KIND_CHANNELS,
+		THREAD_ROUTE_IDS
+	} from '#lib/client/navigation/CourseChannel.ts';
+	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import { ReplySubmissionQueue } from '#lib/client/content/ReplySubmissionQueue.svelte.ts';
 	import { ComposerDraftTarget } from '#lib/client/content/ComposerDrafts.svelte.ts';
 	import { getAccountLocalData } from '#lib/client/AccountLocalData.ts';
@@ -545,7 +550,28 @@
 		onSuccess: showUpdatedPost
 	}));
 
-	const actionError = $derived(acceptedReplyMutation.error ?? lockMutation.error);
+	const removeMutation = createMutation(() => ({
+		mutationFn: () => PostApiClient.removePost(postId),
+		onSuccess: async () => {
+			try {
+				// Leave first, so the open thread doesn't refetch a post that is gone. Someone who
+				// already went, or is going, elsewhere while the request ran stays there.
+				if (isThreadOpen && !navigating.to) {
+					await goto(
+						resolve(COURSE_CHANNEL_ROUTE_IDS[POST_KIND_CHANNELS[post.kind]], { courseId })
+					);
+				}
+			} finally {
+				queryClient.removeQueries({ queryKey: postQueryKeys.detail(postId) });
+				void queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
+				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) });
+			}
+		}
+	}));
+
+	const actionError = $derived(
+		acceptedReplyMutation.error ?? lockMutation.error ?? removeMutation.error
+	);
 
 	let copyNotice = $state<{ replyId: string; message: string } | null>(null);
 	let copyNoticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -683,9 +709,11 @@
 	reactions={reactions?.post ?? null}
 	reactionError={reactionFailure && reactionFailure.replyId === null ? reactionFailure.error : null}
 	isLockPending={lockMutation.isPending}
+	isRemovePending={removeMutation.isPending}
 	{actionError}
 	onToggleReaction={(emoji, isAdding) => threadReactions.toggle(null, emoji, isAdding)}
 	onToggleLock={() => lockMutation.mutate(!post.isLocked)}
+	onRemove={() => removeMutation.mutate()}
 	onReviewSaved={showUpdatedPost}
 />
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Button } from '#lib/components/ui/button/index.js';
+	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -20,9 +21,11 @@
 		reactions,
 		reactionError,
 		isLockPending,
+		isRemovePending,
 		actionError,
 		onToggleReaction,
 		onToggleLock,
+		onRemove,
 		onReviewSaved
 	}: {
 		post: PostDetailResponse;
@@ -31,14 +34,18 @@
 		/** Why the last reaction toggle on the post failed, if it did. */
 		reactionError: Error | null;
 		isLockPending: boolean;
-		/** A failed lock or accepted-answer change. */
+		isRemovePending: boolean;
+		/** A failed lock, removal, or accepted-answer change. */
 		actionError: Error | null;
 		onToggleReaction: (emoji: ReactionEmoji, isAdding: boolean) => void;
 		onToggleLock: () => void;
+		onRemove: () => void;
 		onReviewSaved: (updatedPost: PostDetailResponse) => void;
 	} = $props();
 
 	let isReviewEditorOpen = $state(false);
+	let isConfirmingRemoval = $state(false);
+	let keepPostButton = $state<HTMLButtonElement | null>(null);
 </script>
 
 <article>
@@ -107,14 +114,55 @@
 			{/if}
 		</details>
 	{/if}
-	{#if post.viewerPermissions.canLock}
-		<Button
-			variant="outlined"
-			size="compact"
-			class="mt-4"
-			disabled={isLockPending}
-			onclick={onToggleLock}>{post.isLocked ? m.thread_unlock() : m.thread_lock()}</Button
-		>
+	{#if post.viewerPermissions.canLock || post.viewerPermissions.canRemove}
+		<div class="mt-4 flex flex-wrap items-center gap-2">
+			{#if post.viewerPermissions.canLock}
+				<Button variant="outlined" size="compact" disabled={isLockPending} onclick={onToggleLock}
+					>{post.isLocked ? m.thread_unlock() : m.thread_lock()}</Button
+				>
+			{/if}
+			{#if post.viewerPermissions.canRemove}
+				<!-- The trigger stays focusable while a removal runs, so the keyboard can't reopen it then. -->
+				<AlertDialog.Root
+					bind:open={
+						() => isConfirmingRemoval, (open) => (isConfirmingRemoval = open && !isRemovePending)
+					}
+				>
+					<AlertDialog.Trigger
+						type="button"
+						class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
+						aria-disabled={isRemovePending}>{m.thread_remove_post()}</AlertDialog.Trigger
+					>
+					<AlertDialog.Content
+						onOpenAutoFocus={(event) => {
+							event.preventDefault();
+							keepPostButton?.focus();
+						}}
+					>
+						<AlertDialog.Header>
+							<AlertDialog.Title>{m.thread_remove_post_confirm()}</AlertDialog.Title>
+							<AlertDialog.Description>{m.thread_remove_post_explanation()}</AlertDialog.Description
+							>
+						</AlertDialog.Header>
+						<AlertDialog.Footer>
+							<!-- Cancel takes focus when the dialog opens, so Enter never removes by accident. -->
+							<AlertDialog.Cancel bind:ref={keepPostButton}
+								>{m.thread_keep_post()}</AlertDialog.Cancel
+							>
+							<AlertDialog.Action
+								variant="destructive"
+								disabled={isRemovePending}
+								onclick={() => {
+									// Action doesn't close the dialog, and a refusal must show on the page.
+									isConfirmingRemoval = false;
+									onRemove();
+								}}>{m.thread_remove_post()}</AlertDialog.Action
+							>
+						</AlertDialog.Footer>
+					</AlertDialog.Content>
+				</AlertDialog.Root>
+			{/if}
+		</div>
 	{/if}
 	{#if actionError}
 		<p class="mt-2 text-sm text-error" role="alert">

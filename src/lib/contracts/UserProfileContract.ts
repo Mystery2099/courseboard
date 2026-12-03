@@ -62,4 +62,9 @@ export interface PublicProfileResponse {
 	/** Null when the user hides it, including when they open their own public page. */
 	primaryInstitution: { id: string; name: string } | null;
 	isOwnProfile: boolean;
+	/**
+	 * Set only when an administrator views a member's profile, so nobody else learns who is suspended.
+	 * Administrators can't be suspended.
+	 */
+	suspension: { isSuspended: boolean } | null;
 }

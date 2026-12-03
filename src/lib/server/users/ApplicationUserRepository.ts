@@ -4,6 +4,7 @@ import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifi
 import {
 	USERS_COLLECTION_NAME,
 	type ApplicationUser,
+	type AccountStatus,
 	type ApplicationUserDocument,
 	type UserRole
 } from './ApplicationUser.ts';
@@ -14,10 +15,15 @@ export interface OnboardingProfile {
 	primaryInstitutionId: ObjectId;
 }
 
-/** What another admitted user may see about someone; never the email address or role. */
+/**
+ * Someone's profile as another admitted user may see it, never with the email address. Role and status
+ * are for permission checks and administrators, not for display to everyone.
+ */
 export interface PublicProfileRecord {
 	_id: ObjectId;
 	clerkUserId: string;
+	role: UserRole;
+	status: AccountStatus;
 	username: string;
 	displayName: string;
 	/** Null when the user hides their primary institution. */
@@ -155,6 +161,15 @@ export class ApplicationUserRepository {
 		return documents.flatMap(({ _id, username }) => (username ? [{ _id, username }] : []));
 	}
 
+	/** Matches members only, so an administrator can never be suspended. Returns false when none matched. */
+	async setMemberStatus(userId: ObjectId, status: AccountStatus): Promise<boolean> {
+		const result = await this.collection().updateOne(
+			{ _id: userId, role: 'member' },
+			{ $set: { status } }
+		);
+		return result.matchedCount === 1;
+	}
+
 	async findPublicProfileByUsername(username: string): Promise<PublicProfileRecord | null> {
 		const document = await this.collection().findOne(
 			{ username },
@@ -162,6 +177,8 @@ export class ApplicationUserRepository {
 				projection: {
 					_id: 1,
 					clerkUserId: 1,
+					role: 1,
+					status: 1,
 					username: 1,
 					displayName: 1,
 					primaryInstitutionId: 1,
@@ -173,6 +190,8 @@ export class ApplicationUserRepository {
 		return {
 			_id: document._id,
 			clerkUserId: document.clerkUserId,
+			role: document.role,
+			status: document.status,
 			username: document.username,
 			displayName: document.displayName,
 			// A hidden school is dropped here, so no caller can pass it on by accident.
