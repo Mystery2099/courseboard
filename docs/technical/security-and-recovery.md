@@ -43,34 +43,36 @@ Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swe
 | Code and configuration | GitHub | `render.yaml` and `.env.example` describe every setting |
 | Secrets | Render dashboard and my local `.env` | Also kept in my password manager so they can be re-entered or rotated |
 
-Atlas Free doesn't include automated cloud backups, so I'll export the database myself:
+Atlas Free doesn't include automated cloud backups, so I'll export the database myself. A dump taken while the app is writing can catch a post without its image record, so I'll suspend the Render service and its previews first (see step 1 below), dump, then resume them:
 
 ```sh
-mongodump --uri "$MONGODB_URI" --gzip --archive="backup-$(date +%F).gz"
+mongodump --uri "$MONGODB_URI" --db academic_platform --gzip --archive="backup-$(date +%F).gz"
 ```
 
 I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include email addresses. I'll keep the last few and delete the rest.
 
-Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. The restore and the cleanup below replace data and delete objects, so nothing may write while they run.
+Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. The restore and the cleanup below replace data and delete objects, so nothing may write while they run. Every `mongosh` step runs against the app's database, `academic_platform` unless `MONGODB_DATABASE_NAME` says otherwise, never the shell's default `test`.
 
 To restore into the same cluster, or a new one if Atlas is unavailable:
 
-1. Stop everything that uses this database: suspend the Render service and its PR previews in the dashboard, and stop any local `pnpm dev`. Confirm the bucket belongs to this database alone, since the next steps delete objects. Then restore:
+1. Stop everything that uses this database: suspend the Render service and its PR previews in the dashboard, stop any local `pnpm dev`, and don't push or open pull requests until step 6, since a new preview would be another writer. Confirm the bucket belongs to this database alone, since the next steps delete objects.
+2. Empty the database, so collections the backup doesn't have, such as `images` in a backup older than image uploads, don't survive the restore. Then restore:
 
    ```sh
-   mongorestore --uri "$MONGODB_URI" --gzip --archive=backup-YYYY-MM-DD.gz --drop
+   mongosh "$MONGODB_URI" --eval "db.getSiblingDB('academic_platform').dropDatabase()"
+   mongorestore --uri "$MONGODB_URI" --gzip --archive=backup-YYYY-MM-DD.gz
    ```
 
-2. Delete the restored records of images nobody published, in `mongosh`: `db.images.deleteMany({ state: { $ne: 'attached' } })`. Their uploads were never sent with a post, so nothing is lost.
-3. List the bucket's keys, for example with `aws s3 ls "s3://$R2_BUCKET_NAME/images/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"`, and delete every object whose ID has no record in `images`. Then delete every record whose object isn't in the listing, such as a published image removed after the backup; its post shows the image as unavailable either way, and the counter no longer counts it.
-4. Rebuild the counter from the records that remain, in `mongosh`:
+3. Open `mongosh "$MONGODB_URI"`, run `use academic_platform`, and check that `db.posts.countDocuments()` matches the backup before deleting anything. Then delete the restored records of images nobody published: `db.images.deleteMany({ state: { $ne: 'attached' } })`. Their uploads were never sent with a post, so nothing is lost.
+4. List the bucket's keys, for example with `AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto aws s3 ls "s3://$R2_BUCKET_NAME/images/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"` (the AWS CLI reads only its own variable names), and delete every object whose ID has no record in `images`. Then delete every record whose object isn't in the listing, such as a published image removed after the backup; its post shows the image as unavailable either way, and the counter no longer counts it.
+5. Rebuild the counter from the records that remain, in the same `mongosh` session:
 
    ```js
    const [total] = db.images.aggregate([{ $group: { _id: null, bytes: { $sum: '$byteSize' } } }]).toArray();
    db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
    ```
 
-5. Resume the Render service and its previews.
+6. If the restore went to a new cluster, set the new `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
 
 The app recreates its indexes on startup.
 
