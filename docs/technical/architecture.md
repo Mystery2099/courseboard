@@ -134,10 +134,11 @@ SvelteKit server
   |-- MongoDB queries, writes, and review aggregations
   |-- image processing (Sharp) and authorized delivery
   `-- Socket.IO authentication, subscriptions, and events
-            |
-            v
-         MongoDB Atlas
-         (courses, histories, memberships, posts, replies, reports, images)
+            |                                   |
+            v                                   v
+         MongoDB Atlas                      Cloudflare R2
+         (courses, histories, memberships,  (image bytes, private,
+          posts, replies, reports, images)   read only by the server)
 ```
 
 I don't want Svelte components deciding whether a user can access somebody else's history, and I don't want WebSocket state becoming a second, competing database. The server validates changes and stores them, then sends clients the information they're allowed to see. If a client reconnects or misses an event, it can get the real state back from MongoDB. The [diagrams](diagrams.md) show the request checks, admission, and realtime write path in more detail, and the [MongoDB model](mongodb-model.md) covers collections, indexes, and queries.
