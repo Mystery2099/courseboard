@@ -22,7 +22,7 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 | Vulnerable and outdated components | CI runs `pnpm audit` on production dependencies and fails on high-severity advisories. The lockfile pins exact versions | Done |
 | Identification and authentication failures | Clerk handles sign-up, required email verification, sessions, and brute-force protection on sign-in. Suspension denies requests and disconnects sockets. MFA is deferred because Clerk charges for it in production | Clerk done; suspension planned |
 | Software and data integrity failures | Render only deploys `master` after CI passes. Uploaded images are typed from their bytes, then decoded and re-encoded by Sharp, which strips metadata, rather than stored as uploaded | Done |
-| Logging and monitoring failures | Moderation actions record the actor, target, reason, and time. Render keeps application logs, and `/api/health` reports database reachability | Health check done; moderation log planned |
+| Logging and monitoring failures | Moderation actions record the actor, target, reason, and time. Render keeps application logs, and `/api/health` reports database reachability | Done |
 | Server-side request forgery | The server never fetches URLs supplied by users, and Markdown can't embed external images | Done by design |
 
 ## Abuse and limits
