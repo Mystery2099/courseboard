@@ -35,6 +35,14 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'invitation-unavailable': m.error_invitation_unavailable,
 	'invitation-link-invalid': m.error_invitation_link_invalid,
 	'moderator-assignment-not-found': m.error_moderator_assignment_not_found,
+	'image-not-found': m.error_image_not_found,
+	'image-unavailable': m.error_image_unavailable,
+	'image-uploads-disabled': m.error_image_uploads_disabled,
+	'image-type-unsupported': m.error_image_type_unsupported,
+	'image-too-large': m.error_image_too_large,
+	'image-unreadable': m.error_image_unreadable,
+	'image-storage-full': m.error_image_storage_full,
+	'too-many-uploads': m.error_too_many_uploads,
 	'title-required': m.validation_title_required,
 	'body-required': m.validation_body_required,
 	'text-too-long': m.validation_text_too_long,
@@ -48,7 +56,8 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'unanswered-requires-question': m.validation_unanswered_requires_question,
 	'review-filter-requires-review': m.validation_review_filter_requires_review,
 	'cursor-order-mismatch': m.validation_cursor_order_mismatch,
-	'profile-change-required': m.validation_profile_change_required
+	'profile-change-required': m.validation_profile_change_required,
+	'alt-text-required': m.validation_alt_text_required
 };
 
 /** Translates an error code from the server; an unknown code reads as invalid input. */
