@@ -5,6 +5,7 @@ import type {
 	UpdateReviewRequest
 } from '#lib/contracts/ReviewContract.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
 import { ContentAuthorLookup } from './ContentAuthorLookup.ts';
 import {
@@ -20,14 +21,29 @@ import {
 
 /** Review-specific queries on posts. Statistics never join academic history or user records. */
 export class ReviewRepository {
+	/** Every review state is set on creation, so none lacks one. */
+	private static readonly HELD_REVIEW_FILTER: Filter<PostDocument> = {
+		$or: [{ state: { $in: ['published', 'removed'] } }, { removedAt: { $exists: true } }]
+	};
+
 	private collection(): Collection<PostDocument> {
 		return mongoClientProvider.getDatabase().collection<PostDocument>(POSTS_COLLECTION_NAME);
 	}
 
 	async ensureIndexes(): Promise<void> {
+		// Replaced by the index below, which lets an author write a new review after deleting one.
+		await this.collection()
+			.dropIndex('one_review_per_author')
+			.catch((cause: unknown) => {
+				if (!MongoErrorClassifier.isIndexNotFoundError(cause)) throw cause;
+			});
 		await this.collection().createIndex(
 			{ courseId: 1, authorId: 1 },
-			{ unique: true, partialFilterExpression: { kind: 'review' }, name: 'one_review_per_author' }
+			{
+				unique: true,
+				partialFilterExpression: { kind: 'review', ...ReviewRepository.HELD_REVIEW_FILTER },
+				name: 'one_held_review_per_author'
+			}
 		);
 		// A course's reviews filtered by workload and would-take-again, one index per date order.
 		// `findPage` names each pair of the two as its own `$or` branch, so MongoDB merges the sorted
@@ -98,13 +114,16 @@ export class ReviewRepository {
 			.toArray();
 	}
 
-	/** Includes removed reviews so moderation can't be bypassed by publishing a replacement. */
+	/**
+	 * The review that keeps its author from writing another for the course. A removed review counts,
+	 * also after its author deletes it, so moderation can't be bypassed by publishing a replacement.
+	 */
 	async findByAuthor(
 		courseId: ObjectId,
 		authorId: ObjectId
 	): Promise<Pick<PostDocument, '_id' | 'state'> | null> {
 		return this.collection().findOne(
-			{ courseId, authorId, kind: 'review' },
+			{ courseId, authorId, kind: 'review', ...ReviewRepository.HELD_REVIEW_FILTER },
 			{ projection: { _id: 1, state: 1 } }
 		);
 	}

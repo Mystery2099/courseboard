@@ -222,7 +222,7 @@ describe('reply service', () => {
 
 	it('finds a linked reply with its top-level reply, for admitted users only', async () => {
 		const { service, replies } = createService();
-		vi.spyOn(PostRepository.prototype, 'exists').mockResolvedValue(true);
+		vi.spyOn(PostRepository.prototype, 'isReadable').mockResolvedValue(true);
 		const nestedReplyId = new ObjectId('000000000000000000000007');
 		const author = { username: 'sam', displayName: 'Sam' };
 		const createdAt = new Date('2026-11-02T10:00:00Z');

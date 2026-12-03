@@ -31,10 +31,12 @@
 		reactionError,
 		isLockPending,
 		isRemovePending,
+		isDeletePending,
 		actionError,
 		onToggleReaction,
 		onToggleLock,
 		onRemove,
+		onDelete,
 		onReviewSaved
 	}: {
 		post: PostDetailResponse;
@@ -46,16 +48,20 @@
 		reactionError: Error | null;
 		isLockPending: boolean;
 		isRemovePending: boolean;
-		/** A failed lock, removal, or accepted-answer change. */
+		isDeletePending: boolean;
+		/** A failed lock, removal, deletion, or accepted-answer change. */
 		actionError: Error | null;
 		onToggleReaction: (emoji: ReactionEmoji, isAdding: boolean) => void;
 		onToggleLock: () => void;
 		onRemove: (request: RemovePostRequest) => void;
+		onDelete: () => void;
 		onReviewSaved: (updatedPost: PostDetailResponse) => void;
 	} = $props();
 
 	let isReviewEditorOpen = $state(false);
 	let isConfirmingRemoval = $state(false);
+	let isConfirmingDeletion = $state(false);
+	let keepOwnPostButton = $state<HTMLButtonElement | null>(null);
 	let keepPostButton = $state<HTMLButtonElement | null>(null);
 	let removalReason = $state<RemovalReason | null>(null);
 	let removalNote = $state('');
@@ -86,8 +92,19 @@
 	</div>
 	<!-- The thread is the page's subject, so its title is the page heading. -->
 	<h1 class="mt-2 text-2xl leading-tight font-bold wrap-break-word desktop:text-headline">
-		{post.title}
+		{post.isDeleted ? m.post_deleted_title() : post.title}
 	</h1>
+	{#if !post.isDeleted}
+		{@render publishedPost()}
+	{/if}
+	{#if actionError}
+		<p class="mt-2 text-sm text-error" role="alert">
+			{describeRequestFailure(actionError, m.thread_action_failed)}
+		</p>
+	{/if}
+</article>
+
+{#snippet publishedPost()}
 	<div class="mt-2"><ContentByline author={post.author} createdAt={post.createdAt} /></div>
 	{#if post.editedAt}
 		<p class="mt-1 text-sm text-on-surface-variant">
@@ -144,7 +161,7 @@
 			{/if}
 		</details>
 	{/if}
-	{#if !isRemoved && (post.viewerPermissions.canLock || post.viewerPermissions.canRemove)}
+	{#if !isRemoved && (post.viewerPermissions.canLock || post.viewerPermissions.canRemove || post.viewerPermissions.canDelete)}
 		<div class="mt-4 flex flex-wrap items-center gap-2">
 			{#if post.viewerPermissions.canLock}
 				<Button variant="outlined" size="compact" disabled={isLockPending} onclick={onToggleLock}
@@ -222,11 +239,47 @@
 					</AlertDialog.Content>
 				</AlertDialog.Root>
 			{/if}
+			{#if post.viewerPermissions.canDelete}
+				<AlertDialog.Root
+					bind:open={
+						() => isConfirmingDeletion, (open) => (isConfirmingDeletion = open && !isDeletePending)
+					}
+				>
+					<AlertDialog.Trigger
+						type="button"
+						class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
+						aria-disabled={isDeletePending}>{m.thread_delete_post()}</AlertDialog.Trigger
+					>
+					<AlertDialog.Content
+						onOpenAutoFocus={(event) => {
+							event.preventDefault();
+							keepOwnPostButton?.focus();
+						}}
+					>
+						<AlertDialog.Header>
+							<AlertDialog.Title>{m.thread_delete_post_confirm()}</AlertDialog.Title>
+							<AlertDialog.Description
+								>{post.kind === 'review'
+									? m.thread_delete_review_explanation()
+									: m.thread_delete_post_explanation()}</AlertDialog.Description
+							>
+						</AlertDialog.Header>
+						<AlertDialog.Footer>
+							<AlertDialog.Cancel bind:ref={keepOwnPostButton}
+								>{m.thread_keep_post()}</AlertDialog.Cancel
+							>
+							<AlertDialog.Action
+								variant="destructive"
+								disabled={isDeletePending}
+								onclick={() => {
+									isConfirmingDeletion = false;
+									onDelete();
+								}}>{m.thread_delete_post()}</AlertDialog.Action
+							>
+						</AlertDialog.Footer>
+					</AlertDialog.Content>
+				</AlertDialog.Root>
+			{/if}
 		</div>
 	{/if}
-	{#if actionError}
-		<p class="mt-2 text-sm text-error" role="alert">
-			{describeRequestFailure(actionError, m.thread_action_failed)}
-		</p>
-	{/if}
-</article>
+{/snippet}

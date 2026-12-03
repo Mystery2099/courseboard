@@ -146,6 +146,30 @@ export class ImageService {
 		return attachedImages;
 	}
 
+	/** Stops a deleted post's images from loading, inside the deletion's transaction. */
+	async releaseImages(images: readonly AttachedImage[], session: ClientSession): Promise<void> {
+		if (images.length === 0) return;
+		await this.images.releaseAttached(
+			images.map((image) => image.imageId),
+			session
+		);
+	}
+
+	/**
+	 * Deletes released images once their post's deletion has committed. A failure leaves them claimed
+	 * for the hourly sweep.
+	 */
+	async deleteReleasedImages(images: readonly AttachedImage[]): Promise<void> {
+		const objectStore = this.objectStore;
+		if (!objectStore || images.length === 0) return;
+		const released = await this.images.findDeleting(images.map((image) => image.imageId));
+		for (const image of released) {
+			await this.deleteImage(image, objectStore).catch((cause: unknown) =>
+				console.error(`Couldn't delete image ${image._id.toHexString()}:`, cause)
+			);
+		}
+	}
+
 	/**
 	 * The image's bytes, or null unless the reader can still see the post it belongs to, directly or
 	 * through one of its replies.
@@ -158,7 +182,7 @@ export class ImageService {
 		const parsedImageId = imageIdSchema.safeParse(imageId);
 		if (!parsedImageId.success || !this.objectStore) return null;
 		const image = await this.images.findAttached(new ObjectId(parsedImageId.data));
-		if (!image?.postId || !(await this.posts.exists(image.postId))) return null;
+		if (!image?.postId || !(await this.posts.isReadable(image.postId))) return null;
 		return this.objectStore.get(image.objectKey);
 	}
 

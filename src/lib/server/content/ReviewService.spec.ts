@@ -270,10 +270,10 @@ describe('review service', () => {
 			attempts: [{ id: entryId.toHexString(), status: 'taking', term: attempt.term }]
 		});
 
-		// A removed review has no page to open, but still stops the author from writing another.
+		// A removed review stops the author from writing another; they may still delete it.
 		vi.spyOn(reviews, 'findByAuthor').mockResolvedValue({ _id: postId, state: 'removed' });
 		expect(await service.getCourseContext(courseId.toHexString(), author)).toMatchObject({
-			ownReviewId: null,
+			ownReviewId: postId.toHexString(),
 			isOwnReviewRemoved: true
 		});
 	});

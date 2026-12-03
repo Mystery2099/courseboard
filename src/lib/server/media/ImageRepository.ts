@@ -75,6 +75,21 @@ export class ImageRepository {
 		return true;
 	}
 
+	/** Claims attached images whose post was deleted, so they stop loading and can be deleted. */
+	async releaseAttached(imageIds: readonly ObjectId[], session: ClientSession): Promise<void> {
+		await this.images().updateMany(
+			{ _id: { $in: [...imageIds] }, state: 'attached' },
+			{ $set: { state: 'deleting' } },
+			{ session }
+		);
+	}
+
+	async findDeleting(imageIds: readonly ObjectId[]): Promise<ImageDocument[]> {
+		return this.images()
+			.find({ _id: { $in: [...imageIds] }, state: 'deleting' })
+			.toArray();
+	}
+
 	async markPending(imageId: ObjectId): Promise<void> {
 		await this.images().updateOne(
 			{ _id: imageId, state: 'uploading' },

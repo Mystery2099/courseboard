@@ -1,11 +1,13 @@
 <script lang="ts">
-	import { Button } from '#lib/components/ui/button/index.js';
+	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import Plus from 'lucide-svelte/icons/plus';
 	import { tick } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { createQuery } from '@tanstack/svelte-query';
+	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { PostApiClient } from '#lib/client/content/PostApiClient.ts';
 	import { ReviewApiClient, reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import type { HistoryCourseResponse } from '#lib/contracts/AcademicHistoryContract.ts';
 	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
@@ -33,6 +35,15 @@
 		initialDataUpdatedAt: initialLoadedAt
 	}));
 	const context = $derived(contextQuery.data);
+
+	const queryClient = useQueryClient();
+	let isConfirmingDeletion = $state(false);
+	let keepReviewButton = $state<HTMLButtonElement | null>(null);
+	// The removal keeps the review as the caller's one review, so only the delete control goes away.
+	const deleteRemovedReviewMutation = createMutation(() => ({
+		mutationFn: (postId: string) => PostApiClient.deletePost(postId),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(course.id) })
+	}));
 	const statistics = $derived(context.statistics);
 	let isComposerOpen = $state(false);
 	let composerToggle = $state<HTMLElement | null>(null);
@@ -56,7 +67,51 @@
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h2 class="text-xl font-semibold">{m.reviews_heading()}</h2>
 	{#if context.isOwnReviewRemoved}
-		<p class="text-sm text-on-surface-variant">{m.reviews_own_removed()}</p>
+		<div class="flex flex-wrap items-center gap-2">
+			<p class="text-sm text-on-surface-variant">{m.reviews_own_removed()}</p>
+			{#if context.ownReviewId}
+				{@const removedReviewId = context.ownReviewId}
+				<AlertDialog.Root
+					bind:open={
+						() => isConfirmingDeletion,
+						(open) => (isConfirmingDeletion = open && !deleteRemovedReviewMutation.isPending)
+					}
+				>
+					<AlertDialog.Trigger
+						type="button"
+						class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
+						aria-disabled={deleteRemovedReviewMutation.isPending}
+						>{m.reviews_delete_removed()}</AlertDialog.Trigger
+					>
+					<AlertDialog.Content
+						onOpenAutoFocus={(event) => {
+							event.preventDefault();
+							keepReviewButton?.focus();
+						}}
+					>
+						<AlertDialog.Header>
+							<AlertDialog.Title>{m.reviews_delete_removed_confirm()}</AlertDialog.Title>
+							<AlertDialog.Description
+								>{m.reviews_delete_removed_explanation()}</AlertDialog.Description
+							>
+						</AlertDialog.Header>
+						<AlertDialog.Footer>
+							<AlertDialog.Cancel bind:ref={keepReviewButton}
+								>{m.thread_keep_post()}</AlertDialog.Cancel
+							>
+							<AlertDialog.Action
+								variant="destructive"
+								disabled={deleteRemovedReviewMutation.isPending}
+								onclick={() => {
+									isConfirmingDeletion = false;
+									deleteRemovedReviewMutation.mutate(removedReviewId);
+								}}>{m.reviews_delete_removed()}</AlertDialog.Action
+							>
+						</AlertDialog.Footer>
+					</AlertDialog.Content>
+				</AlertDialog.Root>
+			{/if}
+		</div>
 	{:else if context.ownReviewId && !isComposerOpen}
 		<Button
 			variant="outlined"
@@ -108,6 +163,9 @@
 	</div>
 </dl>
 <p class="mt-1 text-sm text-on-surface-variant">{m.reviews_statistics_basis()}</p>
+{#if deleteRemovedReviewMutation.isError}
+	<p class="mt-2 text-sm text-error" role="alert">{m.reviews_delete_removed_failed()}</p>
+{/if}
 {#if contextQuery.isError}
 	<p class="mt-3 text-sm text-error" role="alert">
 		{m.reviews_context_refresh_failed()}

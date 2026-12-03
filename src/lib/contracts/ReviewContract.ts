@@ -47,9 +47,15 @@ export interface ReviewStatisticsResponse {
 /** Attempts and the existing review belong only to the caller; statistics use published reviews. */
 export interface CourseReviewContextResponse {
 	statistics: ReviewStatisticsResponse;
-	/** Null when the caller has no review here or a moderator removed it. */
+	/**
+	 * The caller's published or removed review, which they may delete. Null when they have none here
+	 * or already deleted it.
+	 */
 	ownReviewId: string | null;
-	/** A removed review still counts as the caller's one review, so they can't write another. */
+	/**
+	 * A removed review still counts as the caller's one review, also once they delete it, so they
+	 * can't write another.
+	 */
 	isOwnReviewRemoved: boolean;
 	attempts: ReviewAttemptResponse[];
 }

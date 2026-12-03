@@ -60,8 +60,8 @@ export class ReviewService {
 		]);
 		return {
 			statistics,
-			ownReviewId: ownReview && ownReview.state !== 'removed' ? ownReview._id.toHexString() : null,
-			isOwnReviewRemoved: ownReview?.state === 'removed',
+			ownReviewId: ownReview && ownReview.state !== 'deleted' ? ownReview._id.toHexString() : null,
+			isOwnReviewRemoved: ownReview !== null && ownReview.state !== 'published',
 			attempts: attempts.map((attempt) => ({
 				id: attempt._id.toHexString(),
 				status: attempt.status,

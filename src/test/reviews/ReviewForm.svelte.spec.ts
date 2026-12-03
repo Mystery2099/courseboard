@@ -23,6 +23,7 @@ const review: PostDetailResponse = {
 	acceptedReplyId: null,
 	hasAcceptedReply: false,
 	isLocked: false,
+	isDeleted: false,
 	reviewData: {
 		status: 'taking',
 		term: { season: 'fall', year: 2026 },
@@ -33,7 +34,8 @@ const review: PostDetailResponse = {
 		canChooseAcceptedReply: false,
 		canLock: false,
 		canRemove: false,
-		canEditReview: true
+		canEditReview: true,
+		canDelete: true
 	}
 };
 

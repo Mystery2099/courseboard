@@ -149,6 +149,8 @@ export interface PostListResponse {
 }
 
 export interface PostDetailResponse extends PostSummaryResponse {
+	/** The author deleted it: its title and body are empty and only its replies remain. */
+	isDeleted: boolean;
 	bodyMarkdown: string;
 	/** The `@username` mentions the server confirmed, which the body links to profiles. */
 	mentionedUsernames: string[];
@@ -160,6 +162,7 @@ export interface PostDetailResponse extends PostSummaryResponse {
 		canLock: boolean;
 		canRemove: boolean;
 		canEditReview: boolean;
+		canDelete: boolean;
 	};
 }
 
