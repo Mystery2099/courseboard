@@ -37,10 +37,15 @@
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 
-	// A reply still waiting for its uploads isn't sent once its composer closes.
+	/** Set while a send from this composer waits for its uploads. */
+	let isWaitingForUploads = false;
+
+	// A reply this composer sent that is still waiting for its uploads isn't sent once it closes.
 	$effect(() => {
 		const uploads = imageUploads;
-		return () => uploads.cancelWaiting();
+		return () => {
+			if (isWaitingForUploads) uploads.cancelWaiting();
+		};
 	});
 
 	export function focus() {
@@ -50,7 +55,10 @@
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		const form = event.currentTarget as HTMLFormElement;
-		const result = await submitReply(draft, imageUploads, onSubmit);
+		isWaitingForUploads = true;
+		const result = await submitReply(draft, imageUploads, onSubmit).finally(
+			() => (isWaitingForUploads = false)
+		);
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
 		if (result.kind === 'invalid-body') bodyField?.focus();
 		if (result.kind === 'invalid-images') void focusFirstInvalidField(form);

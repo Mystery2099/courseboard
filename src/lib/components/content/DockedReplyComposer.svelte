@@ -52,6 +52,8 @@
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 	let barHeight = $state(64);
+	/** Set while a send from this bar waits for its uploads. */
+	let isWaitingForUploads = false;
 	/** Whether the last Send click came from a pointer; keyboard clicks have no click count. */
 	let wasSendClickedByPointer = false;
 	const fieldLabel = $derived(
@@ -85,12 +87,15 @@
 	});
 
 	// An error about one reply's text doesn't apply once the bar switches to another's, and a reply
-	// waiting for its uploads isn't sent to a different target.
+	// this bar sent that is still waiting for its uploads isn't sent to a different target. A send
+	// from the desktop composer, which shares the images, is left alone.
 	$effect.pre(() => {
 		void draft;
 		errorMessage = null;
 		const uploads = imageUploads;
-		return () => uploads.cancelWaiting();
+		return () => {
+			if (isWaitingForUploads) uploads.cancelWaiting();
+		};
 	});
 
 	// A keyboard opening or the phone turning changes the visible height, and with it the cap.
@@ -113,7 +118,10 @@
 		const form = event.currentTarget as HTMLFormElement;
 		const isKeyboardSend = !wasSendClickedByPointer;
 		wasSendClickedByPointer = false;
-		const result = await submitReply(draft, imageUploads, onSubmit);
+		isWaitingForUploads = true;
+		const result = await submitReply(draft, imageUploads, onSubmit).finally(
+			() => (isWaitingForUploads = false)
+		);
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
 		if (result.kind === 'invalid-body') bodyField?.focus();
 		if (result.kind === 'invalid-images') void focusFirstInvalidField(form);
