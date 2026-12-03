@@ -4,10 +4,8 @@
 	import MarkdownFormattingHelp from './MarkdownFormattingHelp.svelte';
 	import MentionSuggestions from './MentionSuggestions.svelte';
 	import ComposerImagePicker from './ComposerImagePicker.svelte';
-	import {
-		ComposerImageUploads,
-		clearImagesOnAccountChange
-	} from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import { onAccountChange } from '#lib/client/AccountChange.svelte.ts';
 	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
@@ -56,7 +54,6 @@
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	// Uploaded images aren't part of the saved draft, so they stay with this dialog.
 	const imageUploads = new ComposerImageUploads();
-	clearImagesOnAccountChange(accountLocalData, imageUploads);
 
 	interface PublishRequest {
 		request: CreatePostRequest;
@@ -86,6 +83,13 @@
 			if (isStillSignedInAs(accountId)) imageUploads.cancelWaiting();
 		}
 	}));
+
+	// The next account starts clean: no images chosen before, and no earlier account's publish still
+	// holding Post or showing its error. That publish still finishes, but leaves this dialog alone.
+	onAccountChange(accountLocalData, () => {
+		imageUploads.clear();
+		publishMutation.reset();
+	});
 
 	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads. A post
 	// already sent keeps its images locked until it succeeds or fails, even after closing.

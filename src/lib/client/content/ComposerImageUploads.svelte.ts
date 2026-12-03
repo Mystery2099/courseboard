@@ -1,6 +1,4 @@
-import { untrack } from 'svelte';
 import { ApiRequestError } from '#lib/client/ApiRequest.ts';
-import type { AccountLocalData } from '#lib/client/AccountLocalData.ts';
 import { describeValidationIssue } from '#lib/client/ErrorPresentation.ts';
 import { ImageApiClient } from '#lib/client/content/ImageApiClient.ts';
 import {
@@ -191,22 +189,4 @@ export class ComposerImageUploads {
 		this.isSending = false;
 		this.notifyRemoval();
 	}
-}
-
-/**
- * Clears the images when the signed-in account changes, so nobody sends another account's uploads.
- * Uploads live as long as their composer, which can outlast a sign-out or switch. Call it while the
- * component is being set up.
- */
-export function clearImagesOnAccountChange(
-	accountLocalData: AccountLocalData,
-	...uploadLists: ComposerImageUploads[]
-): void {
-	let imagesAccountId = untrack(() => accountLocalData.currentAccountId);
-	$effect.pre(() => {
-		const accountId = accountLocalData.currentAccountId;
-		if (accountId === imagesAccountId) return;
-		imagesAccountId = accountId;
-		for (const uploads of uploadLists) uploads.clear();
-	});
 }
