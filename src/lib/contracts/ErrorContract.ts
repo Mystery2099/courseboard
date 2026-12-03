@@ -30,7 +30,15 @@ export const REQUEST_ERROR_CODES = [
 	'email-mismatch',
 	'invitation-unavailable',
 	'invitation-link-invalid',
-	'moderator-assignment-not-found'
+	'moderator-assignment-not-found',
+	'image-not-found',
+	'image-unavailable',
+	'image-uploads-disabled',
+	'image-type-unsupported',
+	'image-too-large',
+	'image-unreadable',
+	'image-storage-full',
+	'too-many-uploads'
 ] as const;
 
 export type RequestErrorCode = (typeof REQUEST_ERROR_CODES)[number];
@@ -50,7 +58,8 @@ export const VALIDATION_ERROR_CODES = [
 	'unanswered-requires-question',
 	'review-filter-requires-review',
 	'cursor-order-mismatch',
-	'profile-change-required'
+	'profile-change-required',
+	'alt-text-required'
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

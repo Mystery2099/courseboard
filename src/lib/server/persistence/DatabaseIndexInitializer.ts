@@ -9,6 +9,7 @@ import { reactionRepository } from '#lib/server/content/ReactionRepository.ts';
 import { replyRepository } from '#lib/server/content/ReplyRepository.ts';
 import { reviewRepository } from '#lib/server/content/ReviewRepository.ts';
 import { academicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
+import { imageRepository } from '#lib/server/media/ImageRepository.ts';
 import { mentionRepository } from '#lib/server/mentions/MentionRepository.ts';
 import { moderatorAssignmentRepository } from '#lib/server/moderation/ModeratorAssignmentRepository.ts';
 import { applicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
@@ -68,7 +69,8 @@ export class DatabaseIndexInitializer {
 			mentionRepository.ensureIndexes(),
 			reviewRepository.ensureIndexes(),
 			moderatorAssignmentRepository.ensureIndexes(),
-			peopleSearchRepository.ensureIndexes()
+			peopleSearchRepository.ensureIndexes(),
+			imageRepository.ensureIndexes()
 		]);
 	}
 }

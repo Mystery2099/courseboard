@@ -12,13 +12,16 @@ import {
 	type ReviewListOrder
 } from '#lib/contracts/PostContract.ts';
 import { courseIdSchema } from '#lib/contracts/CourseCatalogContract.ts';
+import type { PostImageAttachment } from '#lib/contracts/ImageContract.ts';
 import { AccessDeniedError, AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { courseRepository, type CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import {
 	contentEventPublisher,
 	type ContentEventPublisher
 } from '#lib/server/realtime/ContentEventPublisher.ts';
+import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
+import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
 import {
 	courseModerationAccess,
@@ -53,7 +56,8 @@ export class PostService {
 		private readonly courses: CourseRepository,
 		private readonly events: ContentEventPublisher,
 		private readonly moderation: CourseModerationAccess,
-		private readonly mentions: MentionService
+		private readonly mentions: MentionService,
+		private readonly images: ImageService
 	) {}
 
 	/** Returns null when the course doesn't exist or the id is malformed. */
@@ -131,7 +135,11 @@ export class PostService {
 			state: 'published',
 			...(mentioned.length > 0 && { mentions: mentioned })
 		};
-		await this.posts.insert(post);
+		if (request.images.length === 0) {
+			await this.posts.insert(post);
+		} else if (!(await this.insertWithImages(post, request.images))) {
+			return { kind: 'image-unavailable' };
+		}
 		const courseIdText = post.courseId.toHexString();
 		const postIdText = post._id.toHexString();
 		this.events.publishPostCreated(
@@ -218,6 +226,34 @@ export class PostService {
 		return this.posts.markRemoved(post._id, new ObjectId(moderator.id), new Date());
 	}
 
+	/** Claims the images and inserts the post together, or does neither. */
+	private async insertWithImages(
+		post: PostDocument,
+		attachments: readonly PostImageAttachment[]
+	): Promise<boolean> {
+		const session = mongoClientProvider.startSession();
+		try {
+			await session.withTransaction(async () => {
+				const images = await this.images.attachToPost(
+					attachments,
+					post.authorId,
+					post._id,
+					session
+				);
+				// Throwing aborts the transaction, so no image stays claimed without its post.
+				if (!images) throw new ImageUnavailableError();
+				post.images = images;
+				await this.posts.insert(post, session);
+			});
+			return true;
+		} catch (cause) {
+			if (cause instanceof ImageUnavailableError) return false;
+			throw cause;
+		} finally {
+			await session.endSession();
+		}
+	}
+
 	private async changeAcceptedReply(
 		postId: string,
 		replyId: ObjectId | null,
@@ -285,6 +321,8 @@ export class PostService {
 	}
 }
 
+class ImageUnavailableError extends Error {}
+
 export const postService = new PostService(
 	postRepository,
 	replyRepository,
@@ -292,5 +330,6 @@ export const postService = new PostService(
 	courseRepository,
 	contentEventPublisher,
 	courseModerationAccess,
-	mentionService
+	mentionService,
+	imageService
 );

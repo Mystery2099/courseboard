@@ -31,5 +31,12 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
 		requireApiIdentity(locals);
 		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
 		const result = await postService.createPost(params.courseId, await readApiJson(request), actor);
-		return result.kind === 'created' ? json(result.post, { status: 201 }) : courseNotFound();
+		switch (result.kind) {
+			case 'created':
+				return json(result.post, { status: 201 });
+			case 'course-not-found':
+				return courseNotFound();
+			case 'image-unavailable':
+				return apiError(409, 'image-unavailable', 'An attached image is no longer available.');
+		}
 	});

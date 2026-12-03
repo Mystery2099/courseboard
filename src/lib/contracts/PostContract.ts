@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { MULTILINE_TEXT_PATTERN, objectIdSchema, timestampIdCursorSchema } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
+import {
+	POST_IMAGE_LIMIT,
+	postImageAttachmentSchema,
+	type PostImageResponse
+} from './ImageContract.ts';
 import type { ReviewData } from './ReviewContract.ts';
 
 /** Questions and discussions use the general composer; reviews have their own publishing rules. */
@@ -65,10 +70,16 @@ function bodySchema(maxLength: number) {
 export const createPostSchema = z.object({
 	kind: z.enum(THREAD_KINDS),
 	title: titleSchema,
-	bodyMarkdown: bodySchema(POST_BODY_MAX_LENGTH)
+	bodyMarkdown: bodySchema(POST_BODY_MAX_LENGTH),
+	/** Images uploaded for this post, in display order. */
+	images: z
+		.array(postImageAttachmentSchema)
+		.max(POST_IMAGE_LIMIT)
+		.refine((images) => new Set(images.map(({ imageId }) => imageId)).size === images.length)
+		.default([])
 });
 
-export type CreatePostRequest = z.infer<typeof createPostSchema>;
+export type CreatePostRequest = z.input<typeof createPostSchema>;
 
 export const postListQuerySchema = z
 	.object({
@@ -149,6 +160,7 @@ export interface PostDetailResponse extends PostSummaryResponse {
 	bodyMarkdown: string;
 	/** The `@username` mentions the server confirmed, which the body links to profiles. */
 	mentionedUsernames: string[];
+	images: PostImageResponse[];
 	acceptedReplyId: string | null;
 	/** What the caller may do here, so the client shows only controls the server will accept. */
 	viewerPermissions: {
@@ -187,7 +199,9 @@ export interface ReplyListResponse {
 }
 
 export type PostCreationResult =
-	{ kind: 'created'; post: PostDetailResponse } | { kind: 'course-not-found' };
+	| { kind: 'created'; post: PostDetailResponse }
+	| { kind: 'course-not-found' }
+	| { kind: 'image-unavailable' };
 
 export type ReplyCreationResult =
 	| { kind: 'created'; reply: ReplyResponse }

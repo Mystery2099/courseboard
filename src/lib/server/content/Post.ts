@@ -40,6 +40,16 @@ export interface PostDocument {
 	editedAt?: Date;
 	/** Questions and discussions only. Absent on older posts and when nobody is mentioned. */
 	mentions?: MentionedUser[];
+	/** Questions and discussions only. Absent when the post has no images. */
+	images?: PostImage[];
+}
+
+/** An attached image's display details, kept on the post so a thread renders without another read. */
+export interface PostImage {
+	imageId: ObjectId;
+	altText: string;
+	width: number;
+	height: number;
 }
 
 export interface ContentAuthor {
@@ -65,7 +75,7 @@ export interface PostSummary extends Pick<
 	author: ContentAuthor;
 }
 
-export interface PostDetail extends PostSummary, Pick<PostDocument, 'mentions'> {
+export interface PostDetail extends PostSummary, Pick<PostDocument, 'mentions' | 'images'> {
 	bodyMarkdown: string;
 }
 

@@ -32,6 +32,12 @@ export class PostResponseMapper {
 			...PostResponseMapper.toSummaryResponse(post),
 			bodyMarkdown: post.bodyMarkdown,
 			mentionedUsernames: (post.mentions ?? []).map((mentioned) => mentioned.username),
+			images: (post.images ?? []).map((image) => ({
+				id: image.imageId.toHexString(),
+				altText: image.altText,
+				width: image.width,
+				height: image.height
+			})),
 			acceptedReplyId: post.acceptedReplyId?.toHexString() ?? null,
 			viewerPermissions: {
 				canChooseAcceptedReply: post.kind === 'question' && isAuthor,
