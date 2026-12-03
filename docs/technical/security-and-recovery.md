@@ -75,11 +75,12 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    mongosh "$RESTORE_URI" --quiet --eval "db.hello().hosts"
    ```
 
-3. Prove the archive restores before touching the live database: restore it into a new scratch database on the same cluster. Its name is random, and the check stops if that name is already taken, so it never touches a database it didn't create. It passes only if the restore succeeds and every collection's count matches `$COUNTS`. A dry run isn't enough, since it never reads the documents. The cluster needs room for a second copy of the database; if it runs out, the check fails and nothing live has been touched. The scratch copy is dropped either way:
+3. Prove the archive restores before touching the live database: restore it into a new scratch database on the same cluster. Its name is random, and the check stops if the random part is missing or the name is already taken, so it never touches a database it didn't create. It passes only if the restore succeeds and every collection's count matches `$COUNTS`. A dry run isn't enough, since it never reads the documents. The cluster needs room for a second copy of the database; if it runs out, the check fails and nothing live has been touched. The scratch copy is dropped either way:
 
    ```sh
    CHECK_DB="restore_check_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
-   mongosh "$RESTORE_URI" --quiet --eval "quit(db.getMongo().getDBNames().includes('$CHECK_DB') ? 1 : 0)" && {
+   echo "$CHECK_DB" | grep -Eqx 'restore_check_[0-9a-f]{16}' \
+     && mongosh "$RESTORE_URI" --quiet --eval "quit(db.getMongo().getDBNames().includes('$CHECK_DB') ? 1 : 0)" && {
      mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --nsFrom "$DB.*" --nsTo "$CHECK_DB.*" --gzip --archive="$ARCHIVE" \
        && count_documents "$CHECK_DB" | diff - "$COUNTS" && echo "archive verified"
      mongosh "$RESTORE_URI" --quiet --eval "db.getSiblingDB('$CHECK_DB').dropDatabase()"
