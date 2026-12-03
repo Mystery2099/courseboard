@@ -8,6 +8,7 @@ export class RequestBodyTimeoutError extends Error {}
  */
 export class BoundedRequestBody {
 	private static readonly DEFAULT_TIMEOUT_MILLISECONDS = 60_000;
+	private static readonly INITIAL_CAPACITY_BYTES = 64 * 1024;
 
 	/** Null when the body is larger than `maxBytes`. */
 	static async read(
@@ -19,25 +20,39 @@ export class BoundedRequestBody {
 		if (declaredLength > maxBytes) return null;
 		if (!request.body) return Buffer.alloc(0);
 		const reader = request.body.getReader();
-		let deadline: ReturnType<typeof setTimeout> | undefined;
-		const timedOut = new Promise<'timed-out'>((resolve) => {
-			deadline = setTimeout(() => resolve('timed-out'), timeoutMilliseconds);
-		});
+		let hasTimedOut = false;
+		// Releasing the body rejects the read waiting on it, which ends the loop below.
+		const deadline = setTimeout(() => {
+			hasTimedOut = true;
+			reader.releaseLock();
+		}, timeoutMilliseconds);
 		try {
-			const chunks: Uint8Array[] = [];
+			// Chunks are copied into one buffer, so many tiny chunks cost no more than one large one.
+			let body = Buffer.allocUnsafe(
+				Math.min(maxBytes, declaredLength || BoundedRequestBody.INITIAL_CAPACITY_BYTES)
+			);
 			let receivedBytes = 0;
 			for (;;) {
-				const result = await Promise.race([reader.read(), timedOut]);
-				if (result === 'timed-out') throw new RequestBodyTimeoutError();
-				if (result.done) return Buffer.concat(chunks);
-				receivedBytes += result.value.byteLength;
-				if (receivedBytes > maxBytes) return null;
-				chunks.push(result.value);
+				const result = await reader.read().catch((cause: unknown) => {
+					throw hasTimedOut ? new RequestBodyTimeoutError() : cause;
+				});
+				if (result.done) return body.subarray(0, receivedBytes);
+				const chunk = result.value;
+				const requiredBytes = receivedBytes + chunk.byteLength;
+				if (requiredBytes > maxBytes) return null;
+				if (requiredBytes > body.byteLength) {
+					const grown = Buffer.allocUnsafe(
+						Math.min(maxBytes, Math.max(requiredBytes, body.byteLength * 2))
+					);
+					body.copy(grown, 0, 0, receivedBytes);
+					body = grown;
+				}
+				body.set(chunk, receivedBytes);
+				receivedBytes = requiredBytes;
 			}
 		} finally {
 			clearTimeout(deadline);
-			// Rejects a read still waiting, which nothing awaits any more.
-			reader.releaseLock();
+			if (!hasTimedOut) reader.releaseLock();
 		}
 	}
 }
