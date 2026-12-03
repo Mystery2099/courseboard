@@ -62,21 +62,29 @@
 		request: CreatePostRequest;
 		submittedDraft: ComposerDraft;
 		submittedText: ComposerDraftText;
+		/** Who sent it, so a reply that arrives after a sign-out or switch leaves the next account alone. */
+		accountId: string | null;
 	}
+
+	const isStillSignedInAs = (accountId: string | null) =>
+		accountId === accountLocalData.currentAccountId;
 
 	const publishMutation = createMutation(() => ({
 		mutationFn: ({ request }: PublishRequest) => PostApiClient.createPost(courseId, request),
-		onSuccess: async (post, { submittedDraft, submittedText }) => {
+		onSuccess: async (post, { submittedDraft, submittedText, accountId }) => {
 			// The draft that was sent, even if the dialog has since moved to another channel, keeping
 			// anything typed while it was publishing.
 			submittedDraft.clearIfUnchanged(submittedText);
-			imageUploads.clear();
 			await queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
+			if (!isStillSignedInAs(accountId)) return;
+			imageUploads.clear();
 			open = false;
 			onCreated(post);
 		},
 		// The images unlock for another try.
-		onError: () => imageUploads.cancelWaiting()
+		onError: (_error, { accountId }) => {
+			if (isStillSignedInAs(accountId)) imageUploads.cancelWaiting();
+		}
 	}));
 
 	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads. A post
@@ -96,6 +104,7 @@
 		// Captured now, so text typed while uploads finish isn't treated as sent.
 		const submittedDraft = draft;
 		const submittedText = { title: draft.title, bodyMarkdown: draft.bodyMarkdown };
+		const accountId = accountLocalData.currentAccountId;
 		const textCheck = createPostSchema.safeParse({ kind, ...submittedText });
 		const isAltTextValid = imageUploads.checkAltText();
 		fieldErrors = textCheck.success ? {} : describeFieldIssues(textCheck.error);
@@ -109,7 +118,8 @@
 		publishMutation.mutate({
 			request: { ...textCheck.data, images },
 			submittedDraft,
-			submittedText
+			submittedText,
+			accountId
 		});
 	}
 </script>
