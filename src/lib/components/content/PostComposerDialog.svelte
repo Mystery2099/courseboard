@@ -59,6 +59,8 @@
 		request: CreatePostRequest;
 		submittedDraft: ComposerDraft;
 		submittedText: ComposerDraftText;
+		/** Who sent it. While it is pending, that account can't post again, even after switching back. */
+		accountId: string | null;
 		/**
 		 * How many account changes had happened when it was sent. A reply that arrives after any
 		 * sign-out or switch, even back to the same account, leaves the dialog alone.
@@ -66,7 +68,7 @@
 		accountSession: number;
 	}
 
-	let accountSession = 0;
+	let accountSession = $state(0);
 	const isSameAccountSession = (sentInSession: number) => sentInSession === accountSession;
 
 	const publishMutation = createMutation(() => ({
@@ -87,13 +89,24 @@
 		}
 	}));
 
-	// The next account starts clean: no images chosen before, and no earlier account's publish still
-	// holding Post or showing its error. That publish still finishes, but leaves this dialog alone.
+	// The next account starts clean, without the images chosen before. An earlier publish still
+	// finishes, but leaves this dialog alone.
 	onAccountChange(accountLocalData, () => {
 		accountSession++;
 		imageUploads.clear();
-		publishMutation.reset();
 	});
+	const publishVariables = $derived(publishMutation.variables);
+	// Post stays disabled while this account's own publish is out, so switching away and back can't
+	// send the same post twice. Another account's publish doesn't hold it.
+	const isOwnPublishPending = $derived(
+		publishMutation.isPending && publishVariables?.accountId === accountLocalData.currentAccountId
+	);
+	// A failure is shown only to the session that sent it.
+	const publishError = $derived(
+		publishVariables && isSameAccountSession(publishVariables.accountSession)
+			? publishMutation.error
+			: null
+	);
 
 	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads. A post
 	// already sent keeps its images locked until it succeeds or fails, even after closing.
@@ -102,7 +115,7 @@
 	});
 	$effect(() => () => imageUploads.cancelWaiting());
 
-	const isSubmitting = $derived(publishMutation.isPending || imageUploads.isSending);
+	const isSubmitting = $derived(isOwnPublishPending || imageUploads.isSending);
 	const submitLabel = $derived(isSubmitting ? m.post_composer_posting() : m.post_composer_post());
 
 	async function submit(event: SubmitEvent) {
@@ -126,6 +139,7 @@
 			request: { ...textCheck.data, images },
 			submittedDraft,
 			submittedText,
+			accountId: accountLocalData.currentAccountId,
 			accountSession
 		});
 	}
@@ -190,9 +204,9 @@
 		</div>
 		<MarkdownFormattingHelp id="{formId}-body-help" allowsMentions />
 		<ComposerImagePicker uploads={imageUploads} />
-		{#if publishMutation.error}
+		{#if publishError}
 			<p class="text-sm text-error" role="alert">
-				{describeRequestFailure(publishMutation.error, m.post_composer_publish_failed)}
+				{describeRequestFailure(publishError, m.post_composer_publish_failed)}
 			</p>
 		{/if}
 		<!-- On phones the header carries Post, and the close button cancels. -->
