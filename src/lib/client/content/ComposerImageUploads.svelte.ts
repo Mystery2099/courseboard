@@ -59,7 +59,8 @@ export class ComposerImage {
 /**
  * The images of a post or reply being written. They aren't saved with the text draft: an upload
  * nobody sends is deleted by the server after a day. While sending waits for uploads, the images
- * can't change, so what is sent is what was on screen when Send was pressed.
+ * can't change, so what is sent is what was on screen when Send was pressed. An image still
+ * uploading can be removed, so a stalled upload never holds the send.
  */
 export class ComposerImageUploads {
 	images = $state<ComposerImage[]>([]);
@@ -67,6 +68,7 @@ export class ComposerImageUploads {
 	/** Set when sending stopped on a failed upload, until that upload is retried or removed. */
 	private wasStoppedByFailure = $state(false);
 	private sendAttempt = 0;
+	private notifyRemoval: () => void = () => undefined;
 
 	get canAddMore(): boolean {
 		return !this.isWaitingToSend && this.images.length < IMAGE_ATTACHMENT_LIMIT;
@@ -80,11 +82,18 @@ export class ComposerImageUploads {
 		return this.wasStoppedByFailure && this.hasFailures;
 	}
 
-	/** Adds a pasted image, unless text is being pasted into a field, as from a spreadsheet. */
+	/**
+	 * Adds a pasted image, unless formatted text is being pasted into a field: a spreadsheet's cells
+	 * also arrive as a picture. A file copied in a file manager carries only its name as text, so it
+	 * still counts as an image.
+	 */
 	addFromPaste(event: ClipboardEvent): void {
 		const target = event.target;
 		const isTextField = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
-		if (isTextField && event.clipboardData?.types.includes('text/plain')) return;
+		const types = event.clipboardData?.types ?? [];
+		const isFormattedText =
+			types.includes('text/plain') && (types.includes('text/html') || types.includes('text/rtf'));
+		if (isTextField && isFormattedText) return;
 		if (this.addFromTransfer(event.clipboardData)) event.preventDefault();
 	}
 
@@ -106,9 +115,14 @@ export class ComposerImageUploads {
 		}
 	}
 
+	canRemove(image: ComposerImage): boolean {
+		return !this.isWaitingToSend || image.status !== 'uploaded';
+	}
+
 	remove(image: ComposerImage): void {
-		if (this.isWaitingToSend) return;
+		if (!this.canRemove(image)) return;
 		this.images = this.images.filter((candidate) => candidate !== image);
+		this.notifyRemoval();
 	}
 
 	clear(): void {
@@ -129,7 +143,13 @@ export class ComposerImageUploads {
 		const attempt = ++this.sendAttempt;
 		this.isWaitingToSend = true;
 		this.wasStoppedByFailure = false;
-		await Promise.all(this.images.map((image) => image.settled));
+		for (;;) {
+			const uploading = this.images.filter((image) => image.status === 'uploading');
+			if (uploading.length === 0) break;
+			const removal = new Promise<void>((resolve) => (this.notifyRemoval = resolve));
+			await Promise.race([Promise.all(uploading.map((image) => image.settled)), removal]);
+			if (attempt !== this.sendAttempt) return null;
+		}
 		if (attempt !== this.sendAttempt) return null;
 		this.isWaitingToSend = false;
 		if (this.hasFailures) {

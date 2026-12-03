@@ -57,10 +57,6 @@ export class ImageService {
 		private readonly uploadsByUser: FixedWindowRateLimiter
 	) {}
 
-	get areUploadsEnabled(): boolean {
-		return this.objectStore !== null;
-	}
-
 	async uploadImage(
 		readBody: ImageBodyReader,
 		actor: ApplicationUser | null

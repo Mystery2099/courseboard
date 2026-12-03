@@ -7,10 +7,13 @@
 	let {
 		pendingReply,
 		onRetry,
+		onRetryWithoutImages,
 		onDiscard
 	}: {
 		pendingReply: PendingReply;
 		onRetry: () => void;
+		/** For a reply whose images expired before it was stored. */
+		onRetryWithoutImages: () => void;
 		onDiscard: () => void;
 	} = $props();
 </script>
@@ -34,6 +37,11 @@
 				{m.pending_reply_not_sent({ reason: pendingReply.errorMessage ?? '' })}
 			</p>
 			<Button variant="outlined" size="compact" onclick={onRetry}>{m.common_retry()}</Button>
+			{#if pendingReply.images.length > 0}
+				<Button variant="outlined" size="compact" onclick={onRetryWithoutImages}
+					>{m.pending_reply_send_without_images()}</Button
+				>
+			{/if}
 			<Button variant="text" size="compact" onclick={onDiscard}>{m.common_discard()}</Button>
 		</div>
 	{/if}

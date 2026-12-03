@@ -1,0 +1,63 @@
+<script lang="ts">
+	import X from 'lucide-svelte/icons/x';
+	import { resolve } from '$app/paths';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { AttachedImageResponse } from '#lib/contracts/ImageContract.ts';
+
+	let { image }: { image: AttachedImageResponse } = $props();
+
+	const contentPath = $derived(resolve('/api/images/[imageId]', { imageId: image.id }));
+	let isHiddenByReader = $state(false);
+	let hasBeenShownAgain = $state(false);
+
+	function focusOnMount(element: HTMLElement) {
+		element.focus();
+	}
+</script>
+
+<!-- Shown like a link preview of an image, so uploads and linked images read the same. -->
+{#if isHiddenByReader}
+	<Button
+		{@attach focusOnMount}
+		variant="text"
+		size="compact"
+		onclick={() => {
+			isHiddenByReader = false;
+			hasBeenShownAgain = true;
+		}}
+	>
+		{m.link_preview_show_image()}
+	</Button>
+{:else}
+	<div class="relative w-fit max-w-full overflow-hidden rounded-2xl border bg-surface-container">
+		<!-- Opens the full-size image, since the thread scales it down to fit. -->
+		<a
+			href={contentPath}
+			target="_blank"
+			rel="noopener"
+			class="block focus-visible:-outline-offset-4"
+		>
+			<img
+				class="block h-auto max-h-80 w-auto max-w-full object-contain"
+				src={contentPath}
+				alt={image.altText}
+				width={image.width}
+				height={image.height}
+				loading="lazy"
+			/>
+			<span class="sr-only">{m.thread_image_opens_new_tab()}</span>
+		</a>
+		<button
+			{@attach (element: HTMLElement) => {
+				if (hasBeenShownAgain) element.focus();
+			}}
+			type="button"
+			class="absolute top-2 right-2 flex size-9 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
+			aria-label={m.link_preview_hide_image()}
+			onclick={() => (isHiddenByReader = true)}
+		>
+			<X class="size-5" aria-hidden="true" />
+		</button>
+	</div>
+{/if}

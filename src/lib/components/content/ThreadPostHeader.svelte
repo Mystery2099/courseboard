@@ -79,7 +79,7 @@
 		mentionedUsernames={post.mentionedUsernames}
 		topHeadingLevel={2}
 	/>
-	<AttachedImages class="mt-4" images={post.images} />
+	<AttachedImages class="mt-3" images={post.images} />
 	{#if reactions}
 		<div class="mt-3">
 			<ReactionBar {reactions} onToggle={onToggleReaction} />

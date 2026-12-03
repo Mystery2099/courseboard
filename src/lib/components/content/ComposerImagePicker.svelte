@@ -50,7 +50,6 @@
 	<fieldset
 		class={['flex flex-col', compact ? 'gap-2' : 'gap-3']}
 		aria-describedby="{pickerId}-help"
-		disabled={uploads.isWaitingToSend}
 	>
 		<legend class={compact ? 'sr-only' : 'text-sm font-semibold'}>{m.composer_images()}</legend>
 		<p id="{pickerId}-help" class={compact ? 'sr-only' : 'text-sm text-on-surface-variant'}>
@@ -87,6 +86,7 @@
 							class="min-h-11 rounded-field px-3 py-2 text-base"
 							placeholder={compact ? m.composer_image_alt({ position }) : undefined}
 							bind:value={image.altText}
+							disabled={uploads.isWaitingToSend}
 							maxlength={IMAGE_ALT_TEXT_MAX_LENGTH}
 							aria-invalid={image.altTextError ? 'true' : undefined}
 							aria-describedby={statusId}
@@ -109,8 +109,11 @@
 					</p>
 					{#if image.status === 'failed'}
 						<div>
-							<Button variant="text" size="compact" onclick={() => image.upload()}
-								>{m.composer_image_retry()}</Button
+							<Button
+								variant="text"
+								size="compact"
+								disabled={uploads.isWaitingToSend}
+								onclick={() => image.upload()}>{m.composer_image_retry()}</Button
 							>
 						</div>
 					{/if}
@@ -119,6 +122,7 @@
 					variant="ghost"
 					size="icon"
 					aria-label={m.composer_image_remove({ position })}
+					disabled={!uploads.canRemove(image)}
 					onclick={() => uploads.remove(image)}><X size={20} aria-hidden="true" /></Button
 				>
 			</div>

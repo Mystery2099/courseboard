@@ -53,10 +53,11 @@
 	// Uploaded images aren't part of the saved draft, so they stay with this dialog.
 	const imageUploads = new ComposerImageUploads();
 
-	// Closing the dialog cancels a post still waiting for its uploads.
+	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads.
 	$effect(() => {
 		if (!open) imageUploads.cancelWaiting();
 	});
+	$effect(() => () => imageUploads.cancelWaiting());
 
 	interface PublishRequest {
 		request: CreatePostRequest;

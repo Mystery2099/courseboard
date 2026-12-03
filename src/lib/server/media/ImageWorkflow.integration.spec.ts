@@ -97,8 +97,8 @@ it.skipIf(!testMongoDbUri)(
 				[author, reader].map((user) => ({
 					_id: new ObjectId(user.id),
 					clerkUserId: user.clerkUserId,
-					username: user.profile.username,
-					displayName: user.profile.displayName
+					username: user.clerkUserId,
+					displayName: user.clerkUserId
 				}))
 			);
 			const courseId = new ObjectId();

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import ArrowUp from 'lucide-svelte/icons/arrow-up';
@@ -25,6 +26,7 @@
 	const MAXIMUM_FIELD_HEIGHT_SHARE = 0.25;
 
 	let {
+		replyTargetId,
 		replyTargetName,
 		draft,
 		onSubmit,
@@ -32,6 +34,8 @@
 		onShowReplyTarget
 	}: {
 		/** Whose reply is being answered, or null for a reply to the thread itself. */
+		/** The reply being answered, or null for a reply to the thread itself. */
+		replyTargetId: string | null;
 		replyTargetName: string | null;
 		/** The draft for whichever reply the bar is writing, so changing target swaps the text. */
 		draft: ComposerDraft;
@@ -90,6 +94,14 @@
 		imageUploads.cancelWaiting();
 	});
 	$effect(() => () => imageUploads.cancelWaiting());
+	// Images chosen for one reply aren't sent with another. Replies in the same branch share a
+	// draft, so this follows the reply itself.
+	let imagesReplyTargetId = untrack(() => replyTargetId);
+	$effect.pre(() => {
+		if (replyTargetId === imagesReplyTargetId) return;
+		imagesReplyTargetId = replyTargetId;
+		imageUploads.clear();
+	});
 
 	// A keyboard opening or the phone turning changes the visible height, and with it the cap.
 	$effect(() => {

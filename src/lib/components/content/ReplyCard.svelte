@@ -95,11 +95,7 @@
 			mentionedUsernames={reply.mentionedUsernames}
 			topHeadingLevel={3}
 		/>
-		<AttachedImages
-			class="col-span-2 row-start-3 mt-2"
-			images={reply.images}
-			maxHeightClass="max-h-[50vh]"
-		/>
+		<AttachedImages class="col-span-2 row-start-3 mt-3" images={reply.images} />
 		<div
 			class="col-span-2 row-start-4 mt-2 flex flex-wrap items-center gap-2 text-sm tablet:col-span-1 tablet:col-start-2 tablet:row-start-1 tablet:mt-0 tablet:justify-end"
 		>

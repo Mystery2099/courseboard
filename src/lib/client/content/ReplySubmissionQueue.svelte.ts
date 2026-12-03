@@ -86,6 +86,14 @@ export class ReplySubmissionQueue {
 		void this.send(submissionId);
 	}
 
+	/** Sends a reply again without its images, for when they expired before it was stored. */
+	retryWithoutImages(submissionId: string): void {
+		const pendingReply = this.find(submissionId);
+		if (!pendingReply || pendingReply.status === 'sending') return;
+		pendingReply.images = [];
+		this.retry(submissionId);
+	}
+
 	discard(submissionId: string): void {
 		this.unconfirmedReplies.remove(submissionId);
 		this.pendingReplies = this.pendingReplies.filter(

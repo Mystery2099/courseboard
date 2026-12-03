@@ -775,6 +775,8 @@
 						<PendingReplyCard
 							{pendingReply}
 							onRetry={() => submissionQueue.retry(pendingReply.submissionId)}
+							onRetryWithoutImages={() =>
+								submissionQueue.retryWithoutImages(pendingReply.submissionId)}
 							onDiscard={() => submissionQueue.discard(pendingReply.submissionId)}
 						/>
 					{/each}
@@ -820,6 +822,7 @@
 			<PendingReplyCard
 				{pendingReply}
 				onRetry={() => submissionQueue.retry(pendingReply.submissionId)}
+				onRetryWithoutImages={() => submissionQueue.retryWithoutImages(pendingReply.submissionId)}
 				onDiscard={() => submissionQueue.discard(pendingReply.submissionId)}
 			/>
 		{/each}
@@ -849,6 +852,7 @@
 {#if !post.isLocked}
 	<DockedReplyComposer
 		bind:this={dockedReplyComposer}
+		replyTargetId={replyTarget?.replyId ?? null}
 		replyTargetName={replyTarget?.authorName ?? null}
 		draft={branchReplyDraft ?? threadReplyDraft}
 		onSubmit={(bodyMarkdown, images) =>
