@@ -27,10 +27,9 @@ export class BoundedRequestBody {
 			reader.releaseLock();
 		}, timeoutMilliseconds);
 		try {
-			// Chunks are copied into one buffer, so many tiny chunks cost no more than one large one.
-			let body = Buffer.allocUnsafe(
-				Math.min(maxBytes, declaredLength || BoundedRequestBody.INITIAL_CAPACITY_BYTES)
-			);
+			// Chunks are copied into one buffer, so many tiny chunks cost no more than one large one. It
+			// grows with what arrives, not with what the client claims it will send.
+			let body = Buffer.allocUnsafe(Math.min(maxBytes, BoundedRequestBody.INITIAL_CAPACITY_BYTES));
 			let receivedBytes = 0;
 			for (;;) {
 				const result = await reader.read().catch((cause: unknown) => {
