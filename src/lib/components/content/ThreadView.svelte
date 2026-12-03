@@ -782,14 +782,17 @@
 					{/each}
 					{#if replyTarget?.parentReplyId === branch.reply.id && branchReplyDraft && !post.isLocked}
 						<div class="hidden desktop:block">
-							<ReplyComposer
-								bind:this={branchReplyComposer}
-								label={m.thread_reply_to({ name: replyTarget.authorName })}
-								draft={branchReplyDraft}
-								onSubmit={(bodyMarkdown, images) =>
-									sendReply(bodyMarkdown, images, branch.reply.id)}
-								onCancel={() => (replyTarget = null)}
-							/>
+							<!-- Answering another reply starts fresh, so images and a waiting send stay with their reply. -->
+							{#key replyTarget.replyId}
+								<ReplyComposer
+									bind:this={branchReplyComposer}
+									label={m.thread_reply_to({ name: replyTarget.authorName })}
+									draft={branchReplyDraft}
+									onSubmit={(bodyMarkdown, images) =>
+										sendReply(bodyMarkdown, images, branch.reply.id)}
+									onCancel={() => (replyTarget = null)}
+								/>
+							{/key}
 						</div>
 					{/if}
 				</div>

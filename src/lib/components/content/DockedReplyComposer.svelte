@@ -33,9 +33,9 @@
 		onClearReplyTarget,
 		onShowReplyTarget
 	}: {
-		/** Whose reply is being answered, or null for a reply to the thread itself. */
 		/** The reply being answered, or null for a reply to the thread itself. */
 		replyTargetId: string | null;
+		/** Whose reply is being answered, or null for a reply to the thread itself. */
 		replyTargetName: string | null;
 		/** The draft for whichever reply the bar is writing, so changing target swaps the text. */
 		draft: ComposerDraft;

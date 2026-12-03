@@ -39,7 +39,7 @@
 			class="block focus-visible:-outline-offset-4"
 		>
 			<img
-				class="block h-auto max-h-80 w-auto max-w-full object-contain"
+				class="block h-auto max-h-80 min-h-13 w-auto max-w-full min-w-13 object-contain"
 				src={contentPath}
 				alt={image.altText}
 				width={image.width}

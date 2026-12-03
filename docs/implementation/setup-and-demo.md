@@ -151,6 +151,7 @@ Copy `.env.example` to `.env` and fill it in:
 | `MONGODB_URI` | MongoDB connection string, including credentials |
 | `MONGODB_DATABASE_NAME` | Database name; defaults to `academic_platform` |
 | `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID` | Optional. Clerk user ID of the first administrator (`user_…`) |
+| `BODY_SIZE_LIMIT` | `9M`, read by the built server only. adapter-node otherwise refuses bodies over 512 KB, which would turn away most image uploads |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Optional, all four or none. A private Cloudflare R2 bucket for image bytes and an API token limited to it. Without them, image uploads are off |
 
 On Render, `render.yaml` sets the Node version, the database name, `PROTOCOL_HEADER`, and `BODY_SIZE_LIMIT` (9 MB, for image uploads). The Clerk keys, MongoDB URI, bootstrap ID, and R2 settings are entered in the Render dashboard.
