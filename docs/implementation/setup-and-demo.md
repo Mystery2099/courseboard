@@ -158,7 +158,7 @@ On Render, `render.yaml` sets the Node version, the database name, `PROTOCOL_HEA
 
 ### Image storage
 
-1. In the Cloudflare dashboard, create a private R2 bucket used only for images, with the Standard storage class.
+1. In the Cloudflare dashboard, create a private R2 bucket used only for images, with the Standard storage class. Give each database its own bucket: local development against a local database uses a separate bucket (or none), so recovering one never touches the other's images.
 2. Under **R2 → API Tokens**, create a token with **Object Read & Write** on that bucket only, and copy its access key ID and secret into the R2 variables. The account ID is in the bucket's S3 endpoint.
 
 ### First administrator

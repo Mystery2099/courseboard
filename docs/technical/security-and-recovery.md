@@ -57,17 +57,18 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
 mongorestore --uri "$MONGODB_URI" --gzip --archive=backup-YYYY-MM-DD.gz --drop
 ```
 
-The app recreates its indexes on startup. Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. Before images are uploaded again, I'll remove the R2 variables in Render so uploads are off while posts and replies keep working, then:
+The app recreates its indexes on startup. Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. Before images are uploaded again, I'll remove the R2 variables in Render so uploads are off while posts and replies keep working, and confirm that the bucket belongs to the restored database alone, since the next steps delete objects. Then:
 
-1. List the bucket's keys, for example with `aws s3 ls "s3://$R2_BUCKET_NAME/images/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"`, and delete every object whose ID has no record in `images`.
-2. Rebuild the counter from the records that remain, in `mongosh`:
+1. Delete the restored records of images nobody published, in `mongosh`: `db.images.deleteMany({ state: { $ne: 'attached' } })`. Their uploads were never sent with a post, so nothing is lost.
+2. List the bucket's keys, for example with `aws s3 ls "s3://$R2_BUCKET_NAME/images/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"`, and delete every object whose ID has no record in `images`.
+3. Rebuild the counter from the records that remain, in `mongosh`:
 
    ```js
    const [total] = db.images.aggregate([{ $group: { _id: null, bytes: { $sum: '$byteSize' } } }]).toArray();
    db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
    ```
 
-3. Put the R2 variables back.
+4. Put the R2 variables back.
 
 **I'll test a restore at least once** before the demonstration, because an untested backup isn't much of a plan.
 
