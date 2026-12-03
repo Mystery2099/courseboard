@@ -29,7 +29,11 @@ function toResponse(result: ImageUploadResult): Response {
 		case 'uploads-disabled':
 			return apiError(503, 'image-uploads-disabled', 'Image uploads are turned off.');
 		case 'busy':
-			return apiError(503, 'unavailable', 'Too many images are uploading. Try again in a moment.');
+			return apiError(
+				503,
+				'image-uploads-busy',
+				'Several images are uploading right now. Try again in a moment.'
+			);
 		case 'rate-limited':
 			return apiError(429, 'too-many-uploads', 'Too many uploads. Try again later.');
 		case 'unsupported-type':

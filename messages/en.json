@@ -369,6 +369,7 @@
 	"error_moderator_assignment_not_found": "This moderator assignment no longer exists.",
 	"error_image_not_found": "This image does not exist.",
 	"error_image_unavailable": "An attached image is no longer available. Remove it, then try again.",
+	"error_image_uploads_busy": "Several images are uploading right now. Retry in a moment.",
 	"error_image_uploads_disabled": "Image uploads are turned off.",
 	"error_image_type_unsupported": "Upload a JPEG, PNG, or WebP image.",
 	"error_image_too_large": "This image is too large.",

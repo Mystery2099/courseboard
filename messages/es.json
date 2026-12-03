@@ -369,6 +369,7 @@
 	"error_moderator_assignment_not_found": "Esta asignación de moderación ya no existe.",
 	"error_image_not_found": "Esta imagen no existe.",
 	"error_image_unavailable": "Una imagen adjunta ya no está disponible. Quítala y vuelve a intentarlo.",
+	"error_image_uploads_busy": "Ahora mismo se están subiendo varias imágenes. Reintenta en un momento.",
 	"error_image_uploads_disabled": "La subida de imágenes está desactivada.",
 	"error_image_type_unsupported": "Sube una imagen JPEG, PNG o WebP.",
 	"error_image_too_large": "Esta imagen es demasiado grande.",

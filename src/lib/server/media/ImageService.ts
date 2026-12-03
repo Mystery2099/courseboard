@@ -49,6 +49,7 @@ export class ImageService {
 	/** Decoding a large image takes much of the instance's memory, so decoding runs one at a time. */
 	private readonly processingQueue = new SerialTaskQueue();
 	private uploadsInProgress = 0;
+	private runningSweep: Promise<void> | null = null;
 
 	constructor(
 		private readonly images: ImageRepository,
@@ -85,10 +86,9 @@ export class ImageService {
 		const upload = await readBody();
 		if (!upload) return { kind: 'too-large' };
 
-		return this.processingQueue.run(async () => {
+		const result = await this.processingQueue.run(async (): Promise<ImageUploadResult> => {
 			const processing = await ImageProcessor.process(upload);
 			if (processing.kind !== 'processed') return processing;
-			await this.sweepAbandonedUploads(objectStore);
 
 			const { image: processed } = processing;
 			const imageId = new ObjectId();
@@ -116,6 +116,9 @@ export class ImageService {
 				image: { id: imageId.toHexString(), width: image.width, height: image.height }
 			};
 		});
+		// Cleanup runs after the upload, so a slow R2 delete never holds anyone's upload.
+		void this.sweepAbandonedUploads();
+		return result;
 	}
 
 	/**
@@ -158,11 +161,24 @@ export class ImageService {
 		return this.objectStore.get(image.objectKey);
 	}
 
-	private async sweepAbandonedUploads(objectStore: ImageObjectStore): Promise<void> {
+	/**
+	 * Deletes a batch of uploads nobody published within a day. Runs one sweep at a time; a call
+	 * during a sweep waits for it instead of starting another.
+	 */
+	sweepAbandonedUploads(): Promise<void> {
+		const objectStore = this.objectStore;
+		if (!objectStore) return Promise.resolve();
+		this.runningSweep ??= this.deleteAbandonedUploads(objectStore)
+			.catch((cause: unknown) => console.error("Couldn't sweep abandoned images:", cause))
+			.finally(() => (this.runningSweep = null));
+		return this.runningSweep;
+	}
+
+	private async deleteAbandonedUploads(objectStore: ImageObjectStore): Promise<void> {
 		const createdBefore = new Date(Date.now() - ABANDONED_UPLOAD_AGE_MILLISECONDS);
 		const abandoned = await this.images.findAbandoned(createdBefore, ABANDONED_UPLOADS_PER_SWEEP);
 		for (const image of abandoned) {
-			// A failed deletion stays claimed for the next sweep and never fails the upload that ran it.
+			// A failed deletion stays claimed for the next sweep.
 			await this.deleteImage(image, objectStore).catch((cause: unknown) =>
 				console.error(`Couldn't delete abandoned image ${image._id.toHexString()}:`, cause)
 			);

@@ -211,6 +211,7 @@ it.skipIf(!testMongoDbUri)(
 				);
 			expect(objectStore.objects.size).toBe(3);
 			const third = await images.uploadImage(async () => photo, author);
+			await images.sweepAbandonedUploads();
 			expect(third.kind).toBe('uploaded');
 			expect(
 				await database.collection('images').countDocuments({

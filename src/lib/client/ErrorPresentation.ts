@@ -38,6 +38,7 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'image-not-found': m.error_image_not_found,
 	'image-unavailable': m.error_image_unavailable,
 	'image-uploads-disabled': m.error_image_uploads_disabled,
+	'image-uploads-busy': m.error_image_uploads_busy,
 	'image-type-unsupported': m.error_image_type_unsupported,
 	'image-too-large': m.error_image_too_large,
 	'image-unreadable': m.error_image_unreadable,

@@ -123,6 +123,7 @@ export class ComposerImageUploads {
 	}
 
 	add(files: Iterable<File>): void {
+		if (this.isSending) return;
 		this.skippedOverLimit = false;
 		for (const file of files) {
 			if (!this.canAddMore) {
