@@ -22,6 +22,12 @@ Some moderation features are handed off instead of built in this project. Each s
 
 **Why it isn't built here:** the log page sits under **Admin**, which only administrators can open, and right now the administrators are the only people moderating. A moderator can still restore a post through `DELETE /api/posts/{postId}/removal`, which checks their course assignment. Adding a second, course-scoped page is a small change if moderators who aren't administrators start using the app.
 
+## Paging the moderation log
+
+**In production:** the log pages back through every action, and a separate list shows every post that is still removed, so Restore is always reachable.
+
+**Why it isn't built here:** the log shows the newest 200 actions and says when older ones are hidden. An invitation-only class produces a few actions a week, so a removal won't fall off the page during the course. An older removal can still be restored through `DELETE /api/posts/{postId}/removal`.
+
 ## Telling an author why a post was removed
 
 **In production:** the author gets a notice with the removal reason, and can ask for a review.

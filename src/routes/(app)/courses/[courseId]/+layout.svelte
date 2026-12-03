@@ -66,7 +66,9 @@
 				void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(event.postId) }),
 			// Drops the post from loaded lists without loading the new posts a notice is holding back.
 			// An open thread refetches and learns the post is gone.
-			onPostRemoved: (event) => {
+			onPostRemoved: async (event) => {
+				// A list response already on its way would otherwise put the post back.
+				await queryClient.cancelQueries({ queryKey: postQueryKeys.lists(event.courseId) });
 				queryClient.setQueriesData<InfiniteData<PostListResponse>>(
 					{ queryKey: postQueryKeys.lists(event.courseId) },
 					(lists) => PostListCache.withoutPost(lists, event.postId)

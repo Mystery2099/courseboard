@@ -361,6 +361,18 @@
 		});
 	});
 
+	// A live removal swaps the composers for the removed notice; focus follows when it was in one.
+	let removedNotice = $state<HTMLParagraphElement | null>(null);
+	$effect.pre(() => {
+		if (!isRemoved) return;
+		const focusedBeforeSwap = untrack(() => document.activeElement);
+		if (!focusedBeforeSwap || focusedBeforeSwap === document.body) return;
+		void tick().then(() => {
+			if (!focusedBeforeSwap.isConnected || !isStillShown(focusedBeforeSwap))
+				removedNotice?.focus();
+		});
+	});
+
 	function setReplyTarget(reply: ReplyResponse) {
 		replyTarget = {
 			replyId: reply.id,
@@ -862,7 +874,12 @@
 	</div>
 
 	{#if isRemoved}
-		<p class="mt-6 rounded-2xl bg-surface-container p-4 text-sm" role="status">
+		<p
+			bind:this={removedNotice}
+			class="mt-6 rounded-2xl bg-surface-container p-4 text-sm"
+			role="status"
+			tabindex="-1"
+		>
 			{m.thread_removed_notice()}
 		</p>
 	{:else if post.isLocked}
