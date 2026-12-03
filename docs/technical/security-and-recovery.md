@@ -43,13 +43,14 @@ Mentions use the first limiter, `FixedWindowRateLimiter`, held in memory and swe
 | Code and configuration | GitHub | `render.yaml` and `.env.example` describe every setting |
 | Secrets | Render dashboard and my local `.env` | Also kept in my password manager so they can be re-entered or rotated |
 
-Atlas Free doesn't include automated cloud backups, so I'll export the database myself. A dump taken while the app is writing can catch a post without its image record, so I'll first suspend the Render service and its previews and stop any local `pnpm dev`, the same as for a restore. `DB` is the app's database: the `MONGODB_DATABASE_NAME` set on Render, which `render.yaml` sets to `academic_platform`. I set it by hand rather than trusting the shell. Both the archive and its document counts carry the database name and date in their file names, and a restore is checked against those counts:
+Atlas Free doesn't include automated cloud backups, so I'll export the database myself. A dump taken while the app is writing can catch a post without its image record, so I'll first suspend the Render service and its previews and stop any local `pnpm dev`, the same as for a restore. `DB` is the app's database: the `MONGODB_DATABASE_NAME` set on Render, which `render.yaml` sets to `academic_platform`. I set it by hand rather than trusting the shell. Both the archive and its document counts carry the database name and date in their file names, and a restore is checked against those counts. The counts file is only kept if `mongosh` succeeded and it lists `posts`:
 
 ```sh
 DB=academic_platform   # MONGODB_DATABASE_NAME on Render
 STAMP="$DB-$(date +%F)"
 mongodump --uri "$MONGODB_URI" --db "$DB" --gzip --archive="backup-$STAMP.gz"
-mongosh "$MONGODB_URI" --quiet --eval "const d = db.getSiblingDB('$DB'); printjson(Object.fromEntries(d.getCollectionNames().map((name) => [name, d.getCollection(name).countDocuments()])))" > "backup-$STAMP.counts.txt"
+mongosh "$MONGODB_URI" --quiet --eval "const d = db.getSiblingDB('$DB'); printjson(Object.fromEntries(d.getCollectionNames().map((name) => [name, d.getCollection(name).countDocuments()])))" > counts.tmp \
+  && grep -q posts counts.tmp && mv counts.tmp "backup-$STAMP.counts.txt"
 ```
 
 I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include email addresses. I'll keep the last few and delete the rest.
@@ -59,25 +60,26 @@ Image bytes aren't in the backup, so a restore can leave R2 out of step with it:
 To restore into the same cluster, or a new one if Atlas is unavailable:
 
 1. Stop everything that uses this database: suspend the Render service and its PR previews in the dashboard, stop any local `pnpm dev`, and don't push or open pull requests until step 6, since a new preview would be another writer. Confirm the bucket belongs to this database alone, since later steps delete objects.
-2. Name the archive, its database, and the target explicitly, and check them before anything is dropped. `DB` comes from the archive's file name and must match `MONGODB_DATABASE_NAME` on Render. The host list must name the cluster I mean, and the dry run must list `DB`'s collections:
+2. Name the archive, its database, and the target explicitly, and check them before anything is dropped. `DB` must match `MONGODB_DATABASE_NAME` on Render, the host list must name the cluster I mean, and the dry run must list `DB`'s collections, or I stop. A usable counts file lists `posts`; without one, follow the note after step 6:
 
    ```sh
-   STAMP=academic_platform-YYYY-MM-DD
-   DB="${STAMP%-*-*-*}"
+   ARCHIVE=backup-academic_platform-YYYY-MM-DD.gz
+   COUNTS="${ARCHIVE%.gz}.counts.txt"
+   DB=academic_platform   # MONGODB_DATABASE_NAME on Render
    RESTORE_URI="mongodb+srv://…"   # the cluster being restored into
-   test -f "backup-$STAMP.counts.txt" || echo "No counts file: follow the note after step 6"
+   grep -q posts "$COUNTS" && echo "counts usable" || echo "no usable counts: follow the note after step 6"
    mongosh "$RESTORE_URI" --quiet --eval "db.hello().hosts"
-   mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --gzip --archive="backup-$STAMP.gz" --dryRun --verbose
+   mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --gzip --archive="$ARCHIVE" --dryRun --verbose 2>&1 | grep "found collection \`$DB\."
    ```
 
 3. Empty that database, so collections the backup doesn't have, such as `images` in a backup older than image uploads, don't survive. Then restore, and stop here if `mongorestore` reports any failed documents:
 
    ```sh
    mongosh "$RESTORE_URI" --quiet --eval "db.getSiblingDB('$DB').dropDatabase()"
-   mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --gzip --archive="backup-$STAMP.gz"
+   mongorestore --uri "$RESTORE_URI" --nsInclude "$DB.*" --gzip --archive="$ARCHIVE"
    ```
 
-4. Open `mongosh "$RESTORE_URI"`, run `use <DB>`, and compare `db.posts.countDocuments()` and `db.images.countDocuments()` with `backup-$STAMP.counts.txt` (a collection missing from the file should count 0). Only if both match, delete the restored records of images nobody published: `db.images.deleteMany({ state: { $ne: 'attached' } })`. Their uploads were never sent with a post, so nothing is lost.
+4. Open `mongosh "$RESTORE_URI"`, run `use <DB>`, and compare `db.posts.countDocuments()` and `db.images.countDocuments()` with `$COUNTS` (a collection missing from the file should count 0). Only if both match, delete the restored records of images nobody published: `db.images.deleteMany({ state: { $ne: 'attached' } })`. Their uploads were never sent with a post, so nothing is lost.
 5. List the bucket's keys, for example with `AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto aws s3 ls "s3://$R2_BUCKET_NAME/images/" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"` (the AWS CLI reads only its own variable names), and delete every object whose ID has no record in `images`. Then delete every record whose object isn't in the listing, such as a published image removed after the backup; its post shows the image as unavailable either way. Finally, rebuild the counter from the records that remain, in the same `mongosh` session:
 
    ```js
@@ -87,7 +89,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
 
 6. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
 
-An archive made before these steps has no counts file, so its restore can't be checked against one. I'll still restore it with steps 1 to 3 and delete unpublished records as in step 4, but skip deleting anything from R2 in step 5 and only rebuild the counter. Objects left without a record then use space the counter doesn't see; I'll remove them by hand once the restored posts look right.
+An archive made before these steps, such as `backup-2026-11-08.gz`, has no counts file, and one whose counts file is empty or lacks `posts` can't be trusted either. Its restore can't be checked, so I set `ARCHIVE` to its file name and `DB` by hand as usual. I'll still restore it with steps 1 to 3 and delete unpublished records as in step 4, but skip deleting anything from R2 in step 5 and only rebuild the counter. Objects left without a record then use space the counter doesn't see; I'll remove them by hand once the restored posts look right.
 
 The app recreates its indexes on startup.
 
