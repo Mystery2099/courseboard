@@ -52,7 +52,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 - [x] Publish persisted changes through Socket.IO WebSockets, show new-item notices, and refetch on reconnect. *Local checks covered posts, reviews, replies, reactions, and thread locks. New replies appear immediately at the end of a thread when the reader is there and no control has focus.*
 - [ ] Verify on the deployed site that two signed-in accounts see each other's new posts and replies.
 - [x] Add `@username` mentions with autocomplete, profile links, a live notice, and a Mentions list, without badges, emails, or read state. *Built and checked locally; mentions are rate-limited per author and per person.*
-- [ ] Implement author deletion and coordinated account deletion, including private data cleanup and documented retained content.
+- [ ] Implement author deletion and coordinated account deletion, including private data cleanup and documented retained content. *Author deletion is built: a placeholder keeps the replies, the post leaves feeds, search, and statistics, its images are deleted, and a deleted removed review still blocks another. Account deletion remains.*
 
 ## Stage 4: polish and demonstrate
 
