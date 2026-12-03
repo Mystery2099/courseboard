@@ -122,7 +122,12 @@
 				>
 			{/if}
 			{#if post.viewerPermissions.canRemove}
-				<AlertDialog.Root bind:open={isConfirmingRemoval}>
+				<!-- The trigger stays focusable while a removal runs, so the keyboard can't reopen it then. -->
+				<AlertDialog.Root
+					bind:open={
+						() => isConfirmingRemoval, (open) => (isConfirmingRemoval = open && !isRemovePending)
+					}
+				>
 					<AlertDialog.Trigger
 						type="button"
 						class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}

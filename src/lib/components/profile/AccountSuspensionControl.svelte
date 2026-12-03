@@ -38,7 +38,13 @@
 			onclick={() => suspensionMutation.mutate(false)}>{m.person_reinstate_account()}</Button
 		>
 	{:else}
-		<AlertDialog.Root bind:open={isConfirmingSuspension}>
+		<!-- The trigger stays focusable while a change runs, so the keyboard can't reopen it then. -->
+		<AlertDialog.Root
+			bind:open={
+				() => isConfirmingSuspension,
+				(open) => (isConfirmingSuspension = open && !suspensionMutation.isPending)
+			}
+		>
 			<AlertDialog.Trigger
 				type="button"
 				class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
