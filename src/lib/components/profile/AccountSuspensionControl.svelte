@@ -42,7 +42,8 @@
 			<AlertDialog.Trigger
 				type="button"
 				class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
-				disabled={suspensionMutation.isPending}>{m.person_suspend_account()}</AlertDialog.Trigger
+				aria-disabled={suspensionMutation.isPending}
+				>{m.person_suspend_account()}</AlertDialog.Trigger
 			>
 			<AlertDialog.Content
 				onOpenAutoFocus={(event) => {
@@ -60,7 +61,7 @@
 						variant="destructive"
 						disabled={suspensionMutation.isPending}
 						onclick={() => {
-							// Action doesn't close the dialog, and a refusal must show beside the button.
+							// Action doesn't close the dialog, and a refusal must show on the page.
 							isConfirmingSuspension = false;
 							suspensionMutation.mutate(true);
 						}}>{m.person_suspend_account()}</AlertDialog.Action

@@ -126,7 +126,7 @@
 					<AlertDialog.Trigger
 						type="button"
 						class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
-						disabled={isRemovePending}>{m.thread_remove_post()}</AlertDialog.Trigger
+						aria-disabled={isRemovePending}>{m.thread_remove_post()}</AlertDialog.Trigger
 					>
 					<AlertDialog.Content
 						onOpenAutoFocus={(event) => {
@@ -148,7 +148,7 @@
 								variant="destructive"
 								disabled={isRemovePending}
 								onclick={() => {
-									// Action doesn't close the dialog, and a refusal must show beside the button.
+									// Action doesn't close the dialog, and a refusal must show on the page.
 									isConfirmingRemoval = false;
 									onRemove();
 								}}>{m.thread_remove_post()}</AlertDialog.Action
