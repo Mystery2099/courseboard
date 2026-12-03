@@ -9,6 +9,7 @@ import { ReplyService } from '#lib/server/content/ReplyService.ts';
 import { reviewRepository } from '#lib/server/content/ReviewRepository.ts';
 import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { mentionService } from '#lib/server/mentions/MentionService.ts';
+import { moderationActionRepository } from '#lib/server/moderation/ModerationActionRepository.ts';
 import { courseModerationAccess } from '#lib/server/moderation/CourseModerationAccess.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -81,7 +82,8 @@ it.skipIf(!testMongoDbUri)(
 				contentEventPublisher,
 				courseModerationAccess,
 				mentionService,
-				images
+				images,
+				moderationActionRepository
 			);
 			const replies = new ReplyService(
 				replyRepository,
@@ -192,10 +194,13 @@ it.skipIf(!testMongoDbUri)(
 			expect(await database.collection('replies').countDocuments()).toBe(1);
 			expect(await images.openImage(replyUpload.image.id, author)).not.toBeNull();
 
-			await postRepository.markRemoved(
-				new ObjectId(created.post.id),
-				new ObjectId(reader.id),
-				new Date()
+			await mongoClientProvider.runInTransaction((session) =>
+				postRepository.markRemoved(
+					new ObjectId(created.post.id),
+					new ObjectId(reader.id),
+					new Date(),
+					session
+				)
 			);
 			expect(await images.openImage(upload.image.id, reader)).toBeNull();
 			expect(await images.openImage(replyUpload.image.id, author)).toBeNull();

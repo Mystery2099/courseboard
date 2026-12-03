@@ -3,6 +3,7 @@ import {
 	type MentionCreatedEvent,
 	type PostCreatedEvent,
 	type PostLockChangedEvent,
+	type PostRemovedEvent,
 	type ReactionChangedEvent,
 	type ReplyCreatedEvent
 } from '#lib/contracts/RealtimeContract.ts';
@@ -18,6 +19,8 @@ export interface ContentEventPublisher {
 	publishReplyCreated(event: ReplyCreatedEvent, authorId: string): void;
 	/** Sent to everyone in the course, the moderator's other tabs included. */
 	publishPostLockChanged(event: PostLockChangedEvent): void;
+	/** Sent to everyone in the course, the moderator's other tabs included. */
+	publishPostRemoved(event: PostRemovedEvent): void;
 	/** Sent to everyone in the course, the reacting person's other tabs included. */
 	publishReactionChanged(event: ReactionChangedEvent): void;
 	/** Sent to the mentioned person's sockets only, whichever course they have open. */
@@ -42,6 +45,10 @@ export class SocketContentEventPublisher implements ContentEventPublisher {
 		this.emit(REALTIME_MESSAGES.postLockChanged, event, null);
 	}
 
+	publishPostRemoved(event: PostRemovedEvent): void {
+		this.emit(REALTIME_MESSAGES.postRemoved, event, null);
+	}
+
 	publishReactionChanged(event: ReactionChangedEvent): void {
 		this.emit(REALTIME_MESSAGES.reactionChanged, event, null);
 	}
@@ -61,7 +68,12 @@ export class SocketContentEventPublisher implements ContentEventPublisher {
 	/** `excludedUserId` leaves out that account's sockets; null reaches the whole course. */
 	private emit(
 		message: string,
-		event: PostCreatedEvent | ReplyCreatedEvent | PostLockChangedEvent | ReactionChangedEvent,
+		event:
+			| PostCreatedEvent
+			| ReplyCreatedEvent
+			| PostLockChangedEvent
+			| PostRemovedEvent
+			| ReactionChangedEvent,
 		excludedUserId: string | null
 	): void {
 		const socketServer = globalThis.academicPlatformSocketServer;

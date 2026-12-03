@@ -60,7 +60,8 @@ export const VALIDATION_ERROR_CODES = [
 	'review-filter-requires-review',
 	'cursor-order-mismatch',
 	'profile-change-required',
-	'alt-text-required'
+	'alt-text-required',
+	'removal-note-required'
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

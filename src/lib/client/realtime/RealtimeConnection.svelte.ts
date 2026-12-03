@@ -5,6 +5,7 @@ import {
 	type MentionCreatedEvent,
 	type PostCreatedEvent,
 	type PostLockChangedEvent,
+	type PostRemovedEvent,
 	type ReactionChangedEvent,
 	type ReplyCreatedEvent
 } from '#lib/contracts/RealtimeContract.ts';
@@ -19,6 +20,7 @@ const RETRY_DELAY_MILLISECONDS = 5_000;
 export interface CourseActivityListener {
 	onPostCreated(event: PostCreatedEvent): void;
 	onPostLockChanged(event: PostLockChangedEvent): void;
+	onPostRemoved(event: PostRemovedEvent): void;
 	onReplyCreated(event: ReplyCreatedEvent): void;
 	onReactionChanged(event: ReactionChangedEvent): void;
 	/**
@@ -82,6 +84,11 @@ export class RealtimeConnection {
 				this.courseSubscription.listener.onPostLockChanged(event);
 			}
 		});
+		this.socket.on(REALTIME_MESSAGES.postRemoved, (event: PostRemovedEvent) => {
+			if (event.courseId === this.courseSubscription?.courseId) {
+				this.courseSubscription.listener.onPostRemoved(event);
+			}
+		});
 		this.socket.on(REALTIME_MESSAGES.replyCreated, (event: ReplyCreatedEvent) => {
 			if (event.courseId === this.courseSubscription?.courseId) {
 				this.courseSubscription.listener.onReplyCreated(event);
@@ -96,7 +103,12 @@ export class RealtimeConnection {
 		this.socket.on(REALTIME_MESSAGES.mentionCreated, (event: MentionCreatedEvent) => {
 			for (const listener of this.mentionListeners) listener(event);
 		});
-		this.socket.on('disconnect', () => (this.status = 'disconnected'));
+		this.socket.on('disconnect', (reason) => {
+			this.status = 'disconnected';
+			// The server closed this socket, as it does on suspension; Socket.IO won't reconnect on its
+			// own then. The handshake that follows decides whether the account may still listen.
+			if (reason === 'io server disconnect') this.socket.connect();
+		});
 		this.socket.on('connect_error', (error) => this.handleConnectError(error));
 	}
 

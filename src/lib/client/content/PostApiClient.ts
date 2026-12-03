@@ -9,6 +9,7 @@ import type {
 	ReplyResponse,
 	PostKind
 } from '#lib/contracts/PostContract.ts';
+import type { RemovePostRequest } from '#lib/contracts/ModerationContract.ts';
 
 /** Narrows a review list; null keeps every value. */
 export interface ReviewListFilters {
@@ -89,7 +90,7 @@ export class PostApiClient {
 		return ApiRequest.delete(`/api/posts/${postId}/lock`);
 	}
 
-	static removePost(postId: string): Promise<void> {
-		return ApiRequest.delete(`/api/posts/${postId}`);
+	static removePost(postId: string, request: RemovePostRequest): Promise<void> {
+		return ApiRequest.put(`/api/posts/${postId}/removal`, request);
 	}
 }

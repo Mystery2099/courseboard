@@ -21,6 +21,11 @@
 			label: m.admin_section_moderators,
 			routeId: '/(app)/admin/moderators',
 			href: resolve('/(app)/admin/moderators')
+		},
+		{
+			label: m.admin_section_moderation_log,
+			routeId: '/(app)/admin/moderation-log',
+			href: resolve('/(app)/admin/moderation-log')
 		}
 	];
 </script>

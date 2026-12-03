@@ -18,7 +18,9 @@
 	import { CourseNavigationApiClient } from '#lib/client/catalog/CourseNavigationApiClient.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { untrack } from 'svelte';
-	import { useQueryClient } from '@tanstack/svelte-query';
+	import { useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
+	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
+	import { PostListCache } from '#lib/client/content/PostListCache.ts';
 	import { postQueryKeys } from '#lib/client/content/PostApiClient.ts';
 	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import { reactionQueryKeys } from '#lib/client/content/ReactionApiClient.ts';
@@ -62,6 +64,16 @@
 			// Lists aren't refetched, since that would also load the new posts a notice is holding back.
 			onPostLockChanged: (event) =>
 				void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(event.postId) }),
+			// Drops the post from loaded lists without loading the new posts a notice is holding back.
+			// An open thread refetches and learns the post is gone.
+			onPostRemoved: (event) => {
+				queryClient.setQueriesData<InfiniteData<PostListResponse>>(
+					{ queryKey: postQueryKeys.lists(event.courseId) },
+					(lists) => PostListCache.withoutPost(lists, event.postId)
+				);
+				void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(event.postId) });
+				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(event.courseId) });
+			},
 			onReplyCreated: (event) => courseActivityNotices.recordReply(event),
 			// Counts change in place without moving anything, so they refresh without a notice.
 			onReactionChanged: (event) =>
