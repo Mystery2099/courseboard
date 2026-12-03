@@ -59,34 +59,38 @@
 		request: CreatePostRequest;
 		submittedDraft: ComposerDraft;
 		submittedText: ComposerDraftText;
-		/** Who sent it, so a reply that arrives after a sign-out or switch leaves the next account alone. */
-		accountId: string | null;
+		/**
+		 * How many account changes had happened when it was sent. A reply that arrives after any
+		 * sign-out or switch, even back to the same account, leaves the dialog alone.
+		 */
+		accountSession: number;
 	}
 
-	const isStillSignedInAs = (accountId: string | null) =>
-		accountId === accountLocalData.currentAccountId;
+	let accountSession = 0;
+	const isSameAccountSession = (sentInSession: number) => sentInSession === accountSession;
 
 	const publishMutation = createMutation(() => ({
 		mutationFn: ({ request }: PublishRequest) => PostApiClient.createPost(courseId, request),
-		onSuccess: async (post, { submittedDraft, submittedText, accountId }) => {
+		onSuccess: async (post, { submittedDraft, submittedText, accountSession: sentInSession }) => {
 			// The draft that was sent, even if the dialog has since moved to another channel, keeping
 			// anything typed while it was publishing.
 			submittedDraft.clearIfUnchanged(submittedText);
 			await queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
-			if (!isStillSignedInAs(accountId)) return;
+			if (!isSameAccountSession(sentInSession)) return;
 			imageUploads.clear();
 			open = false;
 			onCreated(post);
 		},
 		// The images unlock for another try.
-		onError: (_error, { accountId }) => {
-			if (isStillSignedInAs(accountId)) imageUploads.cancelWaiting();
+		onError: (_error, { accountSession: sentInSession }) => {
+			if (isSameAccountSession(sentInSession)) imageUploads.cancelWaiting();
 		}
 	}));
 
 	// The next account starts clean: no images chosen before, and no earlier account's publish still
 	// holding Post or showing its error. That publish still finishes, but leaves this dialog alone.
 	onAccountChange(accountLocalData, () => {
+		accountSession++;
 		imageUploads.clear();
 		publishMutation.reset();
 	});
@@ -108,7 +112,6 @@
 		// Captured now, so text typed while uploads finish isn't treated as sent.
 		const submittedDraft = draft;
 		const submittedText = { title: draft.title, bodyMarkdown: draft.bodyMarkdown };
-		const accountId = accountLocalData.currentAccountId;
 		const textCheck = createPostSchema.safeParse({ kind, ...submittedText });
 		const isAltTextValid = imageUploads.checkAltText();
 		fieldErrors = textCheck.success ? {} : describeFieldIssues(textCheck.error);
@@ -123,7 +126,7 @@
 			request: { ...textCheck.data, images },
 			submittedDraft,
 			submittedText,
-			accountId
+			accountSession
 		});
 	}
 </script>
