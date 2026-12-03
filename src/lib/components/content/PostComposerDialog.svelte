@@ -53,12 +53,6 @@
 	// Uploaded images aren't part of the saved draft, so they stay with this dialog.
 	const imageUploads = new ComposerImageUploads();
 
-	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads.
-	$effect(() => {
-		if (!open) imageUploads.cancelWaiting();
-	});
-	$effect(() => () => imageUploads.cancelWaiting());
-
 	interface PublishRequest {
 		request: CreatePostRequest;
 		submittedDraft: ComposerDraft;
@@ -79,6 +73,13 @@
 		// The images unlock for another try.
 		onError: () => imageUploads.cancelWaiting()
 	}));
+
+	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads. A post
+	// already sent keeps its images locked until it succeeds or fails, even after closing.
+	$effect(() => {
+		if (!open && !publishMutation.isPending) imageUploads.cancelWaiting();
+	});
+	$effect(() => () => imageUploads.cancelWaiting());
 
 	const isSubmitting = $derived(publishMutation.isPending || imageUploads.isSending);
 	const submitLabel = $derived(isSubmitting ? m.post_composer_posting() : m.post_composer_post());

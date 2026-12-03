@@ -107,7 +107,7 @@
 							>
 						{/if}
 					</p>
-					{#if image.status === 'failed'}
+					{#if image.status === 'failed' && !image.isTooLarge}
 						<div>
 							<Button
 								variant="text"

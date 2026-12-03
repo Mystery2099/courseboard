@@ -47,7 +47,8 @@ export class ComposerImage {
 		return this.imageId ? { imageId: this.imageId, altText: this.altText.trim() } : null;
 	}
 
-	private get isTooLarge(): boolean {
+	/** A file over the upload limit fails the same way every time. */
+	get isTooLarge(): boolean {
 		return this.file.size > IMAGE_UPLOAD_MAX_BYTES;
 	}
 
