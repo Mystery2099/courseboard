@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: true
+overrides:
+  # engine.io-client pins ws ~8.21.0, which GHSA-37g9-w4hg-h9qr covers; the app only uses it in the browser.
+  engine.io-client>ws: ^8.23.0

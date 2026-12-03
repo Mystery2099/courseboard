@@ -19,6 +19,8 @@
 	};
 </script>
 
+<svelte:head><title>{m.admin_section_invitations()}</title></svelte:head>
+
 <h1 class="text-headline font-bold">{m.admin_section_invitations()}</h1>
 <p class="mt-2 text-sm text-on-surface-variant">
 	{m.admin_invitations_explanation()}
