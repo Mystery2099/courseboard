@@ -37,9 +37,13 @@
 	let type = $state<ProfileActivityType>('posts');
 	const queryClient = useQueryClient();
 
-	/** Drops the post at once, so a failed refetch can't offer to delete it again. */
-	function removeDeletedPost(postId: string): Promise<void> {
-		const queryKey = profileActivityQueryKeys.list(type);
+	/**
+	 * Drops the post at once, so a failed refetch can't offer to delete it again. Its list comes from
+	 * its kind, not the open tab, which may have changed while the request ran.
+	 */
+	function removeDeletedPost(post: ProfilePostActivityResponse): Promise<void> {
+		const postId = post.id;
+		const queryKey = profileActivityQueryKeys.list(post.kind === 'review' ? 'reviews' : 'posts');
 		queryClient.setQueryData<InfiniteData<ProfileActivityPageResponse>>(queryKey, (cached) =>
 			cached
 				? {
@@ -47,7 +51,7 @@
 						pages: cached.pages.map((page) =>
 							page.type === 'replies'
 								? page
-								: { ...page, posts: page.posts.filter((post) => post.id !== postId) }
+								: { ...page, posts: page.posts.filter((listed) => listed.id !== postId) }
 						)
 					}
 				: cached
@@ -161,7 +165,7 @@
 										<RemovedPostDeletion
 											postId={post.id}
 											kind={post.kind}
-											onDeleted={() => removeDeletedPost(post.id)}
+											onDeleted={() => removeDeletedPost(post)}
 										/>
 									</div>
 								</div>
