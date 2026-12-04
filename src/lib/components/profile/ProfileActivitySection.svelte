@@ -41,9 +41,11 @@
 	 * Drops the post at once, so a failed refetch can't offer to delete it again. Its list comes from
 	 * its kind, not the open tab, which may have changed while the request ran.
 	 */
-	function removeDeletedPost(post: ProfilePostActivityResponse): Promise<void> {
+	async function removeDeletedPost(post: ProfilePostActivityResponse): Promise<void> {
 		const postId = post.id;
 		const queryKey = profileActivityQueryKeys.list(post.kind === 'review' ? 'reviews' : 'posts');
+		// A page still loading would otherwise write the post back.
+		await queryClient.cancelQueries({ queryKey, exact: true });
 		queryClient.setQueryData<InfiniteData<ProfileActivityPageResponse>>(queryKey, (cached) =>
 			cached
 				? {
