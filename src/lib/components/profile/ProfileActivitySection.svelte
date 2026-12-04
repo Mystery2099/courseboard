@@ -2,7 +2,7 @@
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { createInfiniteQuery } from '@tanstack/svelte-query';
+	import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import {
 		ProfileActivityApiClient,
@@ -19,7 +19,9 @@
 		type ProfileActivityPageResponse,
 		type ProfileActivityType
 	} from '#lib/contracts/ProfileActivityContract.ts';
+	import RemovedPostDeletion from '#lib/components/content/RemovedPostDeletion.svelte';
 	import ReviewFacts from '#lib/components/content/ReviewFacts.svelte';
+	import type { ProfilePostActivityResponse } from '#lib/contracts/ProfileActivityContract.ts';
 
 	const TYPE_LABELS: Record<ProfileActivityType, () => string> = {
 		posts: m.profile_activity_posts,
@@ -33,6 +35,7 @@
 	};
 
 	let type = $state<ProfileActivityType>('posts');
+	const queryClient = useQueryClient();
 
 	const activityQuery = createInfiniteQuery(() => {
 		// Read once per key, so a request still running for an earlier tab keeps its own type.
@@ -53,6 +56,23 @@
 	const replies = $derived(pages.flatMap((page) => (page.type === 'replies' ? page.replies : [])));
 	const isEmpty = $derived(type === 'replies' ? replies.length === 0 : posts.length === 0);
 </script>
+
+{#snippet postSummary(post: ProfilePostActivityResponse)}
+	<span class="block text-sm text-on-surface-variant">
+		<span class="font-mono font-semibold text-primary">{post.course.code}</span>
+		{#if type === 'posts'}· {THREAD_KIND_LABELS[post.kind]()}{/if}
+	</span>
+	<span class="mt-1 block font-heading text-lg leading-snug font-bold wrap-break-word"
+		>{post.title}</span
+	>
+	<span class="mt-1 block text-sm text-on-surface-variant">
+		{formatReplyCount(post.replyCount)} ·
+		<time datetime={post.createdAt}>{formatRelativeTime(post.createdAt)}</time>
+	</span>
+	{#if post.reviewData}
+		<ReviewFacts review={post.reviewData} />
+	{/if}
+{/snippet}
 
 <section class="mt-10 wide:mt-0" aria-labelledby="activity-heading">
 	<h2 id="activity-heading" class="text-xl font-semibold">{m.profile_activity_heading()}</h2>
@@ -112,28 +132,35 @@
 				{:else}
 					{#each posts as post (post.id)}
 						<li>
-							<a
-								href={resolve(THREAD_ROUTE_IDS[post.kind], {
-									courseId: post.course.id,
-									postId: post.id
-								})}
-								class="block list-row px-4 py-3 [--state-base:var(--surface)]"
-							>
-								<span class="block text-sm text-on-surface-variant">
-									<span class="font-mono font-semibold text-primary">{post.course.code}</span>
-									{#if type === 'posts'}· {THREAD_KIND_LABELS[post.kind]()}{/if}
-								</span>
-								<span class="mt-1 block font-heading text-lg leading-snug font-bold wrap-break-word"
-									>{post.title}</span
+							{#if post.isRemoved}
+								<!-- Its thread can't be opened, so it has no link, only a way to delete it. -->
+								<div class="px-4 py-3">
+									{@render postSummary(post)}
+									<div class="mt-1 flex flex-wrap items-center gap-2">
+										<span class="text-sm font-semibold text-on-surface-variant"
+											>{m.profile_activity_removed()}</span
+										>
+										<RemovedPostDeletion
+											postId={post.id}
+											kind={post.kind}
+											onDeleted={() =>
+												queryClient.invalidateQueries({
+													queryKey: profileActivityQueryKeys.list(type)
+												})}
+										/>
+									</div>
+								</div>
+							{:else}
+								<a
+									href={resolve(THREAD_ROUTE_IDS[post.kind], {
+										courseId: post.course.id,
+										postId: post.id
+									})}
+									class="block list-row px-4 py-3 [--state-base:var(--surface)]"
 								>
-								<span class="mt-1 block text-sm text-on-surface-variant">
-									{formatReplyCount(post.replyCount)} ·
-									<time datetime={post.createdAt}>{formatRelativeTime(post.createdAt)}</time>
-								</span>
-								{#if post.reviewData}
-									<ReviewFacts review={post.reviewData} />
-								{/if}
-							</a>
+									{@render postSummary(post)}
+								</a>
+							{/if}
 						</li>
 					{/each}
 				{/if}

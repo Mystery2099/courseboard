@@ -302,6 +302,8 @@ export class PostService {
 		const post = await this.posts.findDeletableAuthor(postObjectId);
 		if (!post) return false;
 		if (post.authorId.toHexString() !== author.id) {
+			// Anyone else is told a removed post doesn't exist, as reading it would.
+			if (post.state === 'removed') return false;
 			throw new AccessDeniedError('forbidden', 'Only the author can delete this post.');
 		}
 		const deletedPost = await mongoClientProvider.runInTransaction(async (session) => {

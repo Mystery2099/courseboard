@@ -156,8 +156,8 @@ export class ImageService {
 	}
 
 	/**
-	 * Deletes released images once their post's deletion has committed. A failure leaves them claimed
-	 * for the hourly sweep.
+	 * Deletes released images once their post's deletion has committed. A failure leaves them claimed,
+	 * and the hourly sweep deletes them once they are a day old.
 	 */
 	async deleteReleasedImages(images: readonly AttachedImage[]): Promise<void> {
 		const objectStore = this.objectStore;
@@ -182,7 +182,12 @@ export class ImageService {
 		const parsedImageId = imageIdSchema.safeParse(imageId);
 		if (!parsedImageId.success || !this.objectStore) return null;
 		const image = await this.images.findAttached(new ObjectId(parsedImageId.data));
-		if (!image?.postId || !(await this.posts.isReadable(image.postId))) return null;
+		if (!image?.postId) return null;
+		// A deleted post's own images are gone, but its replies' images keep loading.
+		const isPostReadable = image.replyId
+			? await this.posts.isReadable(image.postId)
+			: await this.posts.isVisible(image.postId);
+		if (!isPostReadable) return null;
 		return this.objectStore.get(image.objectKey);
 	}
 

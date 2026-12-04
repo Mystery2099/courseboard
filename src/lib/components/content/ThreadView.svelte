@@ -53,6 +53,7 @@
 	import { getCourseActivityNotices } from '#lib/client/realtime/CourseActivityNotices.svelte.ts';
 	import { NewActivityReveal } from '#lib/client/realtime/NewActivityReveal.svelte.ts';
 	import { ReaderPosition } from '#lib/client/realtime/ReaderPosition.ts';
+	import { PostPlaceholder } from '#lib/client/content/PostPlaceholder.ts';
 	import { ScrollTargetReveal } from '#lib/client/navigation/ScrollTargetReveal.ts';
 
 	let {
@@ -622,15 +623,20 @@
 		}
 	}));
 
-	// The thread stays open on the placeholder, which the refetch brings.
+	// The thread stays open on the placeholder, shown at once so a failed refetch can't bring back
+	// the deleted post.
 	const deleteMutation = createMutation(() => ({
 		mutationFn: () => PostApiClient.deletePost(postId),
-		onSuccess: () =>
-			Promise.all([
+		onSuccess: () => {
+			queryClient.setQueryData<PostDetailResponse>(postQueryKeys.detail(postId), (cached) =>
+				cached ? PostPlaceholder.ofDeleted(cached) : cached
+			);
+			return Promise.all([
 				queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(postId) }),
 				queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) }),
 				queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) })
-			])
+			]);
+		}
 	}));
 
 	const actionError = $derived(

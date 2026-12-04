@@ -11,8 +11,14 @@ export const VISIBLE_POST_FILTER: Filter<PostDocument> = {
 	state: { $nin: ['removed', 'deleted'] }
 };
 
-/** Matches posts whose thread can still be opened: visible posts and the placeholders of deleted ones. */
-export const READABLE_POST_FILTER: Filter<PostDocument> = { state: { $ne: 'removed' } };
+/**
+ * Matches posts whose thread can still be opened: visible posts and the placeholders of deleted ones.
+ * A removed post stays hidden after its author deletes it, so deleting can't bring its replies back.
+ */
+export const READABLE_POST_FILTER: Filter<PostDocument> = {
+	state: { $ne: 'removed' },
+	removedAt: { $exists: false }
+};
 
 /**
  * A question, discussion, or review in a course space. Replies live in their own collection, because a

@@ -6,6 +6,7 @@ import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexI
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { postService } from './PostService.ts';
+import { profileActivityService } from './ProfileActivityService.ts';
 import { replyService } from './ReplyService.ts';
 import { reviewService } from './ReviewService.ts';
 
@@ -170,8 +171,19 @@ it.skipIf(!testMongoDbUri)(
 				ownReviewId: readerReviewId,
 				isOwnReviewRemoved: true
 			});
+			// Only its author learns that the removed review exists, and sees it among their reviews.
+			expect(await postService.deletePost(readerReviewId, author)).toBe(false);
+			expect(
+				await profileActivityService.listOwnActivity({ type: 'reviews' }, reader)
+			).toMatchObject({ posts: [{ id: readerReviewId, isRemoved: true }] });
 			expect(await postService.deletePost(readerReviewId, reader)).toBe(true);
 			expect(await postService.restorePost(readerReviewId, administrator)).toBe(false);
+			// Deleting doesn't bring back a removed thread or its replies.
+			expect(await postService.getPost(readerReviewId, author)).toBeNull();
+			expect(await replyService.listReplies(readerReviewId, {}, author)).toBeNull();
+			expect(
+				await profileActivityService.listOwnActivity({ type: 'reviews' }, reader)
+			).toMatchObject({ posts: [] });
 			expect(await reviewService.getCourseContext(courseIdText, reader)).toMatchObject({
 				ownReviewId: null,
 				isOwnReviewRemoved: true

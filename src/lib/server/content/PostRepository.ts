@@ -157,14 +157,17 @@ export class PostRepository {
 		);
 	}
 
+	async isVisible(postId: ObjectId): Promise<boolean> {
+		return this.matchesOne({ _id: postId, ...VISIBLE_POST_FILTER });
+	}
+
 	/** True for a visible post and for the placeholder of a deleted one. */
 	async isReadable(postId: ObjectId): Promise<boolean> {
-		return (
-			(await this.collection().countDocuments(
-				{ _id: postId, ...READABLE_POST_FILTER },
-				{ limit: 1 }
-			)) === 1
-		);
+		return this.matchesOne({ _id: postId, ...READABLE_POST_FILTER });
+	}
+
+	private async matchesOne(filter: Filter<PostDocument>): Promise<boolean> {
+		return (await this.collection().countDocuments(filter, { limit: 1 })) === 1;
 	}
 
 	/**
@@ -219,11 +222,13 @@ export class PostRepository {
 		return result.matchedCount === 1;
 	}
 
-	/** The author of a visible or removed post, which its author may still delete. */
-	async findDeletableAuthor(postId: ObjectId): Promise<Pick<PostDocument, 'authorId'> | null> {
+	/** The author and state of a visible or removed post, which its author may still delete. */
+	async findDeletableAuthor(
+		postId: ObjectId
+	): Promise<Pick<PostDocument, 'authorId' | 'state'> | null> {
 		return this.collection().findOne(
 			{ _id: postId, state: { $ne: 'deleted' } },
-			{ projection: { _id: 0, authorId: 1 } }
+			{ projection: { _id: 0, authorId: 1, state: 1 } }
 		);
 	}
 

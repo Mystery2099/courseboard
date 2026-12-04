@@ -31,12 +31,6 @@ export class ReviewRepository {
 	}
 
 	async ensureIndexes(): Promise<void> {
-		// Replaced by the index below, which lets an author write a new review after deleting one.
-		await this.collection()
-			.dropIndex('one_review_per_author')
-			.catch((cause: unknown) => {
-				if (!MongoErrorClassifier.isIndexNotFoundError(cause)) throw cause;
-			});
 		await this.collection().createIndex(
 			{ courseId: 1, authorId: 1 },
 			{
@@ -45,6 +39,13 @@ export class ReviewRepository {
 				name: 'one_held_review_per_author'
 			}
 		);
+		// Replaced by the index above, which lets an author write a new review after deleting one. It is
+		// dropped only once the new one exists, so uniqueness never lapses.
+		await this.collection()
+			.dropIndex('one_review_per_author')
+			.catch((cause: unknown) => {
+				if (!MongoErrorClassifier.isIndexNotFoundError(cause)) throw cause;
+			});
 		// A course's reviews filtered by workload and would-take-again, one index per date order.
 		// `findPage` names each pair of the two as its own `$or` branch, so MongoDB merges the sorted
 		// runs instead of sorting in memory, also when ordering by workload.

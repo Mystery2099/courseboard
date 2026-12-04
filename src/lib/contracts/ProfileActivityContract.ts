@@ -26,6 +26,8 @@ export interface ProfilePostActivityResponse {
 	replyCount: number;
 	createdAt: string;
 	reviewData?: ReviewData;
+	/** A moderator removed it. Only its author sees it here, without a link, and may delete it. */
+	isRemoved: boolean;
 }
 
 export interface ProfileReplyActivityResponse {
