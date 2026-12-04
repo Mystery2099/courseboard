@@ -81,7 +81,8 @@
 							{#if action.course}
 								<span class="font-mono font-semibold whitespace-nowrap">{action.course.code}</span>
 							{/if}
-							{#if action.course && !action.post.isRemoved}
+							<!-- A removed post's thread can't be opened, nor one its author deleted after a removal. -->
+							{#if action.course && !action.post.isRemoved && !action.post.isDeleted}
 								<a
 									href={resolve(THREAD_ROUTE_IDS[action.post.kind], {
 										courseId: action.course.id,

@@ -2,7 +2,7 @@
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { createInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import {
 		ProfileActivityApiClient,
@@ -36,6 +36,24 @@
 
 	let type = $state<ProfileActivityType>('posts');
 	const queryClient = useQueryClient();
+
+	/** Drops the post at once, so a failed refetch can't offer to delete it again. */
+	function removeDeletedPost(postId: string): Promise<void> {
+		const queryKey = profileActivityQueryKeys.list(type);
+		queryClient.setQueryData<InfiniteData<ProfileActivityPageResponse>>(queryKey, (cached) =>
+			cached
+				? {
+						...cached,
+						pages: cached.pages.map((page) =>
+							page.type === 'replies'
+								? page
+								: { ...page, posts: page.posts.filter((post) => post.id !== postId) }
+						)
+					}
+				: cached
+		);
+		return queryClient.invalidateQueries({ queryKey });
+	}
 
 	const activityQuery = createInfiniteQuery(() => {
 		// Read once per key, so a request still running for an earlier tab keeps its own type.
@@ -143,10 +161,7 @@
 										<RemovedPostDeletion
 											postId={post.id}
 											kind={post.kind}
-											onDeleted={() =>
-												queryClient.invalidateQueries({
-													queryKey: profileActivityQueryKeys.list(type)
-												})}
+											onDeleted={() => removeDeletedPost(post.id)}
 										/>
 									</div>
 								</div>

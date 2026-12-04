@@ -65,8 +65,14 @@
 				<RemovedPostDeletion
 					postId={context.ownReviewId}
 					kind="review"
-					onDeleted={() =>
-						queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(course.id) })}
+					onDeleted={() => {
+						// The review still blocks another, so only the way to delete it goes, even if the refetch fails.
+						queryClient.setQueryData<CourseReviewContextResponse>(
+							reviewQueryKeys.context(course.id),
+							(cached) => cached && { ...cached, ownReviewId: null }
+						);
+						return queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(course.id) });
+					}}
 				/>
 			{/if}
 		</div>
