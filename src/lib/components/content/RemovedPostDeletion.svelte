@@ -3,6 +3,7 @@
 	import { buttonVariants } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createMutation } from '@tanstack/svelte-query';
+	import { tick } from 'svelte';
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { PostApiClient } from '#lib/client/content/PostApiClient.ts';
 	import type { PostKind } from '#lib/contracts/PostContract.ts';
@@ -10,19 +11,26 @@
 	let {
 		postId,
 		kind,
-		onDeleted
+		onDeleted,
+		focusAfterDeletion
 	}: {
 		postId: string;
 		kind: PostKind;
 		/** Refreshes whatever showed the removed post. */
 		onDeleted: () => Promise<unknown>;
+		/** Where keyboard focus goes once this control has gone with the post. */
+		focusAfterDeletion: () => HTMLElement | null;
 	} = $props();
 
 	let isConfirming = $state(false);
 	let keepButton = $state<HTMLButtonElement | null>(null);
 	const deleteMutation = createMutation(() => ({
 		mutationFn: () => PostApiClient.deletePost(postId),
-		onSuccess: () => onDeleted()
+		onSuccess: async () => {
+			await onDeleted();
+			await tick();
+			if (document.activeElement === document.body) focusAfterDeletion()?.focus();
+		}
 	}));
 </script>
 

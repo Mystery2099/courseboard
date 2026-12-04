@@ -36,6 +36,7 @@
 	const context = $derived(contextQuery.data);
 
 	const queryClient = useQueryClient();
+	let removedReviewNotice = $state<HTMLParagraphElement | null>(null);
 	const statistics = $derived(context.statistics);
 	let isComposerOpen = $state(false);
 	let composerToggle = $state<HTMLElement | null>(null);
@@ -60,11 +61,18 @@
 	<h2 class="text-xl font-semibold">{m.reviews_heading()}</h2>
 	{#if context.isOwnReviewRemoved}
 		<div class="flex flex-wrap items-center gap-2">
-			<p class="text-sm text-on-surface-variant">{m.reviews_own_removed()}</p>
+			<p
+				bind:this={removedReviewNotice}
+				class="text-sm text-on-surface-variant outline-none"
+				tabindex="-1"
+			>
+				{m.reviews_own_removed()}
+			</p>
 			{#if context.ownReviewId}
 				<RemovedPostDeletion
 					postId={context.ownReviewId}
 					kind="review"
+					focusAfterDeletion={() => removedReviewNotice}
 					onDeleted={() => {
 						// The review still blocks another, so only the way to delete it goes, even if the refetch fails.
 						queryClient.setQueryData<CourseReviewContextResponse>(

@@ -583,7 +583,10 @@
 	});
 
 	function showUpdatedPost(updatedPost: PostDetailResponse) {
-		queryClient.setQueryData(postQueryKeys.detail(postId), updatedPost);
+		// A response read before the post was deleted must not bring its content back.
+		queryClient.setQueryData<PostDetailResponse>(postQueryKeys.detail(postId), (cached) =>
+			cached?.isDeleted ? cached : updatedPost
+		);
 		// The response reflects the post as that request read it; refetch in case another change to
 		// the thread landed in between.
 		void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(postId) });

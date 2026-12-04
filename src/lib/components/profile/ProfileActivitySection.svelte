@@ -36,6 +36,7 @@
 
 	let type = $state<ProfileActivityType>('posts');
 	const queryClient = useQueryClient();
+	let activityHeading = $state<HTMLHeadingElement | null>(null);
 
 	/**
 	 * Drops the post at once, so a failed refetch can't offer to delete it again. Its list comes from
@@ -99,7 +100,14 @@
 {/snippet}
 
 <section class="mt-10 wide:mt-0" aria-labelledby="activity-heading">
-	<h2 id="activity-heading" class="text-xl font-semibold">{m.profile_activity_heading()}</h2>
+	<h2
+		bind:this={activityHeading}
+		id="activity-heading"
+		class="text-xl font-semibold outline-none"
+		tabindex="-1"
+	>
+		{m.profile_activity_heading()}
+	</h2>
 	<p class="mt-2 text-sm text-on-surface-variant">{m.profile_activity_explanation()}</p>
 
 	<ToggleGroup.Root
@@ -168,6 +176,7 @@
 											postId={post.id}
 											kind={post.kind}
 											onDeleted={() => removeDeletedPost(post)}
+											focusAfterDeletion={() => activityHeading}
 										/>
 									</div>
 								</div>
