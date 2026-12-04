@@ -140,6 +140,9 @@ export class AdmissionService {
 					return { kind: isPending ? 'email-mismatch' : 'unavailable' } as const;
 				}
 				await this.users.insert(clerkUserId, 'member', claimed._id, now, session);
+				// Deleting an account must go through Courseboard so its MongoDB data goes with it. A Clerk
+				// failure here aborts the admission, so the invitation stays redeemable.
+				await clerkClient.users.updateUser(clerkUserId, { deleteSelfEnabled: false });
 				return { kind: 'admitted' } as const;
 			});
 		} finally {
