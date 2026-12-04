@@ -85,6 +85,7 @@
 	"common_try_again": "Try again",
 	"common_yes": "Yes",
 	"common_no": "No",
+	"common_deleted_user": "Deleted user",
 	"common_title": "Title",
 	"common_reply": "Reply",
 	"common_retry": "Retry",
@@ -520,6 +521,15 @@
 	"keyboard_shortcut_code": "Inline code",
 	"settings_keyboard_shortcuts": "Keyboard shortcuts",
 	"settings_keyboard_shortcuts_hint": "Shows the shortcuts for moving around and writing.",
+	"settings_delete_account": "Delete account",
+	"settings_delete_account_hint": "Deletes your profile, history, and sign-in for good.",
+	"settings_delete_account_administrator": "Administrators can't delete their account.",
+	"settings_delete_account_confirm": "Delete your account for good?",
+	"settings_delete_account_removed": "Your profile and username, academic history and private notes, followed courses, reactions, moderator roles, images you uploaded but never posted, and your email, password, and photo are deleted. This can't be undone.",
+	"settings_delete_account_retained": "Your posts, replies, and reviews stay, shown as “Deleted user”, and published reviews still count toward course statistics. What you wrote can still identify you, so delete any post you don't want kept first.",
+	"settings_deleting_account": "Deleting your account…",
+	"settings_keep_account": "Keep account",
+	"settings_delete_account_failed": "Your account couldn't be deleted. Try again.",
 	"realtime_reconnecting": "Reconnecting…",
 	"realtime_show_new_posts": [
 		{

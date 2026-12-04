@@ -5,6 +5,7 @@
 	import CornerLeftUp from 'lucide-svelte/icons/corner-left-up';
 	import Star from 'lucide-svelte/icons/star';
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
+	import { formatAuthorName } from '#lib/client/content/PostPresentation.ts';
 	import type { ReplyAction } from '#lib/client/content/ReplyAction.ts';
 	import { longPress } from '#lib/client/gestures/LongPressGesture.ts';
 	import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
@@ -117,7 +118,7 @@
 			<span role="status" class="text-on-surface-variant">{copyNotice}</span>
 			<div class="ml-auto">
 				<ReplyActionMenuButton
-					label={m.thread_reply_actions({ name: reply.author.displayName })}
+					label={m.thread_reply_actions({ name: formatAuthorName(reply.author) })}
 					{actions}
 					onOpenSheet={onOpenActionSheet}
 				/>

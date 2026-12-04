@@ -247,7 +247,7 @@ stateDiagram-v2
     end note
 ```
 
-Account deletion is separate: it anonymizes the user's remaining posts and reviews as "Deleted user" without changing their state.
+Account deletion is separate: it anonymizes the user's remaining posts, replies, and reviews as "Deleted user" without changing their state.
 
 ## Review eligibility and statistics
 

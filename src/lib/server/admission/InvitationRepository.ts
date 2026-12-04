@@ -29,6 +29,16 @@ export class InvitationRepository {
 		]);
 	}
 
+	/** Deletes every invitation to the email address of a deleted account's admitting invitation. */
+	async deleteAllForEmailOf(invitationId: ObjectId, session: ClientSession): Promise<void> {
+		const admitting = await this.collection().findOne(
+			{ _id: invitationId },
+			{ projection: { _id: 0, email: 1 }, session }
+		);
+		if (!admitting) return;
+		await this.collection().deleteMany({ email: admitting.email }, { session });
+	}
+
 	async insert(invitation: Omit<InvitationDocument, '_id'>): Promise<void> {
 		await this.collection().insertOne(invitation as InvitationDocument);
 	}

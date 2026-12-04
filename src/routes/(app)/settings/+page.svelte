@@ -8,6 +8,7 @@
 	import ChevronRight from 'lucide-svelte/icons/chevron-right';
 	import { SignOutButton, useClerkContext } from 'svelte-clerk';
 	import LanguagePicker from '#lib/components/LanguagePicker.svelte';
+	import AccountDeletion from '#lib/components/profile/AccountDeletion.svelte';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { getKeyboardShortcutsDialogOpener } from '#lib/client/hotkeys/KeyboardShortcutsDialogContext.ts';
 	import type { PageProps } from './$types';
@@ -33,11 +34,16 @@
 	let isSaving = $state(false);
 	let isSavingInstitutionVisibility = $state(false);
 
-	// Email, password, and photo are Clerk's; its account manager opens over the page.
+	// Email, password, and photo are Clerk's; its account manager opens over the page. Its own Delete
+	// account is hidden, since only Delete account below also deletes the account's data here.
 	const clerkContext = useClerkContext();
 	function openAccountManager() {
 		const clerk = clerkContext.clerk;
-		if (clerk && 'openUserProfile' in clerk) clerk.openUserProfile();
+		if (clerk && 'openUserProfile' in clerk) {
+			clerk.openUserProfile({
+				appearance: { elements: { profileSection__danger: { display: 'none' } } }
+			});
+		}
 	}
 
 	const keyboardShortcutsDialog = getKeyboardShortcutsDialogOpener();
@@ -242,6 +248,23 @@
 				>{m.auth_sign_out()}
 				<ChevronRight size={20} class="shrink-0 text-on-surface-variant" aria-hidden="true" />
 			</SignOutButton>
+		</li>
+	</ul>
+
+	<ul class="mt-4 overflow-hidden rounded-card border bg-surface">
+		<li>
+			{#if data.canDeleteAccount}
+				<AccountDeletion rowClass={ROW_BUTTON} />
+			{:else}
+				<div class={ROW}>
+					<span class="min-w-0">
+						<span class="block font-semibold">{m.settings_delete_account()}</span>
+						<span class="block text-sm text-on-surface-variant"
+							>{m.settings_delete_account_administrator()}</span
+						>
+					</span>
+				</div>
+			{/if}
 		</li>
 	</ul>
 </main>

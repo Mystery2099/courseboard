@@ -261,7 +261,7 @@
 							{m.search_post_meta({
 								courseCode: post.courseCode,
 								kind: THREAD_KIND_LABELS[post.kind](),
-								author: post.authorDisplayName
+								author: post.authorDisplayName ?? m.common_deleted_user()
 							})} ·
 							<time datetime={post.lastActivityAt}>{formatRelativeTime(post.lastActivityAt)}</time>
 						</span>

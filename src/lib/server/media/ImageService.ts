@@ -170,6 +170,25 @@ export class ImageService {
 		}
 	}
 
+	/** Claims a deleted account's unpublished uploads, inside the account deletion's transaction. */
+	async releaseUnattachedUploadsOf(uploaderId: ObjectId, session: ClientSession): Promise<void> {
+		await this.images.claimUnattachedOf(uploaderId, session);
+	}
+
+	/**
+	 * Deletes a deleted account's claimed uploads once its deletion has committed. Images attached to
+	 * its retained posts and replies stay. A failure is left for the hourly sweep.
+	 */
+	async deleteReleasedUploadsOf(uploaderId: ObjectId): Promise<void> {
+		const objectStore = this.objectStore;
+		if (!objectStore) return;
+		for (const image of await this.images.findDeletingOf(uploaderId)) {
+			await this.deleteImage(image, objectStore).catch((cause: unknown) =>
+				console.error(`Couldn't delete image ${image._id.toHexString()}:`, cause)
+			);
+		}
+	}
+
 	/**
 	 * The image's bytes, or null unless the reader can still see the post it belongs to, directly or
 	 * through one of its replies.

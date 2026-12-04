@@ -4,11 +4,13 @@ export const USERS_COLLECTION_NAME = 'users';
 
 export type UserRole = 'member' | 'administrator';
 
-export type AccountStatus = 'active' | 'suspended';
+/** A deleted account is never admitted again; its record stays so retained content shows "Deleted user". */
+export type AccountStatus = 'active' | 'suspended' | 'deleted';
 
 /**
  * An admitted application account, linked to its Clerk identity by `clerkUserId`. Credentials and
- * email addresses stay in Clerk. Profile fields are absent until onboarding sets them together.
+ * email addresses stay in Clerk. Profile fields are absent until onboarding sets them together, and
+ * again after the account is deleted.
  */
 export interface ApplicationUserDocument {
 	_id: ObjectId;
@@ -27,6 +29,9 @@ export interface ApplicationUserDocument {
 	onboardedAt?: Date;
 	/** The course page opened most recently, resumed after sign-in. Absent until the first visit. */
 	lastVisitedCourseId?: ObjectId;
+	/** Set before an account deletion starts and cleared when it finishes, so a sweep can finish it. */
+	deletionRequestedAt?: Date;
+	deletedAt?: Date;
 }
 
 export interface ApplicationUserProfile {

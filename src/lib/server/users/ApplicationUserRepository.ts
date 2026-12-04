@@ -63,6 +63,7 @@ export class ApplicationUserRepository {
 			{ username: 1 },
 			{ unique: true, partialFilterExpression: { username: { $type: 'string' } } }
 		);
+		await this.collection().createIndex({ deletionRequestedAt: 1 }, { sparse: true });
 	}
 
 	async findByClerkUserId(
@@ -120,7 +121,7 @@ export class ApplicationUserRepository {
 	): Promise<ProfileCreationOutcome> {
 		try {
 			const result = await this.collection().updateOne(
-				{ _id: userId, username: { $exists: false } },
+				{ _id: userId, username: { $exists: false }, status: { $ne: 'deleted' } },
 				{ $set: { ...profile, onboardedAt } }
 			);
 			return result.matchedCount === 1 ? 'created' : 'already-onboarded';
@@ -139,6 +140,63 @@ export class ApplicationUserRepository {
 			{ $set: changes }
 		);
 		return result.matchedCount === 1;
+	}
+
+	/**
+	 * Empties an active account down to its id, role, and Clerk user id, which the unique index needs
+	 * and which no longer names anyone once the Clerk identity is deleted. Returns the invitation that
+	 * admitted it, or undefined when no active account matched.
+	 */
+	async markDeleted(
+		userId: ObjectId,
+		deletedAt: Date,
+		session: ClientSession
+	): Promise<{ admittedByInvitationId: ObjectId | null } | undefined> {
+		const before = await this.collection().findOneAndUpdate(
+			{ _id: userId, status: 'active' },
+			{
+				$set: { status: 'deleted', deletedAt, admittedByInvitationId: null },
+				$unset: {
+					username: '',
+					displayName: '',
+					primaryInstitutionId: '',
+					primaryInstitutionHidden: '',
+					onboardedAt: '',
+					lastVisitedCourseId: '',
+					deletionRequestedAt: ''
+				}
+			},
+			{ projection: { _id: 0, admittedByInvitationId: 1 }, returnDocument: 'before', session }
+		);
+		return before ? { admittedByInvitationId: before.admittedByInvitationId ?? null } : undefined;
+	}
+
+	async markDeletionRequested(userId: ObjectId, requestedAt: Date): Promise<void> {
+		await this.collection().updateOne(
+			{ _id: userId, status: 'active' },
+			{ $set: { deletionRequestedAt: requestedAt } }
+		);
+	}
+
+	async clearDeletionRequest(userId: ObjectId): Promise<void> {
+		await this.collection().updateOne(
+			{ _id: userId, status: 'active' },
+			{ $unset: { deletionRequestedAt: '' } }
+		);
+	}
+
+	/** Accounts whose deletion was requested before `requestedBefore` but never finished. */
+	findUnfinishedDeletions(
+		requestedBefore: Date,
+		limit: number
+	): Promise<{ _id: ObjectId; clerkUserId: string }[]> {
+		return this.collection()
+			.find(
+				{ status: 'active', deletionRequestedAt: { $lt: requestedBefore } },
+				{ projection: { _id: 1, clerkUserId: 1 } }
+			)
+			.limit(limit)
+			.toArray();
 	}
 
 	/** Only onboarded users have a username, so this never finds an unfinished account. */
@@ -161,15 +219,17 @@ export class ApplicationUserRepository {
 		return documents.flatMap(({ _id, username }) => (username ? [{ _id, username }] : []));
 	}
 
-	/** Matches members only, so an administrator can never be suspended. Returns false when none matched. */
-	/** Returns the status the member had before, or null when no member matched. */
+	/**
+	 * Matches members only, so an administrator can never be suspended, and never a deleted account.
+	 * Returns the status the member had before, or null when no member matched.
+	 */
 	async setMemberStatus(
 		userId: ObjectId,
 		status: AccountStatus,
 		session: ClientSession
 	): Promise<AccountStatus | null> {
 		const before = await this.collection().findOneAndUpdate(
-			{ _id: userId, role: 'member' },
+			{ _id: userId, role: 'member', status: { $ne: 'deleted' } },
 			{ $set: { status } },
 			{ projection: { _id: 0, status: 1 }, returnDocument: 'before', session }
 		);
@@ -208,7 +268,10 @@ export class ApplicationUserRepository {
 	}
 
 	async updateLastVisitedCourse(userId: ObjectId, courseId: ObjectId): Promise<void> {
-		await this.collection().updateOne({ _id: userId }, { $set: { lastVisitedCourseId: courseId } });
+		await this.collection().updateOne(
+			{ _id: userId, status: { $ne: 'deleted' } },
+			{ $set: { lastVisitedCourseId: courseId } }
+		);
 	}
 
 	async findLastVisitedCourseId(userId: ObjectId): Promise<ObjectId | null> {

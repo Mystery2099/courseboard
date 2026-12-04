@@ -1,4 +1,4 @@
-import type { Collection, ObjectId } from 'mongodb';
+import type { ClientSession, Collection, ObjectId } from 'mongodb';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { COURSES_COLLECTION_NAME } from './Course.ts';
 import { INSTITUTIONS_COLLECTION_NAME } from './Institution.ts';
@@ -41,6 +41,10 @@ export class MembershipRepository {
 
 	async delete(userId: ObjectId, spaceId: ObjectId): Promise<void> {
 		await this.collection().deleteOne({ userId, spaceId });
+	}
+
+	async deleteAllOf(userId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().deleteMany({ userId }, { session });
 	}
 
 	async exists(userId: ObjectId, spaceId: ObjectId): Promise<boolean> {

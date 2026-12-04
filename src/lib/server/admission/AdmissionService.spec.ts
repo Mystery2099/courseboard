@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ObjectId } from 'mongodb';
+import { ObjectId, type ClientSession } from 'mongodb';
+import { clerkClient } from 'svelte-clerk/server';
+import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
+import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { ApplicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
 import { AdmissionService } from './AdmissionService.ts';
 import { InvitationRepository } from './InvitationRepository.ts';
 
-vi.mock('svelte-clerk/server', () => ({ clerkClient: { users: { getUser: vi.fn() } } }));
+vi.mock('svelte-clerk/server', () => ({
+	clerkClient: { users: { getUser: vi.fn(), updateUser: vi.fn() } }
+}));
 
 const administrator: ApplicationUser = {
 	id: '000000000000000000000001',
@@ -95,5 +100,33 @@ describe('invitation service boundary', () => {
 		expect(JSON.stringify(insert.mock.calls)).not.toContain(result.token);
 		await expect(service.revokeInvitation(administrator.id, administrator)).resolves.toBe(true);
 		expect(revoke).toHaveBeenCalledWith(new ObjectId(administrator.id), expect.any(Date));
+	});
+
+	it('turns off Clerk self-deletion when admitting, and admits nobody if Clerk fails', async () => {
+		const users = new ApplicationUserRepository();
+		const invitations = new InvitationRepository();
+		vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
+		vi.spyOn(mongoClientProvider, 'startSession').mockReturnValue({
+			withTransaction: (callback: () => Promise<unknown>) => callback(),
+			endSession: async () => {}
+		} as unknown as ClientSession);
+		vi.mocked(clerkClient.users.getUser).mockResolvedValue({
+			emailAddresses: [{ emailAddress: 'sam@example.edu', verification: { status: 'verified' } }]
+		} as never);
+		vi.spyOn(users, 'findByClerkUserId').mockResolvedValue(null);
+		vi.spyOn(invitations, 'claim').mockResolvedValue({ _id: new ObjectId() });
+		vi.spyOn(users, 'insert').mockResolvedValue();
+		const service = new AdmissionService(users, invitations);
+
+		await expect(service.redeemInvitation('a'.repeat(43), 'user_sam')).resolves.toEqual({
+			kind: 'admitted'
+		});
+		expect(clerkClient.users.updateUser).toHaveBeenCalledWith('user_sam', {
+			deleteSelfEnabled: false
+		});
+		vi.mocked(clerkClient.users.updateUser).mockRejectedValueOnce(new Error('Clerk is down.'));
+		await expect(service.redeemInvitation('a'.repeat(43), 'user_sam')).rejects.toThrow(
+			'Clerk is down.'
+		);
 	});
 });

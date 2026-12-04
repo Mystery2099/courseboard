@@ -10,7 +10,9 @@ import {
 } from './ModerationAction.ts';
 
 export class ModerationActionRepository {
+	/** A deleted account has no username, so it joins as nothing and shows as "Deleted user". */
 	private static readonly PUBLIC_NAME_PIPELINE: Document[] = [
+		{ $match: { username: { $type: 'string' } } },
 		{ $project: { _id: 0, username: 1, displayName: 1 } }
 	];
 
@@ -25,7 +27,6 @@ export class ModerationActionRepository {
 				pipeline: ModerationActionRepository.PUBLIC_NAME_PIPELINE
 			}
 		},
-		{ $unwind: '$actor' },
 		{
 			$lookup: {
 				from: USERS_COLLECTION_NAME,
@@ -59,7 +60,7 @@ export class ModerationActionRepository {
 				reason: 1,
 				note: 1,
 				createdAt: 1,
-				actor: 1,
+				actor: { $ifNull: [{ $first: '$actor' }, null] },
 				member: { $ifNull: [{ $first: '$member' }, null] },
 				course: { $ifNull: [{ $first: '$course' }, null] },
 				post: { $ifNull: [{ $first: '$post' }, null] }

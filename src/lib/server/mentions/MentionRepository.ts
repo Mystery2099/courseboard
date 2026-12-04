@@ -1,4 +1,4 @@
-import type { Collection, Document, ObjectId } from 'mongodb';
+import type { ClientSession, Collection, Document, ObjectId } from 'mongodb';
 import type { PostKind } from '#lib/contracts/PostContract.ts';
 import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import { ContentAuthorLookup } from '#lib/server/content/ContentAuthorLookup.ts';
@@ -28,7 +28,7 @@ export interface MentionRow {
 	postTitle: string;
 	bodyMarkdown: string;
 	createdAt: Date;
-	author: ContentAuthor;
+	author: ContentAuthor | null;
 }
 
 /**
@@ -48,6 +48,14 @@ export class MentionRepository {
 		const mentionOrder = { 'mentions.userId': 1, createdAt: -1, _id: -1 } as const;
 		await this.posts().createIndex(mentionOrder);
 		await this.replies().createIndex(mentionOrder);
+	}
+
+	/** Unlinks a deleted account from every post and reply that mentions it; the text stays as written. */
+	async removeMentionsOf(userId: ObjectId, session: ClientSession): Promise<void> {
+		const filter = { 'mentions.userId': userId };
+		const update = { $pull: { mentions: { userId } } };
+		await this.posts().updateMany(filter, update, { session });
+		await this.replies().updateMany(filter, update, { session });
 	}
 
 	/**

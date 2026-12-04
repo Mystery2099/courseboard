@@ -20,7 +20,11 @@
 	import { PostApiClient, postQueryKeys } from '#lib/client/content/PostApiClient.ts';
 	import { ApiRequestError } from '#lib/client/ApiRequest.ts';
 	import type { RemovePostRequest } from '#lib/contracts/ModerationContract.ts';
-	import { formatReplyCount, groupReplies } from '#lib/client/content/PostPresentation.ts';
+	import {
+		formatAuthorName,
+		formatReplyCount,
+		groupReplies
+	} from '#lib/client/content/PostPresentation.ts';
 	import {
 		COURSE_CHANNEL_ROUTE_IDS,
 		POST_KIND_CHANNELS,
@@ -270,7 +274,7 @@
 		if (arrivedReplies.length === 0) return;
 		const announcement =
 			arrivedReplies.length === 1
-				? m.realtime_new_reply_from({ name: arrivedReplies[0].author.displayName })
+				? m.realtime_new_reply_from({ name: formatAuthorName(arrivedReplies[0].author) })
 				: m.realtime_new_replies_shown({ count: arrivedReplies.length });
 		// Cleared, then set in a later task, so the same words twice in a row are still read out.
 		clearTimeout(announcementTimer);
@@ -386,7 +390,7 @@
 		replyTarget = {
 			replyId: reply.id,
 			parentReplyId: reply.parentReplyId ?? reply.id,
-			authorName: reply.author.displayName
+			authorName: formatAuthorName(reply.author)
 		};
 	}
 
@@ -434,6 +438,11 @@
 		reply.parentReplyId !== null && !isUnderHiddenBranch(reply.parentReplyId)
 			? (shownRepliesById.get(reply.parentReplyId) ?? null)
 			: null;
+
+	function parentAuthorName(reply: ReplyResponse): string | null {
+		const parentReply = parentReplyOf(reply);
+		return parentReply ? formatAuthorName(parentReply.author) : null;
+	}
 
 	// Replies as the list renders them; nested replies whose branch isn't loaded aren't drawn.
 	const renderedReplies = $derived([
@@ -773,7 +782,7 @@
 		reactions={reactions && !isClosed ? (reactions.replies[reply.id] ?? []) : null}
 		reactionError={reactionFailure?.replyId === reply.id ? reactionFailure.error : null}
 		copyNotice={copyNotice?.replyId === reply.id ? copyNotice.message : ''}
-		parentReplyAuthorName={parentReplyOf(reply)?.author.displayName ?? null}
+		parentReplyAuthorName={parentAuthorName(reply)}
 		onShowParentReply={() => reply.parentReplyId && revealReply(reply.parentReplyId)}
 		onToggleReaction={(emoji, isAdding) => threadReactions.toggle(reply.id, emoji, isAdding)}
 		onOpenActionSheet={(opener) => openReplyActionSheet(reply, opener)}
@@ -955,7 +964,9 @@
 <ReplyActionSheet
 	isOpen={isActionSheetOpen}
 	opener={actionSheetOpener}
-	title={actionSheetReply ? m.thread_reply_by({ name: actionSheetReply.author.displayName }) : ''}
+	title={actionSheetReply
+		? m.thread_reply_by({ name: formatAuthorName(actionSheetReply.author) })
+		: ''}
 	actions={actionSheetReply ? replyActionsFor(actionSheetReply) : []}
 	onClose={closeReplyActionSheet}
 />

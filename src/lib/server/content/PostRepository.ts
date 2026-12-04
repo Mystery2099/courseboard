@@ -21,7 +21,7 @@ export interface PostSearchRow {
 	title: string;
 	bodyMarkdown: string;
 	lastActivityAt: Date;
-	authorDisplayName: string;
+	authorDisplayName: string | null;
 }
 
 export class PostRepository {
@@ -81,7 +81,7 @@ export class PostRepository {
 						title: 1,
 						bodyMarkdown: 1,
 						lastActivityAt: 1,
-						authorDisplayName: '$author.displayName',
+						authorDisplayName: { $ifNull: ['$author.displayName', null] },
 						courseCode: '$course.code'
 					}
 				}

@@ -41,7 +41,8 @@ export interface MentionResponse {
 	replyId: string | null;
 	postKind: PostKind;
 	postTitle: string;
-	author: PostAuthorResponse;
+	/** Null when the author deleted their account. */
+	author: PostAuthorResponse | null;
 	/** Plain text around the mention, cut on the server. */
 	excerpt: string;
 	createdAt: string;

@@ -96,6 +96,8 @@
 						{:else if action.member}
 							{action.member.displayName}
 							<span class="text-on-surface-variant">@{action.member.username}</span>
+						{:else}
+							{m.common_deleted_user()}
 						{/if}
 					</td>
 					<td class="px-4 py-3">
@@ -108,7 +110,9 @@
 							</p>
 						{/if}
 					</td>
-					<td class="px-4 py-3 whitespace-nowrap">@{action.actor.username}</td>
+					<td class="px-4 py-3 whitespace-nowrap"
+						>{action.actor ? `@${action.actor.username}` : m.common_deleted_user()}</td
+					>
 					<td class="px-4 py-2">
 						{#if action.post && restorableActionIds.includes(action.id)}
 							<form method="POST" action="?/restore" use:enhance>

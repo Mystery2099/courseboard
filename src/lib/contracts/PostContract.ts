@@ -131,7 +131,8 @@ export interface PostSummaryResponse {
 	courseId: string;
 	kind: PostKind;
 	title: string;
-	author: PostAuthorResponse;
+	/** Null when the author deleted their account; shown as "Deleted user". */
+	author: PostAuthorResponse | null;
 	createdAt: string;
 	/** Advances on creation and new replies only. */
 	lastActivityAt: string;
@@ -170,7 +171,8 @@ export interface ReplyResponse {
 	id: string;
 	postId: string;
 	parentReplyId: string | null;
-	author: PostAuthorResponse;
+	/** Null when the author deleted their account; shown as "Deleted user". */
+	author: PostAuthorResponse | null;
 	bodyMarkdown: string;
 	/** The `@username` mentions the server confirmed, which the body links to profiles. */
 	mentionedUsernames: string[];

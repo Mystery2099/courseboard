@@ -33,7 +33,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!profile) {
 		error(409, 'Finish setting up your profile first.', { code: 'onboarding-required' });
 	}
-	return { profile };
+	return { profile, canDeleteAccount: user.role !== 'administrator' };
 };
 
 export const actions: Actions = {
