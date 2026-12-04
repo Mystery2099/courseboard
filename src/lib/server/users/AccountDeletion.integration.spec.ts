@@ -199,6 +199,9 @@ it.skipIf(!testMongoDbUri)(
 			});
 			expect(await database.collection('academicHistories').countDocuments(ownedByAuthor)).toBe(1);
 
+			// When Clerk deleted the identity but its reply was lost, MongoDB is cleaned up anyway.
+			vi.mocked(clerkClient.users.deleteUser).mockRejectedValueOnce(new Error('Socket hang up.'));
+			vi.mocked(clerkClient.users.getUser).mockRejectedValueOnce({ status: 404 });
 			expect(await accountDeletionService.deleteOwnAccount(author)).toBe(true);
 			expect(clerkClient.users.deleteUser).toHaveBeenCalledWith(author.clerkUserId);
 

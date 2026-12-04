@@ -47,7 +47,7 @@
 {#if username === null}
 	<span
 		class={cn(
-			'bg-surface-variant inline-flex shrink-0 items-center justify-center text-on-surface-variant',
+			'inline-flex shrink-0 items-center justify-center bg-surface-container text-on-surface-variant',
 			SHAPE,
 			className
 		)}

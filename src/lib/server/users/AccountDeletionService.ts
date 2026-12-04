@@ -66,7 +66,27 @@ export class AccountDeletionService {
 			throw new AccessDeniedError('forbidden', "Administrators can't delete their account.");
 		}
 		const userId = new ObjectId(user.id);
-		const isDeleted = await mongoClientProvider.runInTransaction(async (session) => {
+		let isDeleted: boolean;
+		try {
+			isDeleted = await this.deleteInTransaction(user, userId);
+		} catch (cause) {
+			// Clerk may have deleted the identity before the commit failed, or its reply was lost. The
+			// member can no longer sign in to retry, so finish the MongoDB side now.
+			if (await this.identities.exists(user.clerkUserId)) throw cause;
+			isDeleted = await this.deleteInTransaction(user, userId);
+		}
+		if (!isDeleted) return false;
+		this.connections.closeConnectionsOf(user.id);
+		void this.images
+			.deleteReleasedUploadsOf(userId)
+			.catch((cause: unknown) =>
+				console.error("Couldn't delete a deleted account's uploads:", cause)
+			);
+		return true;
+	}
+
+	private deleteInTransaction(user: ApplicationUser, userId: ObjectId): Promise<boolean> {
+		return mongoClientProvider.runInTransaction(async (session) => {
 			const deleted = await this.users.markDeleted(userId, new Date(), session);
 			if (!deleted) return false;
 			await this.histories.deleteAllOf(userId, session);
@@ -83,14 +103,6 @@ export class AccountDeletionService {
 			await this.identities.deleteIdentity(user.clerkUserId);
 			return true;
 		});
-		if (!isDeleted) return false;
-		this.connections.closeConnectionsOf(user.id);
-		void this.images
-			.deleteReleasedUploadsOf(userId)
-			.catch((cause: unknown) =>
-				console.error("Couldn't delete a deleted account's uploads:", cause)
-			);
-		return true;
 	}
 }
 

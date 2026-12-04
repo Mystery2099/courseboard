@@ -2,6 +2,7 @@
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createMutation } from '@tanstack/svelte-query';
+	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { useClerkContext } from 'svelte-clerk';
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
@@ -12,6 +13,8 @@
 	const clerkContext = useClerkContext();
 	let isConfirming = $state(false);
 	let keepButton = $state<HTMLButtonElement | null>(null);
+	let triggerButton = $state<HTMLButtonElement | null>(null);
+	let progressMessage = $state<HTMLParagraphElement | null>(null);
 
 	// The server deletes the Clerk identity too; signing out clears this browser's session and drafts.
 	const deleteMutation = createMutation(() => ({
@@ -23,6 +26,11 @@
 			} catch {
 				window.location.assign(resolve('/'));
 			}
+		},
+		// The trigger is disabled while the request runs, so focus waits on the progress message.
+		onError: async () => {
+			await tick();
+			triggerButton?.focus();
 		}
 	}));
 </script>
@@ -31,6 +39,7 @@
 	bind:open={() => isConfirming, (open) => (isConfirming = open && !deleteMutation.isPending)}
 >
 	<AlertDialog.Trigger
+		bind:ref={triggerButton}
 		type="button"
 		class="{rowClass} text-error"
 		disabled={deleteMutation.isPending || deleteMutation.isSuccess}
@@ -44,6 +53,11 @@
 		onOpenAutoFocus={(event) => {
 			event.preventDefault();
 			keepButton?.focus();
+		}}
+		onCloseAutoFocus={(event) => {
+			if (!deleteMutation.isPending) return;
+			event.preventDefault();
+			progressMessage?.focus();
 		}}
 	>
 		<AlertDialog.Header>
@@ -67,7 +81,12 @@
 	</AlertDialog.Content>
 </AlertDialog.Root>
 <!-- Present from the start, so screen readers announce the progress once it appears. -->
-<p class="px-4 text-sm text-on-surface-variant" role="status">
+<p
+	bind:this={progressMessage}
+	class="px-4 text-sm text-on-surface-variant outline-none"
+	role="status"
+	tabindex="-1"
+>
 	{#if deleteMutation.isPending || deleteMutation.isSuccess}
 		<span class="block pb-3">{m.settings_deleting_account()}</span>
 	{/if}

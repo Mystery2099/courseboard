@@ -12,6 +12,16 @@ export class ClerkIdentityRemover {
 		}
 	}
 
+	async exists(clerkUserId: string): Promise<boolean> {
+		try {
+			await clerkClient.users.getUser(clerkUserId);
+			return true;
+		} catch (cause) {
+			if (ClerkIdentityRemover.isNotFound(cause)) return false;
+			throw cause;
+		}
+	}
+
 	private static isNotFound(cause: unknown): boolean {
 		return typeof cause === 'object' && cause !== null && 'status' in cause && cause.status === 404;
 	}
