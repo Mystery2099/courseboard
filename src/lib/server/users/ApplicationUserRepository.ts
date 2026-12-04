@@ -120,7 +120,7 @@ export class ApplicationUserRepository {
 	): Promise<ProfileCreationOutcome> {
 		try {
 			const result = await this.collection().updateOne(
-				{ _id: userId, username: { $exists: false } },
+				{ _id: userId, username: { $exists: false }, status: { $ne: 'deleted' } },
 				{ $set: { ...profile, onboardedAt } }
 			);
 			return result.matchedCount === 1 ? 'created' : 'already-onboarded';
@@ -142,9 +142,9 @@ export class ApplicationUserRepository {
 	}
 
 	/**
-	 * Empties an active account down to its id, role, and Clerk link, which stays so a later sign-in
-	 * can finish deleting the Clerk identity. Returns the invitation that admitted it, or undefined
-	 * when no active account matched.
+	 * Empties an active account down to its id, role, and Clerk user id, which the unique index needs
+	 * and which no longer names anyone once the Clerk identity is deleted. Returns the invitation that
+	 * admitted it, or undefined when no active account matched.
 	 */
 	async markDeleted(
 		userId: ObjectId,
@@ -189,15 +189,17 @@ export class ApplicationUserRepository {
 		return documents.flatMap(({ _id, username }) => (username ? [{ _id, username }] : []));
 	}
 
-	/** Matches members only, so an administrator can never be suspended. Returns false when none matched. */
-	/** Returns the status the member had before, or null when no member matched. */
+	/**
+	 * Matches members only, so an administrator can never be suspended, and never a deleted account.
+	 * Returns the status the member had before, or null when no member matched.
+	 */
 	async setMemberStatus(
 		userId: ObjectId,
 		status: AccountStatus,
 		session: ClientSession
 	): Promise<AccountStatus | null> {
 		const before = await this.collection().findOneAndUpdate(
-			{ _id: userId, role: 'member' },
+			{ _id: userId, role: 'member', status: { $ne: 'deleted' } },
 			{ $set: { status } },
 			{ projection: { _id: 0, status: 1 }, returnDocument: 'before', session }
 		);
@@ -236,7 +238,10 @@ export class ApplicationUserRepository {
 	}
 
 	async updateLastVisitedCourse(userId: ObjectId, courseId: ObjectId): Promise<void> {
-		await this.collection().updateOne({ _id: userId }, { $set: { lastVisitedCourseId: courseId } });
+		await this.collection().updateOne(
+			{ _id: userId, status: { $ne: 'deleted' } },
+			{ $set: { lastVisitedCourseId: courseId } }
+		);
 	}
 
 	async findLastVisitedCourseId(userId: ObjectId): Promise<ObjectId | null> {

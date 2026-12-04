@@ -40,9 +40,9 @@ import { clerkIdentityRemover, type ClerkIdentityRemover } from './ClerkIdentity
 /**
  * Deletes a member's own account. One transaction removes the profile, academic history and private
  * notes, followed courses, reactions, moderator assignments, mention links to the account, and the
- * invitation holding its email, and claims its unpublished uploads. Posts, replies, and reviews stay
+ * invitations holding its email, and claims its unpublished uploads. Posts, replies, and reviews stay
  * and show "Deleted user"; published reviews keep counting in course statistics. The Clerk identity
- * is deleted last, and a sign-in that still finds it deletes it again.
+ * is deleted as the transaction's last step, so a Clerk failure leaves everything in place to retry.
  */
 export class AccountDeletionService {
 	constructor(
@@ -76,8 +76,11 @@ export class AccountDeletionService {
 			await this.mentions.removeMentionsOf(userId, session);
 			await this.images.releaseUnattachedUploadsOf(userId, session);
 			if (deleted.admittedByInvitationId) {
-				await this.invitations.delete(deleted.admittedByInvitationId, session);
+				await this.invitations.deleteAllForEmailOf(deleted.admittedByInvitationId, session);
 			}
+			// Throwing here aborts the transaction. A retried transaction finds the identity gone, which
+			// counts as deleted.
+			await this.identities.deleteIdentity(user.clerkUserId);
 			return true;
 		});
 		if (!isDeleted) return false;
@@ -87,15 +90,7 @@ export class AccountDeletionService {
 			.catch((cause: unknown) =>
 				console.error("Couldn't delete a deleted account's uploads:", cause)
 			);
-		await this.finishDeletingIdentity(user.clerkUserId);
 		return true;
-	}
-
-	/** A failure is logged; the next request signed in as that identity deletes it again. */
-	private async finishDeletingIdentity(clerkUserId: string): Promise<void> {
-		await this.identities
-			.deleteIdentity(clerkUserId)
-			.catch((cause: unknown) => console.error("Couldn't delete a Clerk identity:", cause));
 	}
 }
 

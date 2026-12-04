@@ -2,10 +2,10 @@ import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
 import { clerkClient } from 'svelte-clerk/server';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
-import { admissionService } from '#lib/server/admission/AdmissionService.ts';
 import { postService } from '#lib/server/content/PostService.ts';
 import { replyService } from '#lib/server/content/ReplyService.ts';
 import { reviewService } from '#lib/server/content/ReviewService.ts';
+import { imageService } from '#lib/server/media/ImageService.ts';
 import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -45,6 +45,8 @@ it.skipIf(!testMongoDbUri)(
 		const database = client.db(`account_deletion_${new ObjectId().toHexString()}`);
 		vi.spyOn(mongoClientProvider, 'getDatabase').mockReturnValue(database);
 		vi.spyOn(mongoClientProvider, 'startSession').mockImplementation(() => client.startSession());
+		// Claimed uploads are checked in MongoDB; their bytes are never sent to a real bucket.
+		vi.spyOn(imageService, 'deleteReleasedUploadsOf').mockResolvedValue();
 		try {
 			await client.connect();
 			await DatabaseIndexInitializer.ensureIndexes();
@@ -77,17 +79,26 @@ it.skipIf(!testMongoDbUri)(
 					lastVisitedCourseId: course.courseId
 				}))
 			);
-			await database.collection('invitations').insertOne({
-				_id: invitationId,
-				email: 'sam@example.edu',
-				tokenHash: 'a'.repeat(64),
+			const invitation = (email: string, tokenCharacter: string) => ({
+				email,
+				tokenHash: tokenCharacter.repeat(64),
 				createdByUserId: new ObjectId(administrator.id),
 				createdAt: now,
 				expiresAt: now,
 				revokedAt: null,
-				redeemedAt: now,
-				redeemedByClerkUserId: author.clerkUserId
+				redeemedAt: null,
+				redeemedByClerkUserId: null
 			});
+			await database.collection('invitations').insertMany([
+				{
+					...invitation('sam@example.edu', 'a'),
+					_id: invitationId,
+					redeemedAt: now,
+					redeemedByClerkUserId: author.clerkUserId
+				},
+				invitation('sam@example.edu', 'b'),
+				invitation('ana@example.edu', 'c')
+			]);
 			const question = await postService.createPost(
 				courseIdText,
 				{ kind: 'question', title: 'Where is lab 3?', bodyMarkdown: 'Ask @ana_l.' },
@@ -155,23 +166,39 @@ it.skipIf(!testMongoDbUri)(
 				assignedAt: now
 			});
 			const uploadId = new ObjectId();
-			await database.collection('images').insertOne({
-				_id: uploadId,
-				uploaderId: authorId,
-				postId: null,
-				state: 'pending',
-				objectKey: 'images/unposted',
-				byteSize: 1000,
-				width: 10,
-				height: 10,
-				createdAt: now
-			});
+			const uploadingId = new ObjectId();
+			await database.collection('images').insertMany(
+				[
+					{ _id: uploadId, state: 'pending' },
+					{ _id: uploadingId, state: 'uploading' }
+				].map((image) => ({
+					...image,
+					uploaderId: authorId,
+					postId: null,
+					objectKey: `images/${image._id.toHexString()}`,
+					byteSize: 1000,
+					width: 10,
+					height: 10,
+					createdAt: now
+				}))
+			);
 			expect(await accountSuspensionService.setSuspended('sam_r', true, administrator)).toBe(true);
 			expect(await accountSuspensionService.setSuspended('sam_r', false, administrator)).toBe(true);
 
 			await expect(accountDeletionService.deleteOwnAccount(administrator)).rejects.toBeInstanceOf(
 				AccessDeniedError
 			);
+			// A Clerk failure aborts the whole deletion, so the member can try again.
+			vi.mocked(clerkClient.users.deleteUser).mockRejectedValueOnce(new Error('Clerk is down.'));
+			await expect(accountDeletionService.deleteOwnAccount(author)).rejects.toThrow(
+				'Clerk is down.'
+			);
+			expect(await database.collection('users').findOne({ _id: authorId })).toMatchObject({
+				status: 'active',
+				username: 'sam_r'
+			});
+			expect(await database.collection('academicHistories').countDocuments(ownedByAuthor)).toBe(1);
+
 			expect(await accountDeletionService.deleteOwnAccount(author)).toBe(true);
 			expect(clerkClient.users.deleteUser).toHaveBeenCalledWith(author.clerkUserId);
 
@@ -197,9 +224,14 @@ it.skipIf(!testMongoDbUri)(
 			]) {
 				expect(await database.collection(name).countDocuments(ownedByAuthor)).toBe(0);
 			}
-			expect(await database.collection('invitations').countDocuments()).toBe(0);
+			const invitations = await database.collection('invitations').find().toArray();
+			expect(invitations.map(({ email }) => email)).toEqual(['ana@example.edu']);
 			expect(await database.collection('images').findOne({ _id: uploadId })).toMatchObject({
 				state: 'deleting'
+			});
+			// An upload still in progress is left for the day-old sweep.
+			expect(await database.collection('images').findOne({ _id: uploadingId })).toMatchObject({
+				state: 'uploading'
 			});
 
 			// Content stays, shown as Deleted user, and the review still counts.
@@ -222,11 +254,12 @@ it.skipIf(!testMongoDbUri)(
 			const log = (await moderationLogService.listActions(administrator)).actions;
 			expect(log.map((action) => action.member)).toEqual([null, null]);
 
-			// A second request finds nothing, and a sign-in deletes a Clerk identity that outlived it.
+			// A second request finds nothing, and the deleted account can't be suspended.
 			expect(await accountDeletionService.deleteOwnAccount(author)).toBe(false);
-			vi.mocked(clerkClient.users.deleteUser).mockClear();
-			expect(await admissionService.resolveCurrentUser(author.clerkUserId)).toBeNull();
-			expect(clerkClient.users.deleteUser).toHaveBeenCalledWith(author.clerkUserId);
+			expect(await accountSuspensionService.setSuspended('sam_r', true, administrator)).toBe(false);
+			expect(await database.collection('users').findOne({ _id: authorId })).toMatchObject({
+				status: 'deleted'
+			});
 		} finally {
 			await database.dropDatabase();
 			await client.close();

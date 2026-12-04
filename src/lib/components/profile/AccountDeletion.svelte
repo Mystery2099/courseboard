@@ -18,7 +18,8 @@
 		mutationFn: () => AccountApiClient.deleteOwnAccount(),
 		onSuccess: async () => {
 			try {
-				await clerkContext.clerk?.signOut({ redirectUrl: resolve('/') });
+				if (!clerkContext.clerk) throw new Error('Clerk is not loaded.');
+				await clerkContext.clerk.signOut({ redirectUrl: resolve('/') });
 			} catch {
 				window.location.assign(resolve('/'));
 			}
@@ -65,6 +66,12 @@
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
+<!-- Present from the start, so screen readers announce the progress once it appears. -->
+<p class="px-4 text-sm text-on-surface-variant" role="status">
+	{#if deleteMutation.isPending || deleteMutation.isSuccess}
+		<span class="block pb-3">{m.settings_deleting_account()}</span>
+	{/if}
+</p>
 {#if deleteMutation.error}
 	<p class="px-4 pb-3 text-sm text-error" role="alert">
 		{describeRequestFailure(deleteMutation.error, m.settings_delete_account_failed)}

@@ -84,10 +84,13 @@ export class ImageRepository {
 		);
 	}
 
-	/** Claims a deleted account's uploads that no post or reply holds, so none can be attached later. */
+	/**
+	 * Claims a deleted account's stored uploads that no post or reply holds. One still uploading is left
+	 * for the sweep, so its bytes can't land after their record is gone.
+	 */
 	async claimUnattachedOf(uploaderId: ObjectId, session: ClientSession): Promise<void> {
 		await this.images().updateMany(
-			{ uploaderId, state: { $in: ['uploading', 'pending'] } },
+			{ uploaderId, state: 'pending' },
 			{ $set: { state: 'deleting' } },
 			{ session }
 		);

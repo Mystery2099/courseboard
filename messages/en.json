@@ -527,6 +527,7 @@
 	"settings_delete_account_confirm": "Delete your account for good?",
 	"settings_delete_account_removed": "Your profile and username, academic history and private notes, followed courses, reactions, moderator roles, images you uploaded but never posted, and your email, password, and photo are deleted. This can't be undone.",
 	"settings_delete_account_retained": "Your posts, replies, and reviews stay, shown as “Deleted user”, and published reviews still count toward course statistics. What you wrote can still identify you, so delete any post you don't want kept first.",
+	"settings_deleting_account": "Deleting your account…",
 	"settings_keep_account": "Keep account",
 	"settings_delete_account_failed": "Your account couldn't be deleted. Try again.",
 	"realtime_reconnecting": "Reconnecting…",

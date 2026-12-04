@@ -527,6 +527,7 @@
 	"settings_delete_account_confirm": "¿Eliminar tu cuenta para siempre?",
 	"settings_delete_account_removed": "Se eliminan tu perfil y nombre de usuario, tu historial y notas privadas, los cursos que sigues, tus reacciones, tus funciones de moderación, las imágenes que subiste pero nunca publicaste, y tu correo, contraseña y foto. No se puede deshacer.",
 	"settings_delete_account_retained": "Tus publicaciones, respuestas y reseñas se mantienen, con el nombre “Cuenta eliminada”, y las reseñas publicadas siguen contando en las estadísticas del curso. Lo que escribiste aún puede identificarte, así que elimina antes cualquier publicación que no quieras conservar.",
+	"settings_deleting_account": "Eliminando tu cuenta…",
 	"settings_keep_account": "Conservar cuenta",
 	"settings_delete_account_failed": "No se pudo eliminar tu cuenta. Inténtalo de nuevo.",
 	"realtime_reconnecting": "Reconectando…",
