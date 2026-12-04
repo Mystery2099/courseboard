@@ -1,4 +1,4 @@
-import type { Collection, Document, ObjectId } from 'mongodb';
+import type { ClientSession, Collection, Document, ObjectId } from 'mongodb';
 import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import { INSTITUTIONS_COLLECTION_NAME } from '#lib/server/catalog/Institution.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -82,6 +82,10 @@ export class ModeratorAssignmentRepository {
 	async delete(assignmentId: ObjectId): Promise<boolean> {
 		const result = await this.collection().deleteOne({ _id: assignmentId });
 		return result.deletedCount === 1;
+	}
+
+	async deleteAllOf(userId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().deleteMany({ userId }, { session });
 	}
 
 	async isAssigned(userId: ObjectId, courseId: ObjectId): Promise<boolean> {

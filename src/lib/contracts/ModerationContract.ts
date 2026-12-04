@@ -46,7 +46,8 @@ export type ModerationActionKind = (typeof MODERATION_ACTION_KINDS)[number];
 export interface ModerationActionResponse {
 	id: string;
 	kind: ModerationActionKind;
-	actor: { username: string; displayName: string };
+	/** Null when the account was deleted. */
+	actor: { username: string; displayName: string } | null;
 	/** Null for member actions, which belong to no course. */
 	course: { id: string; code: string } | null;
 	/**
@@ -60,7 +61,7 @@ export interface ModerationActionResponse {
 		isRemoved: boolean;
 		isDeleted: boolean;
 	} | null;
-	/** Null for post actions. */
+	/** Null for post actions, and when the member's account was deleted. */
 	member: { username: string; displayName: string } | null;
 	/** Set on removals only. */
 	reason: RemovalReason | null;

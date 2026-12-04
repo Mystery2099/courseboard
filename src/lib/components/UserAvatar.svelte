@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { cn } from '#lib/utils.ts';
+	import UserRound from 'lucide-svelte/icons/user-round';
 
 	interface Props {
-		username: string;
+		/** Null for a deleted account, which gets a plain silhouette. */
+		username: string | null;
 		displayName: string;
 		/** A profile photo uploaded through Clerk; initials are shown without one. */
 		imageUrl?: string | null;
@@ -32,15 +34,27 @@
 	/** The same username always gets the same colors, so a person keeps one look everywhere. */
 	const colorPair = $derived(
 		COLOR_PAIRS[
-			[...username].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) % 997, 7) %
-				COLOR_PAIRS.length
+			[...(username ?? '')].reduce(
+				(hash, character) => (hash * 31 + character.charCodeAt(0)) % 997,
+				7
+			) % COLOR_PAIRS.length
 		]
 	);
 
 	const SHAPE = 'rounded-full';
 </script>
 
-{#if imageUrl}
+{#if username === null}
+	<span
+		class={cn(
+			'bg-surface-variant inline-flex shrink-0 items-center justify-center text-on-surface-variant',
+			SHAPE,
+			className
+		)}
+		style="width: {size}px; height: {size}px;"
+		aria-hidden="true"><UserRound size={size * 0.6} /></span
+	>
+{:else if imageUrl}
 	<img
 		src={imageUrl}
 		alt=""

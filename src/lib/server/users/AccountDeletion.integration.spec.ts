@@ -1,0 +1,237 @@
+import { expect, it, vi } from 'vitest';
+import { MongoClient, ObjectId } from 'mongodb';
+import { clerkClient } from 'svelte-clerk/server';
+import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
+import { admissionService } from '#lib/server/admission/AdmissionService.ts';
+import { postService } from '#lib/server/content/PostService.ts';
+import { replyService } from '#lib/server/content/ReplyService.ts';
+import { reviewService } from '#lib/server/content/ReviewService.ts';
+import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
+import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
+import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { accountDeletionService } from './AccountDeletionService.ts';
+import { accountSuspensionService } from './AccountSuspensionService.ts';
+import type { ApplicationUser } from './ApplicationUser.ts';
+
+vi.mock('svelte-clerk/server', () => ({
+	clerkClient: { users: { deleteUser: vi.fn(), getUser: vi.fn() } }
+}));
+
+const testMongoDbUri = process.env.TEST_MONGODB_URI;
+
+function createUser(username: string, role: ApplicationUser['role']): ApplicationUser {
+	return {
+		id: new ObjectId().toHexString(),
+		clerkUserId: `user_${username}`,
+		role,
+		status: 'active',
+		profile: {
+			username,
+			displayName: username,
+			primaryInstitutionId: new ObjectId().toHexString(),
+			isPrimaryInstitutionHidden: false
+		}
+	};
+}
+
+/** Opt in against a throwaway local replica set, never the application's configured database. */
+it.skipIf(!testMongoDbUri)(
+	'deletes an account’s private data and keeps its content as Deleted user',
+	async () => {
+		if (!testMongoDbUri || !/^mongodb:\/\/127\.0\.0\.1:\d+\//.test(testMongoDbUri)) {
+			throw new Error('TEST_MONGODB_URI must point to a local 127.0.0.1 port.');
+		}
+		const client = new MongoClient(testMongoDbUri);
+		const database = client.db(`account_deletion_${new ObjectId().toHexString()}`);
+		vi.spyOn(mongoClientProvider, 'getDatabase').mockReturnValue(database);
+		vi.spyOn(mongoClientProvider, 'startSession').mockImplementation(() => client.startSession());
+		try {
+			await client.connect();
+			await DatabaseIndexInitializer.ensureIndexes();
+			const administrator = createUser('platform_admin', 'administrator');
+			const author = createUser('sam_r', 'member');
+			const reader = createUser('ana_l', 'member');
+			const authorId = new ObjectId(author.id);
+			const course = { courseId: new ObjectId(), spaceId: new ObjectId() };
+			const courseIdText = course.courseId.toHexString();
+			const invitationId = new ObjectId();
+			const now = new Date();
+			await database.collection('courses').insertOne({
+				_id: course.courseId,
+				code: 'CISY 8503',
+				spaceId: course.spaceId,
+				institutionId: new ObjectId()
+			});
+			await database.collection('users').insertMany(
+				[administrator, author, reader].map((user) => ({
+					_id: new ObjectId(user.id),
+					clerkUserId: user.clerkUserId,
+					role: user.role,
+					status: 'active',
+					admittedByInvitationId: user === author ? invitationId : null,
+					admittedAt: now,
+					username: user.profile?.username,
+					displayName: user.profile?.displayName,
+					primaryInstitutionId: new ObjectId(user.profile?.primaryInstitutionId),
+					onboardedAt: now,
+					lastVisitedCourseId: course.courseId
+				}))
+			);
+			await database.collection('invitations').insertOne({
+				_id: invitationId,
+				email: 'sam@example.edu',
+				tokenHash: 'a'.repeat(64),
+				createdByUserId: new ObjectId(administrator.id),
+				createdAt: now,
+				expiresAt: now,
+				revokedAt: null,
+				redeemedAt: now,
+				redeemedByClerkUserId: author.clerkUserId
+			});
+			const question = await postService.createPost(
+				courseIdText,
+				{ kind: 'question', title: 'Where is lab 3?', bodyMarkdown: 'Ask @ana_l.' },
+				author
+			);
+			const mentioning = await postService.createPost(
+				courseIdText,
+				{ kind: 'discussion', title: 'Study group', bodyMarkdown: 'Join us, @sam_r.' },
+				reader
+			);
+			if (question.kind !== 'created' || mentioning.kind !== 'created') {
+				throw new Error('The posts were not created.');
+			}
+			const questionId = question.post.id;
+			await replyService.createReply(
+				questionId,
+				{ bodyMarkdown: 'Room 204.', submissionId: crypto.randomUUID() },
+				author
+			);
+			await database.collection('posts').insertOne({
+				_id: new ObjectId(),
+				...course,
+				kind: 'review',
+				authorId,
+				title: 'Fair but fast',
+				bodyMarkdown: 'Start the labs early.',
+				reviewData: {
+					status: 'took',
+					term: { season: 'fall', year: 2026 },
+					workload: 4,
+					wouldTakeAgain: true
+				},
+				replyCount: 0,
+				acceptedReplyId: null,
+				lockedAt: null,
+				state: 'published',
+				createdAt: now,
+				lastActivityAt: now
+			});
+			const ownedByAuthor = { userId: authorId };
+			await database.collection('academicHistories').insertOne({
+				...ownedByAuthor,
+				courseId: course.courseId,
+				status: 'took',
+				term: { season: 'fall', year: 2026 },
+				visibility: 'private',
+				privateNote: 'Got a B.',
+				createdAt: now,
+				updatedAt: now
+			});
+			await database
+				.collection('memberships')
+				.insertOne({ ...ownedByAuthor, ...course, followedAt: now });
+			await database.collection('reactions').insertOne({
+				...ownedByAuthor,
+				postId: new ObjectId(mentioning.post.id),
+				replyId: null,
+				emoji: 'thumbs-up',
+				createdAt: now
+			});
+			await database.collection('moderatorAssignments').insertOne({
+				...ownedByAuthor,
+				...course,
+				assignedBy: new ObjectId(administrator.id),
+				assignedAt: now
+			});
+			const uploadId = new ObjectId();
+			await database.collection('images').insertOne({
+				_id: uploadId,
+				uploaderId: authorId,
+				postId: null,
+				state: 'pending',
+				objectKey: 'images/unposted',
+				byteSize: 1000,
+				width: 10,
+				height: 10,
+				createdAt: now
+			});
+			expect(await accountSuspensionService.setSuspended('sam_r', true, administrator)).toBe(true);
+			expect(await accountSuspensionService.setSuspended('sam_r', false, administrator)).toBe(true);
+
+			await expect(accountDeletionService.deleteOwnAccount(administrator)).rejects.toBeInstanceOf(
+				AccessDeniedError
+			);
+			expect(await accountDeletionService.deleteOwnAccount(author)).toBe(true);
+			expect(clerkClient.users.deleteUser).toHaveBeenCalledWith(author.clerkUserId);
+
+			// The record keeps only what retained content and a later sign-in need.
+			const stored = await database.collection('users').findOne({ _id: authorId });
+			expect(Object.keys(stored ?? {}).sort()).toEqual(
+				[
+					'_id',
+					'admittedAt',
+					'admittedByInvitationId',
+					'clerkUserId',
+					'deletedAt',
+					'role',
+					'status'
+				].sort()
+			);
+			expect(stored).toMatchObject({ status: 'deleted', admittedByInvitationId: null });
+			for (const name of [
+				'academicHistories',
+				'memberships',
+				'reactions',
+				'moderatorAssignments'
+			]) {
+				expect(await database.collection(name).countDocuments(ownedByAuthor)).toBe(0);
+			}
+			expect(await database.collection('invitations').countDocuments()).toBe(0);
+			expect(await database.collection('images').findOne({ _id: uploadId })).toMatchObject({
+				state: 'deleting'
+			});
+
+			// Content stays, shown as Deleted user, and the review still counts.
+			const posts = (await postService.listPosts(courseIdText, {}, reader))?.posts ?? [];
+			expect(posts.find((post) => post.id === questionId)?.author).toBeNull();
+			expect((await postService.getPost(questionId, reader))?.bodyMarkdown).toBe('Ask @ana_l.');
+			expect((await replyService.listReplies(questionId, {}, reader))?.replies).toMatchObject([
+				{ author: null, bodyMarkdown: 'Room 204.' }
+			]);
+			expect((await reviewService.getCourseContext(courseIdText, reader))?.statistics).toEqual({
+				reviewCount: 1,
+				averageWorkload: 4,
+				wouldTakeAgainPercentage: 100
+			});
+			// A mention of the deleted account stays as text but no longer links to it.
+			expect(await postService.getPost(mentioning.post.id, reader)).toMatchObject({
+				bodyMarkdown: 'Join us, @sam_r.',
+				mentionedUsernames: []
+			});
+			const log = (await moderationLogService.listActions(administrator)).actions;
+			expect(log.map((action) => action.member)).toEqual([null, null]);
+
+			// A second request finds nothing, and a sign-in deletes a Clerk identity that outlived it.
+			expect(await accountDeletionService.deleteOwnAccount(author)).toBe(false);
+			vi.mocked(clerkClient.users.deleteUser).mockClear();
+			expect(await admissionService.resolveCurrentUser(author.clerkUserId)).toBeNull();
+			expect(clerkClient.users.deleteUser).toHaveBeenCalledWith(author.clerkUserId);
+		} finally {
+			await database.dropDatabase();
+			await client.close();
+			vi.restoreAllMocks();
+		}
+	},
+	30_000
+);

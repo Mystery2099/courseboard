@@ -1,4 +1,4 @@
-import type { Collection, Document, Filter, ObjectId } from 'mongodb';
+import type { ClientSession, Collection, Document, Filter, ObjectId } from 'mongodb';
 import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import { INSTITUTIONS_COLLECTION_NAME } from '#lib/server/catalog/Institution.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -49,6 +49,11 @@ export class AcademicHistoryRepository {
 			if (MongoErrorClassifier.isDuplicateKeyError(cause)) return false;
 			throw cause;
 		}
+	}
+
+	/** Deletes every entry and private note of an account being deleted. */
+	async deleteAllOf(userId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().deleteMany({ userId }, { session });
 	}
 
 	async countByUser(userId: ObjectId): Promise<number> {

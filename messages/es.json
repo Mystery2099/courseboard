@@ -85,6 +85,7 @@
 	"common_try_again": "Intentar de nuevo",
 	"common_yes": "Sí",
 	"common_no": "No",
+	"common_deleted_user": "Cuenta eliminada",
 	"common_title": "Título",
 	"common_reply": "Responder",
 	"common_retry": "Reintentar",
@@ -520,6 +521,14 @@
 	"keyboard_shortcut_code": "Código en línea",
 	"settings_keyboard_shortcuts": "Atajos de teclado",
 	"settings_keyboard_shortcuts_hint": "Muestra los atajos para moverte y escribir.",
+	"settings_delete_account": "Eliminar cuenta",
+	"settings_delete_account_hint": "Elimina tu perfil, tu historial y tu inicio de sesión para siempre.",
+	"settings_delete_account_administrator": "Las personas administradoras no pueden eliminar su cuenta.",
+	"settings_delete_account_confirm": "¿Eliminar tu cuenta para siempre?",
+	"settings_delete_account_removed": "Se eliminan tu perfil y nombre de usuario, tu historial y notas privadas, los cursos que sigues, tus reacciones, tus funciones de moderación, las imágenes que subiste pero nunca publicaste, y tu correo, contraseña y foto. No se puede deshacer.",
+	"settings_delete_account_retained": "Tus publicaciones, respuestas y reseñas se mantienen, con el nombre “Cuenta eliminada”, y las reseñas publicadas siguen contando en las estadísticas del curso. Lo que escribiste aún puede identificarte, así que elimina antes cualquier publicación que no quieras conservar.",
+	"settings_keep_account": "Conservar cuenta",
+	"settings_delete_account_failed": "No se pudo eliminar tu cuenta. Inténtalo de nuevo.",
 	"realtime_reconnecting": "Reconectando…",
 	"realtime_show_new_posts": [
 		{

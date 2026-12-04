@@ -1,6 +1,11 @@
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import type { PostKind, PostListFilter, ReplyResponse } from '#lib/contracts/PostContract.ts';
+import type {
+	PostAuthorResponse,
+	PostKind,
+	PostListFilter,
+	ReplyResponse
+} from '#lib/contracts/PostContract.ts';
 
 export const THREAD_KIND_LABELS: Record<PostKind, () => string> = {
 	question: m.thread_kind_question,
@@ -15,6 +20,11 @@ export const POST_LIST_FILTER_LABELS: Record<PostListFilter, () => string> = {
 	'lowest-workload': m.post_list_filter_lowest_workload,
 	'highest-workload': m.post_list_filter_highest_workload
 };
+
+/** A deleted account's posts and replies have no author left to name. */
+export function formatAuthorName(author: PostAuthorResponse | null): string {
+	return author?.displayName ?? m.common_deleted_user();
+}
 
 export function formatReplyCount(replyCount: number): string {
 	return m.post_reply_count({ count: replyCount });

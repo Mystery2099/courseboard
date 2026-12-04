@@ -19,6 +19,7 @@
 	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import {
 		POST_LIST_FILTER_LABELS,
+		formatAuthorName,
 		formatRelativeTime,
 		formatReplyCount
 	} from '#lib/client/content/PostPresentation.ts';
@@ -374,12 +375,12 @@
 					<span class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm">
 						<span class="flex min-w-0 items-center gap-2">
 							<UserAvatar
-								username={post.author.username}
-								displayName={post.author.displayName}
+								username={post.author?.username ?? null}
+								displayName={post.author?.displayName ?? ''}
 								size={24}
 							/>
 							<span class="min-w-0 font-semibold [overflow-wrap:anywhere]"
-								>{post.author.displayName}</span
+								>{formatAuthorName(post.author)}</span
 							>
 						</span>
 						<time class="text-on-surface-variant" datetime={post.lastActivityAt}

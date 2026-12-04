@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId } from 'mongodb';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { ApplicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
+import { ClerkIdentityRemover } from '#lib/server/users/ClerkIdentityRemover.ts';
 import { AdmissionService } from './AdmissionService.ts';
 import { InvitationRepository } from './InvitationRepository.ts';
 
@@ -27,7 +28,11 @@ describe('invitation service boundary', () => {
 		const insert = vi.spyOn(invitations, 'insert');
 		const revoke = vi.spyOn(invitations, 'revoke');
 		const findPending = vi.spyOn(invitations, 'findPending');
-		const service = new AdmissionService(new ApplicationUserRepository(), invitations);
+		const service = new AdmissionService(
+			new ApplicationUserRepository(),
+			invitations,
+			new ClerkIdentityRemover()
+		);
 
 		await expect(service.createInvitation('student@example.edu', actor)).rejects.toThrow();
 		expect(() => service.revokeInvitation(administrator.id, actor)).toThrow();
@@ -52,7 +57,11 @@ describe('invitation service boundary', () => {
 			}
 		]);
 		vi.spyOn(invitations, 'findRecentClosed').mockResolvedValue([]);
-		const service = new AdmissionService(new ApplicationUserRepository(), invitations);
+		const service = new AdmissionService(
+			new ApplicationUserRepository(),
+			invitations,
+			new ClerkIdentityRemover()
+		);
 
 		expect(await service.listInvitations(administrator)).toEqual({
 			pendingInvitations: [
@@ -72,7 +81,8 @@ describe('invitation service boundary', () => {
 	it('requires a signed-in identity before redeeming', async () => {
 		const service = new AdmissionService(
 			new ApplicationUserRepository(),
-			new InvitationRepository()
+			new InvitationRepository(),
+			new ClerkIdentityRemover()
 		);
 		await expect(service.redeemInvitation('a'.repeat(43), null)).rejects.toThrow('Sign in first.');
 	});
@@ -81,7 +91,11 @@ describe('invitation service boundary', () => {
 		const invitations = new InvitationRepository();
 		const insert = vi.spyOn(invitations, 'insert').mockResolvedValue();
 		const revoke = vi.spyOn(invitations, 'revoke').mockResolvedValue(true);
-		const service = new AdmissionService(new ApplicationUserRepository(), invitations);
+		const service = new AdmissionService(
+			new ApplicationUserRepository(),
+			invitations,
+			new ClerkIdentityRemover()
+		);
 		const result = await service.createInvitation('Student@Example.EDU', administrator);
 
 		expect(result.email).toBe('student@example.edu');

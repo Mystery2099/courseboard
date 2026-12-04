@@ -1,4 +1,4 @@
-import type { Collection, ObjectId } from 'mongodb';
+import type { ClientSession, Collection, ObjectId } from 'mongodb';
 import type { ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
@@ -39,6 +39,11 @@ export class ReactionRepository {
 	async delete(target: ReactionTarget, userId: ObjectId, emoji: ReactionEmoji): Promise<boolean> {
 		const result = await this.collection().deleteOne({ ...target, userId, emoji });
 		return result.deletedCount === 1;
+	}
+
+	/** Unindexed by person, which is fine for a rare deletion over a small collection. */
+	async deleteAllOf(userId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().deleteMany({ userId }, { session });
 	}
 
 	/** Per target and emoji in one thread, with whether `viewerId` is among the people counted. */

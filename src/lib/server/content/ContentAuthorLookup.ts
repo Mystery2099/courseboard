@@ -3,7 +3,8 @@ import { USERS_COLLECTION_NAME } from '#lib/server/users/ApplicationUser.ts';
 
 /**
  * Aggregation stages that replace `authorId` with an `author` of username and display name only,
- * so no other account field can reach a post or reply response.
+ * so no other account field can reach a post or reply response. A deleted account has no username,
+ * so its posts and replies get a null `author`, shown as "Deleted user".
  */
 export class ContentAuthorLookup {
 	static readonly STAGES: readonly Document[] = [
@@ -13,9 +14,12 @@ export class ContentAuthorLookup {
 				localField: 'authorId',
 				foreignField: '_id',
 				as: 'author',
-				pipeline: [{ $project: { _id: 0, username: 1, displayName: 1 } }]
+				pipeline: [
+					{ $match: { username: { $type: 'string' } } },
+					{ $project: { _id: 0, username: 1, displayName: 1 } }
+				]
 			}
 		},
-		{ $unwind: '$author' }
+		{ $set: { author: { $ifNull: [{ $first: '$author' }, null] } } }
 	];
 }

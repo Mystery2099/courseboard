@@ -79,7 +79,8 @@ export interface PostSummary extends Pick<
 	| 'reviewData'
 	| 'editedAt'
 > {
-	author: ContentAuthor;
+	/** Null when the author deleted their account. */
+	author: ContentAuthor | null;
 }
 
 export interface PostDetail

@@ -141,6 +141,34 @@ export class ApplicationUserRepository {
 		return result.matchedCount === 1;
 	}
 
+	/**
+	 * Empties an active account down to its id, role, and Clerk link, which stays so a later sign-in
+	 * can finish deleting the Clerk identity. Returns the invitation that admitted it, or undefined
+	 * when no active account matched.
+	 */
+	async markDeleted(
+		userId: ObjectId,
+		deletedAt: Date,
+		session: ClientSession
+	): Promise<{ admittedByInvitationId: ObjectId | null } | undefined> {
+		const before = await this.collection().findOneAndUpdate(
+			{ _id: userId, status: 'active' },
+			{
+				$set: { status: 'deleted', deletedAt, admittedByInvitationId: null },
+				$unset: {
+					username: '',
+					displayName: '',
+					primaryInstitutionId: '',
+					primaryInstitutionHidden: '',
+					onboardedAt: '',
+					lastVisitedCourseId: ''
+				}
+			},
+			{ projection: { _id: 0, admittedByInvitationId: 1 }, returnDocument: 'before', session }
+		);
+		return before ? { admittedByInvitationId: before.admittedByInvitationId ?? null } : undefined;
+	}
+
 	/** Only onboarded users have a username, so this never finds an unfinished account. */
 	async findIdByUsername(username: string): Promise<ObjectId | null> {
 		const document = await this.collection().findOne({ username }, { projection: { _id: 1 } });

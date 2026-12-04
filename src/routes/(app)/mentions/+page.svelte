@@ -5,7 +5,7 @@
 	import ThreadKindBadge from '#lib/components/content/ThreadKindBadge.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { MentionApiClient, mentionQueryKeys } from '#lib/client/content/MentionApiClient.ts';
-	import { formatRelativeTime } from '#lib/client/content/PostPresentation.ts';
+	import { formatAuthorName, formatRelativeTime } from '#lib/client/content/PostPresentation.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
 	import type { PageProps } from './$types';
 
@@ -70,8 +70,8 @@
 						<span class="mt-1 block wrap-break-word text-body">{mention.excerpt}</span>
 						<span class="mt-1 block text-sm text-on-surface-variant">
 							{mention.replyId
-								? m.mentions_by_in_reply({ name: mention.author.displayName })
-								: m.mentions_by_in_post({ name: mention.author.displayName })} ·
+								? m.mentions_by_in_reply({ name: formatAuthorName(mention.author) })
+								: m.mentions_by_in_post({ name: formatAuthorName(mention.author) })} ·
 							<time datetime={mention.createdAt}>{formatRelativeTime(mention.createdAt)}</time>
 						</span>
 					</a>

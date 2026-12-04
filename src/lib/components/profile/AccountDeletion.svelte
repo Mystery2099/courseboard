@@ -1,0 +1,72 @@
+<script lang="ts">
+	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { createMutation } from '@tanstack/svelte-query';
+	import { resolve } from '$app/paths';
+	import { useClerkContext } from 'svelte-clerk';
+	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
+	import { AccountApiClient } from '#lib/client/profile/AccountApiClient.ts';
+
+	let { rowClass }: { rowClass: string } = $props();
+
+	const clerkContext = useClerkContext();
+	let isConfirming = $state(false);
+	let keepButton = $state<HTMLButtonElement | null>(null);
+
+	// The server deletes the Clerk identity too; signing out clears this browser's session and drafts.
+	const deleteMutation = createMutation(() => ({
+		mutationFn: () => AccountApiClient.deleteOwnAccount(),
+		onSuccess: async () => {
+			try {
+				await clerkContext.clerk?.signOut({ redirectUrl: resolve('/') });
+			} catch {
+				window.location.assign(resolve('/'));
+			}
+		}
+	}));
+</script>
+
+<AlertDialog.Root
+	bind:open={() => isConfirming, (open) => (isConfirming = open && !deleteMutation.isPending)}
+>
+	<AlertDialog.Trigger
+		type="button"
+		class="{rowClass} text-error"
+		disabled={deleteMutation.isPending || deleteMutation.isSuccess}
+	>
+		<span class="min-w-0">
+			<span class="block font-semibold">{m.settings_delete_account()}</span>
+			<span class="block text-sm text-on-surface-variant">{m.settings_delete_account_hint()}</span>
+		</span>
+	</AlertDialog.Trigger>
+	<AlertDialog.Content
+		onOpenAutoFocus={(event) => {
+			event.preventDefault();
+			keepButton?.focus();
+		}}
+	>
+		<AlertDialog.Header>
+			<AlertDialog.Title>{m.settings_delete_account_confirm()}</AlertDialog.Title>
+			<AlertDialog.Description class="flex flex-col gap-2">
+				<span>{m.settings_delete_account_removed()}</span>
+				<span>{m.settings_delete_account_retained()}</span>
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel bind:ref={keepButton}>{m.settings_keep_account()}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				variant="destructive"
+				disabled={deleteMutation.isPending}
+				onclick={() => {
+					isConfirming = false;
+					deleteMutation.mutate();
+				}}>{m.settings_delete_account()}</AlertDialog.Action
+			>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
+{#if deleteMutation.error}
+	<p class="px-4 pb-3 text-sm text-error" role="alert">
+		{describeRequestFailure(deleteMutation.error, m.settings_delete_account_failed)}
+	</p>
+{/if}

@@ -25,7 +25,8 @@ export interface ReplyWithAuthor extends Pick<
 	ReplyDocument,
 	'_id' | 'postId' | 'parentReplyId' | 'bodyMarkdown' | 'createdAt' | 'mentions' | 'images'
 > {
-	author: ContentAuthor;
+	/** Null when the author deleted their account. */
+	author: ContentAuthor | null;
 }
 
 export type ReplyPlacement = Pick<ReplyDocument, 'postId' | 'parentReplyId'>;

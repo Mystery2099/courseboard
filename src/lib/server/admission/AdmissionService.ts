@@ -18,6 +18,10 @@ import {
 	type ApplicationUserRepository
 } from '#lib/server/users/ApplicationUserRepository.ts';
 import {
+	clerkIdentityRemover,
+	type ClerkIdentityRemover
+} from '#lib/server/users/ClerkIdentityRemover.ts';
+import {
 	INVITATION_VALIDITY_MILLISECONDS,
 	determineInvitationStatus,
 	normalizeEmailAddress
@@ -40,12 +44,22 @@ export class AdmissionService {
 
 	constructor(
 		private readonly users: ApplicationUserRepository,
-		private readonly invitations: InvitationRepository
+		private readonly invitations: InvitationRepository,
+		private readonly identities: ClerkIdentityRemover
 	) {}
 
-	/** Returns the admitted user for a Clerk identity, admitting the bootstrap administrator. */
+	/**
+	 * Returns the admitted user for a Clerk identity, admitting the bootstrap administrator. A deleted
+	 * account is never admitted, and a Clerk identity that outlived it is deleted now.
+	 */
 	async resolveCurrentUser(clerkUserId: string): Promise<ApplicationUser | null> {
 		const user = await this.users.findByClerkUserId(clerkUserId);
+		if (user?.status === 'deleted') {
+			await this.identities
+				.deleteIdentity(clerkUserId)
+				.catch((cause: unknown) => console.error("Couldn't delete a Clerk identity:", cause));
+			return null;
+		}
 		if (user || clerkUserId !== BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID) return user;
 		await DatabaseIndexInitializer.ensureIndexes();
 		await this.users.insertIfAbsent(clerkUserId, 'administrator', new Date());
@@ -157,5 +171,6 @@ export class AdmissionService {
 
 export const admissionService = new AdmissionService(
 	applicationUserRepository,
-	invitationRepository
+	invitationRepository,
+	clerkIdentityRemover
 );

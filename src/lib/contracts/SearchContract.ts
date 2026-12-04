@@ -49,7 +49,8 @@ export interface PostSearchResult {
 	title: string;
 	/** Plain text around the first matched word, cut on the server. */
 	snippet: string;
-	authorDisplayName: string;
+	/** Null when the author deleted their account. */
+	authorDisplayName: string | null;
 	lastActivityAt: string;
 }
 

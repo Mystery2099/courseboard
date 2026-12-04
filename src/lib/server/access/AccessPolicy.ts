@@ -16,7 +16,9 @@ export class AccessDeniedError extends Error {
 /** Transport-independent application permissions, shared by services and realtime. */
 export class AccessPolicy {
 	static requireAdmittedUser(user: ApplicationUser | null): ApplicationUser {
-		if (!user) throw new AccessDeniedError('not-admitted', 'Application admission is required.');
+		if (!user || user.status === 'deleted') {
+			throw new AccessDeniedError('not-admitted', 'Application admission is required.');
+		}
 		if (user.status !== 'active') {
 			throw new AccessDeniedError('suspended', 'Your account is suspended.');
 		}
