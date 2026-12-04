@@ -83,6 +83,7 @@ function createService(storedPost: PostDetail | null = question) {
 	const courses = new CourseRepository();
 	vi.spyOn(courses, 'findSpaceId').mockResolvedValue(spaceId);
 	vi.spyOn(posts, 'findById').mockResolvedValue(storedPost);
+	vi.spyOn(posts, 'findReadableById').mockResolvedValue(storedPost);
 	const assignments = new ModeratorAssignmentRepository();
 	const isAssigned = vi.spyOn(assignments, 'isAssigned').mockResolvedValue(false);
 	const events = createEventPublisher();

@@ -73,7 +73,8 @@ export class ProfileActivityService {
 				title: post.title,
 				replyCount: post.replyCount,
 				createdAt: post.createdAt.toISOString(),
-				...(post.reviewData && { reviewData: post.reviewData })
+				...(post.reviewData && { reviewData: post.reviewData }),
+				isRemoved: post.state === 'removed'
 			})),
 			nextCursor: ProfileActivityService.nextCursor(page, rows.length > pageSize)
 		};

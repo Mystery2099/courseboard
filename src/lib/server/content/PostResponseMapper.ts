@@ -22,24 +22,31 @@ export class PostResponseMapper {
 		};
 	}
 
-	/** `viewerCanModerate` comes from `CourseModerationAccess` for the post's course. */
+	/**
+	 * `viewerCanModerate` comes from `CourseModerationAccess` for the post's course. Nobody can change
+	 * a deleted post's placeholder.
+	 */
 	static toDetailResponse(
 		post: PostDetail,
 		viewer: ApplicationUser,
 		viewerCanModerate: boolean
 	): PostDetailResponse {
-		const isAuthor = post.authorId.toHexString() === viewer.id;
+		const isDeleted = post.state === 'deleted';
+		const isAuthor = post.authorId.toHexString() === viewer.id && !isDeleted;
+		const canModerate = viewerCanModerate && !isDeleted;
 		return {
 			...PostResponseMapper.toSummaryResponse(post),
+			isDeleted,
 			bodyMarkdown: post.bodyMarkdown,
 			mentionedUsernames: (post.mentions ?? []).map((mentioned) => mentioned.username),
 			images: AttachedImageMapper.toResponses(post.images),
 			acceptedReplyId: post.acceptedReplyId?.toHexString() ?? null,
 			viewerPermissions: {
 				canChooseAcceptedReply: post.kind === 'question' && isAuthor,
-				canLock: viewerCanModerate,
-				canRemove: viewerCanModerate,
-				canEditReview: post.kind === 'review' && isAuthor
+				canLock: canModerate,
+				canRemove: canModerate,
+				canEditReview: post.kind === 'review' && isAuthor,
+				canDelete: isAuthor
 			}
 		};
 	}

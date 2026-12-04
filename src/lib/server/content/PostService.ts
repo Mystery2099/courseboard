@@ -51,7 +51,8 @@ import { reviewRepository, type ReviewRepository } from './ReviewRepository.ts';
 /**
  * Reads every post kind and publishes questions and discussions without requiring course history
  * or following. Reviews publish through ReviewService. Only a question's author chooses its accepted
- * reply. The course's moderators and administrators lock and remove threads.
+ * reply and only an author deletes a post. The course's moderators and administrators lock and remove
+ * threads.
  */
 export class PostService {
 	private static readonly PAGE_SIZE = 20;
@@ -170,10 +171,12 @@ export class PostService {
 		};
 	}
 
-	/** Returns null when the post doesn't exist or the id is malformed. */
+	/** A deleted post comes back as its placeholder. Null when the post doesn't exist or was removed. */
 	async getPost(postId: string, actor: ApplicationUser | null): Promise<PostDetailResponse | null> {
 		const viewer = AccessPolicy.requireAdmittedUser(actor);
-		const post = await this.findPost(postId);
+		const parsedPostId = postIdSchema.safeParse(postId);
+		if (!parsedPostId.success) return null;
+		const post = await this.posts.findReadableById(new ObjectId(parsedPostId.data));
 		if (!post) return null;
 		return PostResponseMapper.toDetailResponse(
 			post,
@@ -284,6 +287,47 @@ export class PostService {
 			);
 			return true;
 		});
+	}
+
+	/**
+	 * Empties the author's own post, visible or removed, leaving a placeholder that keeps its replies.
+	 * Feeds, search, and statistics drop it, and its images are deleted. A removal stays in the
+	 * moderation log. Returns false when the post doesn't exist or was already deleted.
+	 */
+	async deletePost(postId: string, actor: ApplicationUser | null): Promise<boolean> {
+		const author = AccessPolicy.requireAdmittedUser(actor);
+		const parsedPostId = postIdSchema.safeParse(postId);
+		if (!parsedPostId.success) return false;
+		const postObjectId = new ObjectId(parsedPostId.data);
+		const post = await this.posts.findDeletableAuthor(postObjectId);
+		if (!post) return false;
+		if (post.authorId.toHexString() !== author.id) {
+			// Anyone else is told a removed post doesn't exist, as reading it would.
+			if (post.state === 'removed') return false;
+			throw new AccessDeniedError('forbidden', 'Only the author can delete this post.');
+		}
+		const deletedPost = await mongoClientProvider.runInTransaction(async (session) => {
+			const beforeDeletion = await this.posts.markDeleted(
+				postObjectId,
+				post.authorId,
+				new Date(),
+				session
+			);
+			if (beforeDeletion) await this.images.releaseImages(beforeDeletion.images ?? [], session);
+			return beforeDeletion;
+		});
+		if (!deletedPost) return false;
+		// A removed post already left every list and open thread.
+		if (deletedPost.state !== 'removed') {
+			this.events.publishPostRemoved({
+				courseId: deletedPost.courseId.toHexString(),
+				postId: parsedPostId.data
+			});
+		}
+		void this.images
+			.deleteReleasedImages(deletedPost.images ?? [])
+			.catch((cause: unknown) => console.error("Couldn't delete a deleted post's images:", cause));
+		return true;
 	}
 
 	private static postAction(

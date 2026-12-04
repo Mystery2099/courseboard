@@ -49,8 +49,17 @@ export interface ModerationActionResponse {
 	actor: { username: string; displayName: string };
 	/** Null for member actions, which belong to no course. */
 	course: { id: string; code: string } | null;
-	/** Null for member actions. `isRemoved` is the post's state now, not when the action happened. */
-	post: { id: string; kind: PostKind; title: string; isRemoved: boolean } | null;
+	/**
+	 * Null for member actions. `isRemoved` and `isDeleted` are the post's state now, not when the
+	 * action happened. A deleted post's title is empty.
+	 */
+	post: {
+		id: string;
+		kind: PostKind;
+		title: string;
+		isRemoved: boolean;
+		isDeleted: boolean;
+	} | null;
 	/** Null for post actions. */
 	member: { username: string; displayName: string } | null;
 	/** Set on removals only. */

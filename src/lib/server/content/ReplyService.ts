@@ -48,7 +48,7 @@ export class ReplyService {
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return null;
 		const postObjectId = new ObjectId(parsedPostId.data);
-		if (!(await this.posts.exists(postObjectId))) return null;
+		if (!(await this.posts.isReadable(postObjectId))) return null;
 
 		const pageSize = ReplyService.PAGE_SIZE;
 		const replies = await this.replies.findPage(
@@ -78,7 +78,7 @@ export class ReplyService {
 		const parsedReplyId = objectIdSchema.safeParse(replyId);
 		if (!parsedPostId.success || !parsedReplyId.success) return null;
 		const postObjectId = new ObjectId(parsedPostId.data);
-		if (!(await this.posts.exists(postObjectId))) return null;
+		if (!(await this.posts.isReadable(postObjectId))) return null;
 
 		const reply = await this.replies.findInPost(postObjectId, new ObjectId(parsedReplyId.data));
 		if (!reply) return null;

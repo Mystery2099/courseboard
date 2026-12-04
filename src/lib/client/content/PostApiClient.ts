@@ -93,4 +93,9 @@ export class PostApiClient {
 	static removePost(postId: string, request: RemovePostRequest): Promise<void> {
 		return ApiRequest.put(`/api/posts/${postId}/removal`, request);
 	}
+
+	/** Deletes the caller's own post, leaving a placeholder with its replies. */
+	static deletePost(postId: string): Promise<void> {
+		return ApiRequest.delete(`/api/posts/${postId}`);
+	}
 }

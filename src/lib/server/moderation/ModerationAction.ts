@@ -7,7 +7,8 @@ export const MODERATION_ACTIONS_COLLECTION_NAME = 'moderationActions';
 /**
  * One moderation decision, written in the same transaction as the change it records. Entries are
  * never edited or deleted. Names and titles are joined when read, since posts and accounts are
- * never deleted and usernames can't change.
+ * never removed from the database and usernames can't change. A post its author deleted keeps no
+ * title, so the log keeps no copy of deleted text.
  */
 export interface ModerationActionDocument {
 	_id: ObjectId;

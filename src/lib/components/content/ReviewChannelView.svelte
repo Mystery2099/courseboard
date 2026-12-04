@@ -3,7 +3,7 @@
 	import Plus from 'lucide-svelte/icons/plus';
 	import { tick } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
-	import { createQuery } from '@tanstack/svelte-query';
+	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { ReviewApiClient, reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
@@ -12,6 +12,7 @@
 	import type { CourseReviewContextResponse } from '#lib/contracts/ReviewContract.ts';
 	import HistoryEntryEditorDialog from '#lib/components/history/HistoryEntryEditorDialog.svelte';
 	import PostList from './PostList.svelte';
+	import RemovedPostDeletion from './RemovedPostDeletion.svelte';
 	import ReviewForm from './ReviewForm.svelte';
 
 	let {
@@ -33,6 +34,9 @@
 		initialDataUpdatedAt: initialLoadedAt
 	}));
 	const context = $derived(contextQuery.data);
+
+	const queryClient = useQueryClient();
+	let removedReviewNotice = $state<HTMLParagraphElement | null>(null);
 	const statistics = $derived(context.statistics);
 	let isComposerOpen = $state(false);
 	let composerToggle = $state<HTMLElement | null>(null);
@@ -56,7 +60,30 @@
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h2 class="text-xl font-semibold">{m.reviews_heading()}</h2>
 	{#if context.isOwnReviewRemoved}
-		<p class="text-sm text-on-surface-variant">{m.reviews_own_removed()}</p>
+		<div class="flex flex-wrap items-center gap-2">
+			<p
+				bind:this={removedReviewNotice}
+				class="text-sm text-on-surface-variant outline-none"
+				tabindex="-1"
+			>
+				{m.reviews_own_removed()}
+			</p>
+			{#if context.ownReviewId}
+				<RemovedPostDeletion
+					postId={context.ownReviewId}
+					kind="review"
+					focusAfterDeletion={() => removedReviewNotice}
+					onDeleted={async () => {
+						// The review still blocks another, so only the way to delete it goes, even if the refetch fails.
+						queryClient.setQueryData<CourseReviewContextResponse>(
+							reviewQueryKeys.context(course.id),
+							(cached) => cached && { ...cached, ownReviewId: null }
+						);
+						void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(course.id) });
+					}}
+				/>
+			{/if}
+		</div>
 	{:else if context.ownReviewId && !isComposerOpen}
 		<Button
 			variant="outlined"

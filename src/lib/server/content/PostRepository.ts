@@ -5,6 +5,7 @@ import { ContentAuthorLookup } from './ContentAuthorLookup.ts';
 import {
 	POSTS_COLLECTION_NAME,
 	POST_SUMMARY_FIELDS,
+	READABLE_POST_FILTER,
 	VISIBLE_POST_FILTER,
 	type PostDetail,
 	type PostDocument,
@@ -119,11 +120,28 @@ export class PostRepository {
 	}
 
 	async findById(postId: ObjectId): Promise<PostDetail | null> {
+		return this.findDetail({ _id: postId, ...VISIBLE_POST_FILTER });
+	}
+
+	/** Also finds a deleted post, whose placeholder and replies stay readable. */
+	async findReadableById(postId: ObjectId): Promise<PostDetail | null> {
+		return this.findDetail({ _id: postId, ...READABLE_POST_FILTER });
+	}
+
+	private async findDetail(filter: Filter<PostDocument>): Promise<PostDetail | null> {
 		const [post] = await this.collection()
 			.aggregate<PostDetail>([
-				{ $match: { _id: postId, ...VISIBLE_POST_FILTER } },
+				{ $match: filter },
 				...ContentAuthorLookup.STAGES,
-				{ $project: { ...POST_SUMMARY_FIELDS, bodyMarkdown: 1, mentions: 1, images: 1 } }
+				{
+					$project: {
+						...POST_SUMMARY_FIELDS,
+						bodyMarkdown: 1,
+						mentions: 1,
+						images: 1,
+						state: 1
+					}
+				}
 			])
 			.toArray();
 		return post ?? null;
@@ -139,13 +157,17 @@ export class PostRepository {
 		);
 	}
 
-	async exists(postId: ObjectId): Promise<boolean> {
-		return (
-			(await this.collection().countDocuments(
-				{ _id: postId, ...VISIBLE_POST_FILTER },
-				{ limit: 1 }
-			)) === 1
-		);
+	async isVisible(postId: ObjectId): Promise<boolean> {
+		return this.matchesOne({ _id: postId, ...VISIBLE_POST_FILTER });
+	}
+
+	/** True for a visible post and for the placeholder of a deleted one. */
+	async isReadable(postId: ObjectId): Promise<boolean> {
+		return this.matchesOne({ _id: postId, ...READABLE_POST_FILTER });
+	}
+
+	private async matchesOne(filter: Filter<PostDocument>): Promise<boolean> {
+		return (await this.collection().countDocuments(filter, { limit: 1 })) === 1;
 	}
 
 	/**
@@ -198,6 +220,40 @@ export class PostRepository {
 			{ session }
 		);
 		return result.matchedCount === 1;
+	}
+
+	/** The author and state of a visible or removed post, which its author may still delete. */
+	async findDeletableAuthor(
+		postId: ObjectId
+	): Promise<Pick<PostDocument, 'authorId' | 'state'> | null> {
+		return this.collection().findOne(
+			{ _id: postId, state: { $ne: 'deleted' } },
+			{ projection: { _id: 0, authorId: 1, state: 1 } }
+		);
+	}
+
+	/**
+	 * Empties the post and leaves a placeholder. A removal's `removedAt` and `removedById` stay. Returns
+	 * the post as it was, or null when the author has no visible or removed post with that id.
+	 */
+	async markDeleted(
+		postId: ObjectId,
+		authorId: ObjectId,
+		deletedAt: Date,
+		session: ClientSession
+	): Promise<Pick<PostDocument, 'courseId' | 'state' | 'images'> | null> {
+		return this.collection().findOneAndUpdate(
+			{ _id: postId, authorId, state: { $ne: 'deleted' } },
+			{
+				$set: { state: 'deleted', deletedAt, title: '', bodyMarkdown: '' },
+				$unset: { mentions: '', images: '', reviewData: '', editedAt: '' }
+			},
+			{
+				projection: { _id: 0, courseId: 1, state: 1, images: 1 },
+				returnDocument: 'before',
+				session
+			}
+		);
 	}
 
 	/** The course of a removed post, which every other lookup treats as missing. */

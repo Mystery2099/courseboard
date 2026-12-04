@@ -53,16 +53,20 @@
 	import { getCourseActivityNotices } from '#lib/client/realtime/CourseActivityNotices.svelte.ts';
 	import { NewActivityReveal } from '#lib/client/realtime/NewActivityReveal.svelte.ts';
 	import { ReaderPosition } from '#lib/client/realtime/ReaderPosition.ts';
+	import { PostPlaceholder } from '#lib/client/content/PostPlaceholder.ts';
 	import { ScrollTargetReveal } from '#lib/client/navigation/ScrollTargetReveal.ts';
 
 	let {
 		initialPost,
+		courseCode,
 		initialReplies,
 		linkedReply,
 		initialReactions,
 		initialLoadedAt
 	}: {
 		initialPost: PostDetailResponse;
+		/** Shown in the page title after the post's. */
+		courseCode: string;
 		initialReplies: ReplyListResponse;
 		/** The reply the address links to, shown with its branch even before its page is loaded. */
 		linkedReply: LinkedReplyResponse | null;
@@ -89,7 +93,13 @@
 	const isRemoved = $derived(
 		postQuery.error instanceof ApiRequestError && postQuery.error.status === 404
 	);
-	const acceptsReplies = $derived(!post.isLocked && !isRemoved);
+	// A deleted post stays as a placeholder with its replies, which nobody can add to or react to.
+	const isClosed = $derived(isRemoved || post.isDeleted);
+	// Follows the live post, so a deleted title leaves the tab too.
+	const pageTitle = $derived(
+		`${post.isDeleted ? m.post_deleted_title() : post.title} · ${courseCode}`
+	);
+	const acceptsReplies = $derived(!post.isLocked && !isClosed);
 
 	const repliesQuery = createInfiniteQuery(() => ({
 		queryKey: postQueryKeys.replies(postId),
@@ -361,15 +371,14 @@
 		});
 	});
 
-	// A live removal swaps the composers for the removed notice; focus follows when it was in one.
-	let removedNotice = $state<HTMLParagraphElement | null>(null);
+	// A live removal or deletion swaps the composers for a notice; focus follows when it was in one.
+	let closedNotice = $state<HTMLParagraphElement | null>(null);
 	$effect.pre(() => {
-		if (!isRemoved) return;
+		if (!isClosed) return;
 		const focusedBeforeSwap = untrack(() => document.activeElement);
 		if (!focusedBeforeSwap || focusedBeforeSwap === document.body) return;
 		void tick().then(() => {
-			if (!focusedBeforeSwap.isConnected || !isStillShown(focusedBeforeSwap))
-				removedNotice?.focus();
+			if (!focusedBeforeSwap.isConnected || !isStillShown(focusedBeforeSwap)) closedNotice?.focus();
 		});
 	});
 
@@ -574,7 +583,10 @@
 	});
 
 	function showUpdatedPost(updatedPost: PostDetailResponse) {
-		queryClient.setQueryData(postQueryKeys.detail(postId), updatedPost);
+		// A response read before the post was deleted must not bring its content back.
+		queryClient.setQueryData<PostDetailResponse>(postQueryKeys.detail(postId), (cached) =>
+			cached?.isDeleted ? cached : updatedPost
+		);
 		// The response reflects the post as that request read it; refetch in case another change to
 		// the thread landed in between.
 		void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(postId) });
@@ -614,8 +626,27 @@
 		}
 	}));
 
+	// The thread stays open on the placeholder, shown at once so a failed refetch can't bring back
+	// the deleted post.
+	const deleteMutation = createMutation(() => ({
+		mutationFn: () => PostApiClient.deletePost(postId),
+		onSuccess: () => {
+			queryClient.setQueryData<PostDetailResponse>(postQueryKeys.detail(postId), (cached) =>
+				cached ? PostPlaceholder.ofDeleted(cached) : cached
+			);
+			return Promise.all([
+				queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(postId) }),
+				queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) }),
+				queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) })
+			]);
+		}
+	}));
+
 	const actionError = $derived(
-		acceptedReplyMutation.error ?? lockMutation.error ?? removeMutation.error
+		acceptedReplyMutation.error ??
+			lockMutation.error ??
+			removeMutation.error ??
+			deleteMutation.error
 	);
 
 	let copyNotice = $state<{ replyId: string; message: string } | null>(null);
@@ -684,7 +715,7 @@
 					m.thread_reply_link_copy_failed()
 				)
 		});
-		if (post.viewerPermissions.canChooseAcceptedReply && !isRemoved) {
+		if (post.viewerPermissions.canChooseAcceptedReply && !isClosed) {
 			const isAccepted = reply.id === post.acceptedReplyId;
 			actions.push({
 				id: 'accept-answer',
@@ -739,7 +770,7 @@
 		isAccepted={reply.id === post.acceptedReplyId}
 		isLinked={reply.id === linkedReply?.reply.id}
 		actions={replyActionsFor(reply)}
-		reactions={reactions && !isRemoved ? (reactions.replies[reply.id] ?? []) : null}
+		reactions={reactions && !isClosed ? (reactions.replies[reply.id] ?? []) : null}
 		reactionError={reactionFailure?.replyId === reply.id ? reactionFailure.error : null}
 		copyNotice={copyNotice?.replyId === reply.id ? copyNotice.message : ''}
 		parentReplyAuthorName={parentReplyOf(reply)?.author.displayName ?? null}
@@ -749,6 +780,8 @@
 	/>
 {/snippet}
 
+<svelte:head><title>{pageTitle}</title></svelte:head>
+
 <ThreadPostHeader
 	{post}
 	{isRemoved}
@@ -756,10 +789,12 @@
 	reactionError={reactionFailure && reactionFailure.replyId === null ? reactionFailure.error : null}
 	isLockPending={lockMutation.isPending}
 	isRemovePending={removeMutation.isPending}
+	isDeletePending={deleteMutation.isPending}
 	{actionError}
 	onToggleReaction={(emoji, isAdding) => threadReactions.toggle(null, emoji, isAdding)}
 	onToggleLock={() => lockMutation.mutate(!post.isLocked)}
 	onRemove={(request) => removeMutation.mutate(request)}
+	onDelete={() => deleteMutation.mutate()}
 	onReviewSaved={showUpdatedPost}
 />
 
@@ -873,14 +908,14 @@
 		{/each}
 	</div>
 
-	{#if isRemoved}
+	{#if isClosed}
 		<p
-			bind:this={removedNotice}
+			bind:this={closedNotice}
 			class="mt-6 rounded-2xl bg-surface-container p-4 text-sm"
 			role="status"
 			tabindex="-1"
 		>
-			{m.thread_removed_notice()}
+			{isRemoved ? m.thread_removed_notice() : m.thread_deleted_notice()}
 		</p>
 	{:else if post.isLocked}
 		<p

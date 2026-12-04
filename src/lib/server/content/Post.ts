@@ -12,6 +12,15 @@ export const VISIBLE_POST_FILTER: Filter<PostDocument> = {
 };
 
 /**
+ * Matches posts whose thread can still be opened: visible posts and the placeholders of deleted ones.
+ * A removed post stays hidden after its author deletes it, so deleting can't bring its replies back.
+ */
+export const READABLE_POST_FILTER: Filter<PostDocument> = {
+	state: { $ne: 'removed' },
+	removedAt: { $exists: false }
+};
+
+/**
  * A question, discussion, or review in a course space. Replies live in their own collection, because a
  * thread's replies are unbounded and paged; the post keeps only their count and the accepted one.
  */
@@ -34,9 +43,14 @@ export interface PostDocument {
 	lastActivityAt: Date;
 	/** Older questions and discussions have no state and are treated as published. */
 	state?: 'published' | 'removed' | 'deleted';
-	/** Set with `removedById` when a moderator or administrator removes the post. */
+	/**
+	 * Set with `removedById` when a moderator or administrator removes the post. Kept when its author
+	 * deletes it afterwards, so a deleted review that was removed still blocks a replacement.
+	 */
 	removedAt?: Date;
 	removedById?: ObjectId;
+	/** Set when the author deletes the post, which also empties its title and body. */
+	deletedAt?: Date;
 	reviewData?: ReviewData;
 	editedAt?: Date;
 	/** Questions and discussions only. Absent on older posts and when nobody is mentioned. */
@@ -68,7 +82,8 @@ export interface PostSummary extends Pick<
 	author: ContentAuthor;
 }
 
-export interface PostDetail extends PostSummary, Pick<PostDocument, 'mentions' | 'images'> {
+export interface PostDetail
+	extends PostSummary, Pick<PostDocument, 'mentions' | 'images' | 'state'> {
 	bodyMarkdown: string;
 }
 

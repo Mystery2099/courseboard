@@ -11,7 +11,7 @@ import { REPLIES_COLLECTION_NAME, type ReplyDocument } from './Reply.ts';
 
 export interface AuthorPostRow extends Pick<
 	PostDocument,
-	'_id' | 'courseId' | 'kind' | 'title' | 'replyCount' | 'createdAt' | 'reviewData'
+	'_id' | 'courseId' | 'kind' | 'title' | 'replyCount' | 'createdAt' | 'reviewData' | 'state'
 > {
 	courseCode: string;
 }
@@ -58,6 +58,7 @@ export class AuthorActivityRepository {
 		await this.replies().createIndex({ authorId: 1, createdAt: -1, _id: -1 });
 	}
 
+	/** Includes the author's removed posts, which only they see here, so they can still delete them. */
 	async findPosts(
 		authorId: ObjectId,
 		kinds: readonly PostKind[],
@@ -70,7 +71,7 @@ export class AuthorActivityRepository {
 					$match: {
 						authorId,
 						kind: { $in: [...kinds] },
-						...VISIBLE_POST_FILTER,
+						state: { $ne: 'deleted' },
 						...(after && TimestampIdCursor.olderThan('createdAt', after))
 					}
 				},
@@ -85,6 +86,7 @@ export class AuthorActivityRepository {
 						replyCount: 1,
 						createdAt: 1,
 						reviewData: 1,
+						state: 1,
 						courseCode: '$course.code'
 					}
 				}

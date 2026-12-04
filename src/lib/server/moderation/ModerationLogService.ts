@@ -39,7 +39,8 @@ export class ModerationLogService {
 						id: summary.post._id.toHexString(),
 						kind: summary.post.kind,
 						title: summary.post.title,
-						isRemoved: summary.post.state === 'removed'
+						isRemoved: summary.post.state === 'removed',
+						isDeleted: summary.post.state === 'deleted'
 					}
 				: null,
 			member: summary.member,

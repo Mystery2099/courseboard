@@ -10,6 +10,7 @@
 		REMOVAL_REASON_LABELS
 	} from '#lib/client/moderation/ModerationLabels.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import type { ModerationActionResponse } from '#lib/contracts/ModerationContract.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -32,6 +33,11 @@
 			)
 			.map((action) => action.id)
 	);
+
+	/** A post its author deleted has no title left; its removal stays in the log. */
+	function postTitle(post: NonNullable<ModerationActionResponse['post']>): string {
+		return post.isDeleted ? m.post_deleted_title() : post.title;
+	}
 </script>
 
 <svelte:head><title>{m.admin_section_moderation_log()}</title></svelte:head>
@@ -75,16 +81,17 @@
 							{#if action.course}
 								<span class="font-mono font-semibold whitespace-nowrap">{action.course.code}</span>
 							{/if}
-							{#if action.course && !action.post.isRemoved}
+							<!-- A removed post's thread can't be opened, nor one its author deleted after a removal. -->
+							{#if action.course && !action.post.isRemoved && !action.post.isDeleted}
 								<a
 									href={resolve(THREAD_ROUTE_IDS[action.post.kind], {
 										courseId: action.course.id,
 										postId: action.post.id
 									})}
-									class="underline">{action.post.title}</a
+									class="underline">{postTitle(action.post)}</a
 								>
 							{:else}
-								{action.post.title}
+								{postTitle(action.post)}
 							{/if}
 						{:else if action.member}
 							{action.member.displayName}
