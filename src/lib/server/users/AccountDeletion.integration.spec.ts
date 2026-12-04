@@ -257,6 +257,25 @@ it.skipIf(!testMongoDbUri)(
 			const log = (await moderationLogService.listActions(administrator)).actions;
 			expect(log.map((action) => action.member)).toEqual([null, null]);
 
+			// The sweep clears a request whose identity still exists and finishes one whose identity is gone.
+			const readerId = new ObjectId(reader.id);
+			const longAgo = new Date(Date.now() - 60 * 60 * 1000);
+			await database
+				.collection('users')
+				.updateOne({ _id: readerId }, { $set: { deletionRequestedAt: longAgo } });
+			await accountDeletionService.finishInterruptedDeletions();
+			expect(await database.collection('users').findOne({ _id: readerId })).not.toHaveProperty(
+				'deletionRequestedAt'
+			);
+			await database
+				.collection('users')
+				.updateOne({ _id: readerId }, { $set: { deletionRequestedAt: longAgo } });
+			vi.mocked(clerkClient.users.getUser).mockRejectedValueOnce({ status: 404 });
+			await accountDeletionService.finishInterruptedDeletions();
+			expect(await database.collection('users').findOne({ _id: readerId })).toMatchObject({
+				status: 'deleted'
+			});
+
 			// A second request finds nothing, and the deleted account can't be suspended.
 			expect(await accountDeletionService.deleteOwnAccount(author)).toBe(false);
 			expect(await accountSuspensionService.setSuspended('sam_r', true, administrator)).toBe(false);

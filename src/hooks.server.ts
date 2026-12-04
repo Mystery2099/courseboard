@@ -8,12 +8,14 @@ import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexI
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { RealtimeGateway } from '#lib/server/realtime/RealtimeGateway.ts';
 import { imageService } from '#lib/server/media/ImageService.ts';
+import { accountDeletionService } from '#lib/server/users/AccountDeletionService.ts';
 
 export const init: ServerInit = () => {
 	mongoClientProvider.initialize();
 	DatabaseIndexInitializer.ensureIndexesInBackground();
 	RealtimeGateway.registerIfAttached();
 	imageService.startSweeping();
+	accountDeletionService.startSweeping();
 };
 
 /** Resolves the admitted application user for the Clerk session; routes enforce access. */

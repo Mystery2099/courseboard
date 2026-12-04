@@ -63,6 +63,7 @@ export class ApplicationUserRepository {
 			{ username: 1 },
 			{ unique: true, partialFilterExpression: { username: { $type: 'string' } } }
 		);
+		await this.collection().createIndex({ deletionRequestedAt: 1 }, { sparse: true });
 	}
 
 	async findByClerkUserId(
@@ -161,12 +162,41 @@ export class ApplicationUserRepository {
 					primaryInstitutionId: '',
 					primaryInstitutionHidden: '',
 					onboardedAt: '',
-					lastVisitedCourseId: ''
+					lastVisitedCourseId: '',
+					deletionRequestedAt: ''
 				}
 			},
 			{ projection: { _id: 0, admittedByInvitationId: 1 }, returnDocument: 'before', session }
 		);
 		return before ? { admittedByInvitationId: before.admittedByInvitationId ?? null } : undefined;
+	}
+
+	async markDeletionRequested(userId: ObjectId, requestedAt: Date): Promise<void> {
+		await this.collection().updateOne(
+			{ _id: userId, status: 'active' },
+			{ $set: { deletionRequestedAt: requestedAt } }
+		);
+	}
+
+	async clearDeletionRequest(userId: ObjectId): Promise<void> {
+		await this.collection().updateOne(
+			{ _id: userId, status: 'active' },
+			{ $unset: { deletionRequestedAt: '' } }
+		);
+	}
+
+	/** Accounts whose deletion was requested before `requestedBefore` but never finished. */
+	findUnfinishedDeletions(
+		requestedBefore: Date,
+		limit: number
+	): Promise<{ _id: ObjectId; clerkUserId: string }[]> {
+		return this.collection()
+			.find(
+				{ status: 'active', deletionRequestedAt: { $lt: requestedBefore } },
+				{ projection: { _id: 1, clerkUserId: 1 } }
+			)
+			.limit(limit)
+			.toArray();
 	}
 
 	/** Only onboarded users have a username, so this never finds an unfinished account. */

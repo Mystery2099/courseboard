@@ -12,6 +12,7 @@
 
 	const clerkContext = useClerkContext();
 	let isConfirming = $state(false);
+	let isDeletionConfirmed = false;
 	let keepButton = $state<HTMLButtonElement | null>(null);
 	let triggerButton = $state<HTMLButtonElement | null>(null);
 	let progressMessage = $state<HTMLParagraphElement | null>(null);
@@ -26,13 +27,15 @@
 			} catch {
 				window.location.assign(resolve('/'));
 			}
-		},
-		// The trigger is disabled while the request runs, so focus waits on the progress message.
-		onError: async () => {
-			await tick();
-			triggerButton?.focus();
 		}
 	}));
+
+	// The trigger is disabled while the request runs, so focus waits on the progress message and
+	// returns once a failure has re-enabled it.
+	$effect(() => {
+		if (!deleteMutation.isError) return;
+		void tick().then(() => triggerButton?.focus());
+	});
 </script>
 
 <AlertDialog.Root
@@ -55,7 +58,8 @@
 			keepButton?.focus();
 		}}
 		onCloseAutoFocus={(event) => {
-			if (!deleteMutation.isPending) return;
+			if (!isDeletionConfirmed) return;
+			isDeletionConfirmed = false;
 			event.preventDefault();
 			progressMessage?.focus();
 		}}
@@ -73,6 +77,7 @@
 				variant="destructive"
 				disabled={deleteMutation.isPending}
 				onclick={() => {
+					isDeletionConfirmed = true;
 					isConfirming = false;
 					deleteMutation.mutate();
 				}}>{m.settings_delete_account()}</AlertDialog.Action

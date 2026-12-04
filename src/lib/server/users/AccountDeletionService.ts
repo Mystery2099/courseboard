@@ -37,14 +37,22 @@ import {
 } from './ApplicationUserRepository.ts';
 import { clerkIdentityRemover, type ClerkIdentityRemover } from './ClerkIdentityRemover.ts';
 
+const SWEEP_TIMER_KEY = Symbol.for('courseboard.accountDeletionSweep');
+const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
+
 /**
  * Deletes a member's own account. One transaction removes the profile, academic history and private
  * notes, followed courses, reactions, moderator assignments, mention links to the account, and the
  * invitations holding its email, and claims its unpublished uploads. Posts, replies, and reviews stay
  * and show "Deleted user"; published reviews keep counting in course statistics. The Clerk identity
- * is deleted as the transaction's last step, so a Clerk failure leaves everything in place to retry.
+ * is deleted as the transaction's last step, so a Clerk failure leaves everything in place to retry,
+ * and an hourly sweep finishes any deletion that Clerk completed but MongoDB didn't.
  */
 export class AccountDeletionService {
+	/** Long enough that a deletion still running isn't mistaken for an interrupted one. */
+	private static readonly INTERRUPTED_AFTER_MILLISECONDS = 10 * 60 * 1000;
+	private static readonly SWEEP_BATCH_SIZE = 50;
+
 	constructor(
 		private readonly users: ApplicationUserRepository,
 		private readonly histories: AcademicHistoryRepository,
@@ -66,27 +74,59 @@ export class AccountDeletionService {
 			throw new AccessDeniedError('forbidden', "Administrators can't delete their account.");
 		}
 		const userId = new ObjectId(user.id);
-		let isDeleted: boolean;
+		// Committed first, so the sweep can finish a deletion that Clerk completed and MongoDB didn't.
+		await this.users.markDeletionRequested(userId, new Date());
 		try {
-			isDeleted = await this.deleteInTransaction(user, userId);
+			return await this.finishDeletion(userId, user.clerkUserId);
 		} catch (cause) {
 			// Clerk may have deleted the identity before the commit failed, or its reply was lost. The
 			// member can no longer sign in to retry, so finish the MongoDB side now.
 			if (await this.identities.exists(user.clerkUserId)) throw cause;
-			isDeleted = await this.deleteInTransaction(user, userId);
+			return this.finishDeletion(userId, user.clerkUserId);
 		}
-		if (!isDeleted) return false;
-		this.connections.closeConnectionsOf(user.id);
-		void this.images
-			.deleteReleasedUploadsOf(userId)
-			.catch((cause: unknown) =>
-				console.error("Couldn't delete a deleted account's uploads:", cause)
-			);
-		return true;
 	}
 
-	private deleteInTransaction(user: ApplicationUser, userId: ObjectId): Promise<boolean> {
-		return mongoClientProvider.runInTransaction(async (session) => {
+	/**
+	 * Sweeps now and every hour after. The timer is kept per process, so a development reload
+	 * replaces it instead of adding another.
+	 */
+	startSweeping(): void {
+		const sweepTimers = globalThis as { [SWEEP_TIMER_KEY]?: ReturnType<typeof setInterval> };
+		clearInterval(sweepTimers[SWEEP_TIMER_KEY]);
+		const sweep = () =>
+			void this.finishInterruptedDeletions().catch((cause: unknown) =>
+				console.error("Couldn't sweep interrupted account deletions:", cause)
+			);
+		sweep();
+		// Unreferenced, so the timer never keeps the process alive on its own.
+		sweepTimers[SWEEP_TIMER_KEY] = setInterval(sweep, HOUR_IN_MILLISECONDS).unref();
+	}
+
+	/**
+	 * Finishes deletions whose Clerk identity is gone. When the identity still exists, Clerk refused
+	 * the deletion and the member can sign in to try again, so the request is cleared instead.
+	 */
+	async finishInterruptedDeletions(): Promise<void> {
+		const requestedBefore = new Date(
+			Date.now() - AccountDeletionService.INTERRUPTED_AFTER_MILLISECONDS
+		);
+		const unfinished = await this.users.findUnfinishedDeletions(
+			requestedBefore,
+			AccountDeletionService.SWEEP_BATCH_SIZE
+		);
+		for (const { _id: userId, clerkUserId } of unfinished) {
+			try {
+				if (await this.identities.exists(clerkUserId))
+					await this.users.clearDeletionRequest(userId);
+				else await this.finishDeletion(userId, clerkUserId);
+			} catch (cause) {
+				console.error("Couldn't finish an interrupted account deletion:", cause);
+			}
+		}
+	}
+
+	private async finishDeletion(userId: ObjectId, clerkUserId: string): Promise<boolean> {
+		const isDeleted = await mongoClientProvider.runInTransaction(async (session) => {
 			const deleted = await this.users.markDeleted(userId, new Date(), session);
 			if (!deleted) return false;
 			await this.histories.deleteAllOf(userId, session);
@@ -100,9 +140,17 @@ export class AccountDeletionService {
 			}
 			// Throwing here aborts the transaction. A retried transaction finds the identity gone, which
 			// counts as deleted.
-			await this.identities.deleteIdentity(user.clerkUserId);
+			await this.identities.deleteIdentity(clerkUserId);
 			return true;
 		});
+		if (!isDeleted) return false;
+		this.connections.closeConnectionsOf(userId.toHexString());
+		void this.images
+			.deleteReleasedUploadsOf(userId)
+			.catch((cause: unknown) =>
+				console.error("Couldn't delete a deleted account's uploads:", cause)
+			);
+		return true;
 	}
 }
 

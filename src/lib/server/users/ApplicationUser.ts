@@ -29,6 +29,8 @@ export interface ApplicationUserDocument {
 	onboardedAt?: Date;
 	/** The course page opened most recently, resumed after sign-in. Absent until the first visit. */
 	lastVisitedCourseId?: ObjectId;
+	/** Set before an account deletion starts and cleared when it finishes, so a sweep can finish it. */
+	deletionRequestedAt?: Date;
 	deletedAt?: Date;
 }
 
