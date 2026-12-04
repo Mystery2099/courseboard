@@ -12,7 +12,7 @@ Embedding can be useful when the data is small, bounded, and really owned by one
 
 | Collection | Likely fields | What to watch |
 | --- | --- | --- |
-| `users` | `_id`, clerkUserId, role, status, username, displayName, primaryInstitutionId, primaryInstitutionHidden, onboardedAt, lastVisitedCourseId | Application profile linked to Clerk; credentials stay in Clerk. Onboarding sets the username, display name, and primary institution together. `primaryInstitutionHidden` is absent until the user hides their school from other users. `lastVisitedCourseId` lets sign-in resume the last course |
+| `users` | `_id`, clerkUserId, role, status, username, displayName, primaryInstitutionId, primaryInstitutionHidden, onboardedAt, lastVisitedCourseId | Application profile linked to Clerk; credentials stay in Clerk. Onboarding sets the username, display name, and primary institution together. `primaryInstitutionHidden` is absent until the user hides their school from other users. `lastVisitedCourseId` lets sign-in resume the last course. Deleting an account sets `status` to `deleted` with `deletedAt` and removes every profile field, keeping `_id`, `clerkUserId`, `role`, and `admittedAt` so retained content joins to a nameless record and a sign-in can finish deleting the Clerk identity |
 | `institutions` | `_id`, name, normalized name, optional identifiers | Used for course identity and discovery |
 | `courses` | `_id`, institutionId, code, normalizedCode, title, description, spaceId | Don't identify courses by code alone |
 | `spaces` | `_id`, courseId | One canonical space per course, created in the same transaction as the course, which stores its `spaceId`. Routes use the course id, so there's no slug; views are fixed, and general communities are deferred |
@@ -87,7 +87,7 @@ Each index was checked with `explain()` against the demo data, and the plans are
 
 A useful lab demonstration would match visible, nonremoved posts where `kind = review` and `courseId` matches the chosen course, then group those reviews to calculate the review count, average workload (1 to 5), and percentage of people who said they'd take it again (yes/no). If a field can ever be missing, exclude it from that average and show the actual denominator rather than pretending everybody answered. **Private history and notes must never be involved.**
 
-**Built:** `ReviewRepository.getStatistics()` matches `courseId`, `kind: review`, and `state: published`, then groups for count, average workload, and the average of 100/0 for would-take-again. Every review requires both ratings. An empty result returns count 0 and null averages. It doesn't join users, so anonymizing an account later won't remove its published reviews from statistics.
+**Built:** `ReviewRepository.getStatistics()` matches `courseId`, `kind: review`, and `state: published`, then groups for count, average workload, and the average of 100/0 for would-take-again. Every review requires both ratings. An empty result returns count 0 and null averages. It doesn't join users, so a deleted account's published reviews keep counting.
 
 ## Why academic history has its own collection
 
@@ -118,13 +118,13 @@ Reactions (built November 19, 2026) could have lived in three places. I compared
 | Reading a thread | One aggregation grouped by target and emoji | No extra read | Arrays grow with every reactor |
 | Risk | An extra query per thread load | Counts drift; a count field invites sorting | Post documents grow without limit |
 
-Only the thread page shows counts, so a stored copy would save nothing on the lists while costing a transaction per toggle. Keeping counts off `posts` also means nothing that orders, filters, or aggregates posts, including review statistics, has a reaction field to read. Review threads take no reactions at all. When account deletion is built it should delete the account's reactions, and permanently deleting a post or reply should delete the reactions on it.
+Only the thread page shows counts, so a stored copy would save nothing on the lists while costing a transaction per toggle. Keeping counts off `posts` also means nothing that orders, filters, or aggregates posts, including review statistics, has a reaction field to read. Review threads take no reactions at all. Account deletion deletes the account's reactions; permanently deleting a post or reply should delete the reactions on it. Reactions have no `userId` index, so that deletion scans the collection, which is fine while it is small and deletions are rare.
 
 ## Why mentions live on posts and replies
 
 Mentions (built November 20, 2026) store `mentions: [{ userId, username }]` on the post or reply that holds them, rather than in a `mentions` collection. The server checks each `@username` before the write and saves the result with the text in the same insert, so a post can never be stored without its mentions, or the reverse. The list then reads both collections with one `$unionWith` aggregation, each side an index range, and drops removed or deleted posts and replies on them with the same `state` filter as everything else. A separate collection would add a second write, and a reply's transaction would need to cover it, for no state of its own: mentions have no read or unread flag.
 
-The username sits beside the id so a thread renders mention links without a lookup; usernames can't be changed. Reviews take no mentions in their own text, which can be edited, but replies on a review thread can mention people. When account deletion is built it should clear the deleted account's entries from `mentions`.
+The username sits beside the id so a thread renders mention links without a lookup; usernames can't be changed. Reviews take no mentions in their own text, which can be edited, but replies on a review thread can mention people. Account deletion pulls the deleted account's entries from `mentions`, so the `@username` stays as text without a link.
 
 ## Edge cases we shouldn't ignore
 
