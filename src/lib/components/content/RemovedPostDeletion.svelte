@@ -16,8 +16,11 @@
 	}: {
 		postId: string;
 		kind: PostKind;
-		/** Refreshes whatever showed the removed post. */
-		onDeleted: () => Promise<unknown>;
+		/**
+		 * Takes the post off whatever showed it and starts a refresh, resolving once it is off the screen's
+		 * data rather than when the refresh ends, so focus can move at once.
+		 */
+		onDeleted: () => Promise<void>;
 		/** Where keyboard focus goes once this control has gone with the post. */
 		focusAfterDeletion: () => HTMLElement | null;
 	} = $props();
