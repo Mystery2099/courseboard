@@ -110,10 +110,13 @@
 				return parsed.success ? undefined : { fields: describeFieldIssues(parsed.error) };
 			}
 		},
-		onSubmit: ({ value }) => {
+		// Waiting keeps the form submitting until the save ends; saveMutation.error shows a failure.
+		onSubmit: async ({ value }) => {
 			const parsed = updateHistoryEntrySchema.safeParse(toRequest(value));
 			if (value.course && parsed.success) {
-				saveMutation.mutate({ course: value.course, request: parsed.data });
+				await saveMutation
+					.mutateAsync({ course: value.course, request: parsed.data })
+					.catch(() => undefined);
 			}
 		},
 		onSubmitInvalid: ({ value }) => void focusFirstProblem(value)
@@ -146,7 +149,7 @@
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		if (saveMutation.isPending || form.state.isSubmitting) return;
+		if (form.state.isSubmitting) return;
 		void form.handleSubmit();
 	}
 </script>
