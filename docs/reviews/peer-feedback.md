@@ -6,7 +6,7 @@ Feedback from people who tried Courseboard, my response, and what I changed. The
 
 David tried the app and sent six notes over Discord. Codex (GPT-6.2 Sol) and OpenCode (GLM-5.3 Flash) reviewed each against the spec and the code before I decided anything.
 
-| Feedback | What the app does now | Response |
+| Feedback | What the app did when he tried it | Response |
 | --- | --- | --- |
 | "sign in button on invite screen" | Signed-out visitors to an invitation see **Sign up** and **Sign in**. Both return to the invitation, where a signed-in account accepts it. | Undecided. Sign in is deliberate: it's how someone who already has an account with the invited email accepts. He gave no failure, so he probably wondered why it was there. Check the hosted flow, then decide whether the prompt needs clearer wording. |
 | "i want more emoji" | Six fixed reactions. | Undecided. The fixed set is a spec decision that keeps reactions from turning into votes. One or two more fit that decision; a full picker doesn't. |

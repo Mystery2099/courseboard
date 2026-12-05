@@ -108,6 +108,13 @@ export function imageLightbox(onOpenChange: (isOpen: boolean) => void): Attachme
 		});
 
 		lightbox.init();
-		return () => lightbox.destroy();
+		return () => {
+			// PhotoSwipe can't close during its opening fade, so a viewer removed then finishes first.
+			const pswp = lightbox.pswp;
+			if (pswp && !pswp.opener.isOpen && !pswp.isDestroying) {
+				pswp.on('openingAnimationEnd', () => pswp.destroy());
+			}
+			lightbox.destroy();
+		};
 	};
 }
