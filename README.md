@@ -41,6 +41,7 @@ Images on reviews and administrator-managed profanity filtering remain planned; 
 | Validation | Zod | Validate boundary inputs and infer types from schemas |
 | Languages | Paraglide JS (inlang) | English and Spanish UI text as typed messages; more languages are message files |
 | Client data | TanStack Query | Cache interactive server data from the start |
+| Forms | TanStack Form | Hold form values and put each schema error on its field in the review and history forms |
 | Realtime | Socket.IO with WebSocket transport | Authenticated course/thread subscriptions and reconnect handling |
 | Markdown | markdown-it | Render posts and replies safely, the same way on the server and in the browser |
 | Image viewer | PhotoSwipe | Open attached images in place with pinch and keyboard zoom and a download button |
@@ -49,7 +50,7 @@ Images on reviews and administrator-managed profanity filtering remain planned; 
 | Hosting | Render Free | Run the application separately from Atlas and my personal server |
 | Search | MongoDB text indexes and ordinary indexes | Basic text search, exact course-code lookup, and structured filters |
 
-TanStack Virtual is available for growing browsing lists where virtualization helps. It doesn't limit cached data, so we'll bound retained pages separately. TanStack Table is a possible addition for richer admin tables. Superforms can wait until form handling actually needs it.
+TanStack Virtual is available for growing browsing lists where virtualization helps. It doesn't limit cached data, so we'll bound retained pages separately. TanStack Table is a possible addition for richer admin tables.
 
 Clerk's Svelte integration is community-maintained. MFA is deferred, and Google login is still undecided.
 

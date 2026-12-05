@@ -1,6 +1,6 @@
 # Decisions and open questions
 
-**Last reviewed:** December 4, 2026
+**Last reviewed:** December 5, 2026
 
 I want one place to check whether something is actually decided, because otherwise a suggestion from an old design conversation can quietly turn into a requirement. The [product spec](../product/product-spec.md) describes how the app behaves; this file records what I chose, why, and what I turned down. Nothing is confirmed until I've actually chosen it, and an example screen doesn't decide anything on its own.
 
@@ -44,6 +44,7 @@ When we settle something, add it here with what we chose, what we rejected, and 
 | Clerk self-deletion | Admission turns off Clerk's per-user self-deletion for each member, and the app hides Clerk's own Delete account section. The five existing development users were switched off by hand (December 4, 2026) | Deleting through Clerk directly would leave the member's profile, history, and notes in MongoDB with no sign-in to clean them up. Clerk's instance-wide switch can only be changed in its dashboard, while the per-user flag goes through the API and also covers a future production instance. A Clerk failure here rejects the admission, so nobody is admitted with self-deletion on |
 | What deletion removes | The account's profile, academic history and notes, followed courses, reactions, moderator assignments, mention links in other people's posts, and every invitation to its email. Unpublished uploads are deleted; uploads still in progress are left to the day-old sweep (December 4, 2026) | Each holds personal data or only exists for that person. Invitations carry the email address, so all of them go, not just the one that admitted the account. An upload still in progress can finish writing to R2 after a deletion, so only the sweep, which waits a day, can delete those bytes safely |
 | Client data | TanStack Query from the start, isolated per account | One owner for interactive server data |
+| Forms | TanStack Form for the review and history forms; Superforms turned down (December 5, 2026) | Both forms send their requests through TanStack Query mutations to the API, and TanStack Form submits straight into them. Superforms expects SvelteKit form actions, so its SPA mode would wrap those requests in a fake action, and its string errors lose the length limits our translated messages show |
 | Languages | Paraglide JS, English first and Spanish second, with more languages added as message files. The language comes from a cookie, then the browser's `Accept-Language`, then English; URLs carry no language prefix (November 15, 2026) | Free, typed message functions, and only the messages a page uses are shipped. Started before the app is feature complete because every new screen would otherwise add text to extract later. Posts and reviews stay in the language they were written in |
 | Error text | The server sends stable error and validation codes; the web client translates them (November 15, 2026) | Keeps display text on the client. API responses still carry an English `message` for logs and other clients, but the web client never shows it |
 | Package manager | pnpm | My preferred package manager |
