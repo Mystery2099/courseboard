@@ -175,8 +175,18 @@ describe('post HTTP API', () => {
 		'reports %s as a conflict',
 		async (kind) => {
 			vi.spyOn(reviewService, 'createReview').mockResolvedValue({ kind });
+			const review = {
+				title: 'Fair workload',
+				bodyMarkdown: 'Labs take an evening each.',
+				workload: 3,
+				wouldTakeAgain: true,
+				historyEntryId: '000000000000000000000004',
+				acknowledgedStatus: 'took',
+				acknowledgedTerm: { season: 'fall', year: 2025 },
+				disclosureAcknowledged: true
+			};
 			const response = await createReview(
-				requestEvent(student, jsonRequest('POST', `/api/courses/${courseId}/reviews`, {}))
+				requestEvent(student, jsonRequest('POST', `/api/courses/${courseId}/reviews`, review))
 			);
 			expect(response.status).toBe(409);
 			expect((await response.json()).error.code).toBe(kind);

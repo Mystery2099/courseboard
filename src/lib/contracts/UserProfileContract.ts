@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { objectIdSchema } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
+import { ApiEndpoint, emptyRequestBodySchema } from './ApiEndpoint.ts';
 
 /** A character a username can hold, as a regular expression class; capitals are lowercased. */
 export const USERNAME_CHARACTER_SOURCE = '[A-Za-z0-9_]';
@@ -29,6 +30,8 @@ export const completeOnboardingSchema = z.object({
 	displayName: displayNameSchema
 });
 
+export type CompleteOnboardingRequest = z.output<typeof completeOnboardingSchema>;
+
 export const updateProfileSchema = z
 	.object({
 		displayName: displayNameSchema.optional(),
@@ -39,6 +42,8 @@ export const updateProfileSchema = z
 			changes.displayName !== undefined || changes.isPrimaryInstitutionHidden !== undefined,
 		'profile-change-required' satisfies ValidationErrorCode
 	);
+
+export type UpdateProfileRequest = z.output<typeof updateProfileSchema>;
 
 export interface OwnProfileResponse {
 	username: string;
@@ -68,3 +73,23 @@ export interface PublicProfileResponse {
 	 */
 	suspension: { isSuspended: boolean } | null;
 }
+
+export const userProfileEndpoints = {
+	getOwnProfile: ApiEndpoint.get('/api/profile').returning<OwnProfileResponse>(),
+	/** Completes onboarding. The profile can only be created once. */
+	completeOnboarding: ApiEndpoint.post('/api/profile')
+		.withJsonBody(completeOnboardingSchema)
+		.creating<OwnProfileResponse>(),
+	updateProfile: ApiEndpoint.patch('/api/profile')
+		.withJsonBody(updateProfileSchema)
+		.returning<OwnProfileResponse>(),
+	getPublicProfile: ApiEndpoint.get('/api/users/[username]').returning<PublicProfileResponse>(),
+	/** Deletes the caller's own account; their posts, replies, and reviews stay as "Deleted user". */
+	deleteOwnAccount: ApiEndpoint.delete('/api/account'),
+	/** Suspends the member. Administrators only. */
+	suspendUser: ApiEndpoint.put('/api/users/[username]/suspension').withJsonBody(
+		emptyRequestBodySchema
+	),
+	/** Reinstates the member. Administrators only. */
+	reinstateUser: ApiEndpoint.delete('/api/users/[username]/suspension')
+};

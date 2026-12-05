@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { timestampIdCursorSchema } from './ApiContract.ts';
 import type { PostKind } from './PostContract.ts';
 import type { ReviewData } from './ReviewContract.ts';
+import { ApiEndpoint } from './ApiEndpoint.ts';
 
 /** `posts` are questions and discussions; reviews have their own list. */
 export const PROFILE_ACTIVITY_TYPES = ['posts', 'replies', 'reviews'] as const;
@@ -12,6 +13,8 @@ export const profileActivityQuerySchema = z.object({
 	/** The `nextCursor` of the previous page: a timestamp and an id. */
 	after: timestampIdCursorSchema.optional()
 });
+
+export type ProfileActivityQuery = z.output<typeof profileActivityQuerySchema>;
 
 export interface ProfileActivityCourseResponse {
 	id: string;
@@ -52,3 +55,10 @@ export type ProfileActivityPageResponse =
 			nextCursor: string | null;
 	  }
 	| { type: 'replies'; replies: ProfileReplyActivityResponse[]; nextCursor: string | null };
+
+export const profileActivityEndpoints = {
+	/** One page of the caller's own posts, replies, or reviews. There is none for anyone else's. */
+	listOwnActivity: ApiEndpoint.get('/api/profile/activity')
+		.withQuery(profileActivityQuerySchema)
+		.returning<ProfileActivityPageResponse>()
+};

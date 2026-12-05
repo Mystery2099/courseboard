@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { academicTermSchema, type AcademicTerm } from './AcademicHistoryContract.ts';
 import { objectIdSchema } from './ApiContract.ts';
 import { createPostSchema, type PostDetailResponse } from './PostContract.ts';
+import { ApiEndpoint } from './ApiEndpoint.ts';
 
 export const REVIEW_PARTICIPATION_STATUSES = ['taking', 'took'] as const;
 export type ReviewParticipationStatus = (typeof REVIEW_PARTICIPATION_STATUSES)[number];
@@ -65,3 +66,15 @@ export type ReviewCreationResult =
 	| { kind: 'course-not-found' }
 	| { kind: 'history-required' }
 	| { kind: 'review-exists' };
+
+export const reviewEndpoints = {
+	getCourseContext: ApiEndpoint.get(
+		'/api/courses/[courseId]/reviews'
+	).returning<CourseReviewContextResponse>(),
+	createReview: ApiEndpoint.post('/api/courses/[courseId]/reviews')
+		.withJsonBody(createReviewSchema)
+		.creating<PostDetailResponse>(),
+	updateReview: ApiEndpoint.put('/api/posts/[postId]/review')
+		.withJsonBody(updateReviewSchema)
+		.returning<PostDetailResponse>()
+};

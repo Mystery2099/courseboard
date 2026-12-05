@@ -1,4 +1,10 @@
 import type { ApiErrorResponse } from '#lib/contracts/ApiContract.ts';
+import {
+	FILE_REQUEST_BODY,
+	type AnyApiEndpoint,
+	type ApiCallArguments,
+	type ApiResponseOf
+} from '#lib/contracts/ApiEndpoint.ts';
 
 export class ApiRequestError extends Error {
 	constructor(
@@ -10,48 +16,47 @@ export class ApiRequestError extends Error {
 	}
 }
 
-/** Same-origin JSON requests to the HTTP API, turning error responses into `ApiRequestError`. */
+/** The arguments may be left out when the endpoint needs none. */
+type ApiCallArgumentList<Endpoint extends AnyApiEndpoint> =
+	Partial<ApiCallArguments<Endpoint>> extends ApiCallArguments<Endpoint>
+		? [call?: ApiCallArguments<Endpoint>]
+		: [call: ApiCallArguments<Endpoint>];
+
+/** Same-origin calls to the HTTP API, turning error responses into `ApiRequestError`. */
 export class ApiRequest {
-	static get<Response>(path: string): Promise<Response> {
-		return ApiRequest.send<Response>('GET', path);
-	}
-
-	static post<Response>(path: string, body: unknown): Promise<Response> {
-		return ApiRequest.send<Response>('POST', path, body);
-	}
-
-	static put<Response>(path: string, body: unknown): Promise<Response> {
-		return ApiRequest.send<Response>('PUT', path, body);
-	}
-
 	/** Resolves to undefined for an empty 204 response. */
-	static delete<Response = void>(path: string): Promise<Response> {
-		return ApiRequest.send<Response>('DELETE', path);
-	}
-
-	/** Sends a file as the raw request body, typed by the file's own MIME type. */
-	static async upload<Response>(path: string, file: Blob): Promise<Response> {
-		const response = await fetch(path, {
-			method: 'POST',
-			headers: { 'content-type': file.type || 'application/octet-stream' },
-			body: file
+	static async send<Endpoint extends AnyApiEndpoint>(
+		endpoint: Endpoint,
+		...[call]: ApiCallArgumentList<Endpoint>
+	): Promise<ApiResponseOf<Endpoint>> {
+		const { params, query, body } = (call ?? {}) as {
+			params?: Parameters<Endpoint['pathFor']>[0];
+			query?: Record<string, unknown>;
+			body?: unknown;
+		};
+		const response = await fetch(endpoint.urlFor(params ?? {}, query), {
+			method: endpoint.method,
+			...ApiRequest.requestBody(endpoint, body)
 		});
 		if (!response.ok) throw await ApiRequest.toError(response);
-		return (await response.json()) as Response;
+		if (response.status === 204) return undefined as ApiResponseOf<Endpoint>;
+		const isJson = response.headers.get('content-type')?.startsWith('application/json');
+		return (isJson ? await response.json() : await response.blob()) as ApiResponseOf<Endpoint>;
 	}
 
-	private static async send<Response>(
-		method: string,
-		path: string,
-		body?: unknown
-	): Promise<Response> {
-		const response = await fetch(path, {
-			method,
-			headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-			body: body === undefined ? undefined : JSON.stringify(body)
-		});
-		if (!response.ok) throw await ApiRequest.toError(response);
-		return (response.status === 204 ? undefined : await response.json()) as Response;
+	private static requestBody(endpoint: AnyApiEndpoint, body: unknown): RequestInit {
+		if (endpoint.bodyFormat === null) return {};
+		if (endpoint.bodyFormat === FILE_REQUEST_BODY) {
+			const file = body as Blob;
+			return {
+				headers: { 'content-type': file.type || 'application/octet-stream' },
+				body: file
+			};
+		}
+		return {
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(body ?? {})
+		};
 	}
 
 	private static async toError(response: Response): Promise<ApiRequestError> {

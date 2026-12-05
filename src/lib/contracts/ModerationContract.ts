@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MULTILINE_TEXT_PATTERN } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
 import type { PostKind } from './PostContract.ts';
+import { ApiEndpoint } from './ApiEndpoint.ts';
 
 /** The same list the report dialog offers, so a report's reason can become the removal's. */
 export const REMOVAL_REASONS = [
@@ -32,6 +33,7 @@ export const removePostSchema = z
 		path: ['note']
 	});
 export type RemovePostRequest = z.input<typeof removePostSchema>;
+export type ParsedRemovePostRequest = z.output<typeof removePostSchema>;
 
 export const MODERATION_ACTION_KINDS = [
 	'post-removed',
@@ -73,3 +75,13 @@ export interface ModerationActionListResponse {
 	actions: ModerationActionResponse[];
 	hasMoreActions: boolean;
 }
+
+export const moderationEndpoints = {
+	/** Removes the post with a reason. The course's moderators and administrators only. */
+	removePost: ApiEndpoint.put('/api/posts/[postId]/removal').withJsonBody(removePostSchema),
+	/** Restores a removed post. The course's moderators and administrators only. */
+	restorePost: ApiEndpoint.delete('/api/posts/[postId]/removal'),
+	/** The newest moderation actions. Administrators only. */
+	listModerationActions:
+		ApiEndpoint.get('/api/moderation-actions').returning<ModerationActionListResponse>()
+};

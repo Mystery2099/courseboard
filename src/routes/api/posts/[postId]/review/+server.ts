@@ -1,14 +1,11 @@
-import { json } from '@sveltejs/kit';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { reviewEndpoints } from '#lib/contracts/ReviewContract.ts';
 import { reviewService } from '#lib/server/content/ReviewService.ts';
-import { apiResponse, readApiJson, requireApiIdentity } from '#lib/server/http/ApiResponse.ts';
-import { postNotFound } from '../../PostApiErrors.ts';
-import type { RequestHandler } from './$types';
+import { postNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-export const PUT: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		const post = await reviewService.updateReview(params.postId, await readApiJson(request), actor);
-		return post ? json(post) : postNotFound();
-	});
+export const { PUT } = ApiRoute.serve(
+	reviewEndpoints.updateReview,
+	'admitted',
+	async ({ actor, params, body }) =>
+		(await reviewService.updateReview(params.postId, body, actor)) ?? postNotFound()
+);

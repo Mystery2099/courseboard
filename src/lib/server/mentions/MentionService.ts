@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import {
 	MENTIONS_PER_BODY_LIMIT,
-	mentionListQuerySchema,
+	type MentionListQuery,
 	type MentionListResponse
 } from '#lib/contracts/MentionContract.ts';
 import type { MentionCreatedEvent } from '#lib/contracts/RealtimeContract.ts';
@@ -107,9 +107,11 @@ export class MentionService {
 		}
 	}
 
-	async listMentions(query: unknown, actor: ApplicationUser | null): Promise<MentionListResponse> {
+	async listMentions(
+		{ after }: MentionListQuery,
+		actor: ApplicationUser | null
+	): Promise<MentionListResponse> {
 		const user = AccessPolicy.requireOnboardedUser(actor);
-		const { after } = mentionListQuerySchema.parse(query);
 		await DatabaseIndexInitializer.ensureIndexes();
 		const pageSize = MentionService.PAGE_SIZE;
 		const rows = await this.mentions.findPage(

@@ -1,5 +1,10 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
+import {
+	createPostSchema,
+	createReplySchema,
+	postListQuerySchema
+} from '#lib/contracts/PostContract.ts';
 import { clerkClient } from 'svelte-clerk/server';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
 import { postService } from '#lib/server/content/PostService.ts';
@@ -101,12 +106,20 @@ it.skipIf(!testMongoDbUri)(
 			]);
 			const question = await postService.createPost(
 				courseIdText,
-				{ kind: 'question', title: 'Where is lab 3?', bodyMarkdown: 'Ask @ana_l.' },
+				createPostSchema.parse({
+					kind: 'question',
+					title: 'Where is lab 3?',
+					bodyMarkdown: 'Ask @ana_l.'
+				}),
 				author
 			);
 			const mentioning = await postService.createPost(
 				courseIdText,
-				{ kind: 'discussion', title: 'Study group', bodyMarkdown: 'Join us, @sam_r.' },
+				createPostSchema.parse({
+					kind: 'discussion',
+					title: 'Study group',
+					bodyMarkdown: 'Join us, @sam_r.'
+				}),
 				reader
 			);
 			if (question.kind !== 'created' || mentioning.kind !== 'created') {
@@ -115,7 +128,7 @@ it.skipIf(!testMongoDbUri)(
 			const questionId = question.post.id;
 			await replyService.createReply(
 				questionId,
-				{ bodyMarkdown: 'Room 204.', submissionId: crypto.randomUUID() },
+				createReplySchema.parse({ bodyMarkdown: 'Room 204.', submissionId: crypto.randomUUID() }),
 				author
 			);
 			await database.collection('posts').insertOne({
@@ -238,7 +251,9 @@ it.skipIf(!testMongoDbUri)(
 			});
 
 			// Content stays, shown as Deleted user, and the review still counts.
-			const posts = (await postService.listPosts(courseIdText, {}, reader))?.posts ?? [];
+			const posts =
+				(await postService.listPosts(courseIdText, postListQuerySchema.parse({}), reader))?.posts ??
+				[];
 			expect(posts.find((post) => post.id === questionId)?.author).toBeNull();
 			expect((await postService.getPost(questionId, reader))?.bodyMarkdown).toBe('Ask @ana_l.');
 			expect((await replyService.listReplies(questionId, {}, reader))?.replies).toMatchObject([

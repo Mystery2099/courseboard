@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MongoServerError, ObjectId } from 'mongodb';
+import { createReviewSchema, updateReviewSchema } from '#lib/contracts/ReviewContract.ts';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { AcademicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
@@ -91,7 +92,7 @@ describe('review service', () => {
 		const { service, posts, histories, events } = createService();
 		const result = await service.createReview(
 			courseId.toHexString(),
-			{
+			createReviewSchema.parse({
 				...request,
 				authorId: '000000000000000000000099',
 				courseId: '000000000000000000000099',
@@ -99,7 +100,7 @@ describe('review service', () => {
 				visibility: 'visible',
 				state: 'removed',
 				privateNote: 'Never publish this.'
-			},
+			}),
 			author
 		);
 
@@ -139,8 +140,7 @@ describe('review service', () => {
 		);
 	});
 
-	it('requires disclosure acknowledgement and valid ratings before any write', async () => {
-		const { service, posts } = createService();
+	it('requires disclosure acknowledgement and valid ratings', () => {
 		for (const invalid of [
 			{ disclosureAcknowledged: false },
 			{ workload: 0 },
@@ -148,11 +148,8 @@ describe('review service', () => {
 			{ workload: 2.5 },
 			{ wouldTakeAgain: 'false' }
 		]) {
-			await expect(
-				service.createReview(courseId.toHexString(), { ...request, ...invalid }, author)
-			).rejects.toThrow();
+			expect(createReviewSchema.safeParse({ ...request, ...invalid }).success).toBe(false);
 		}
-		expect(posts.insert).not.toHaveBeenCalled();
 	});
 
 	it('refuses an entry whose status or term changed after the disclosure was acknowledged', async () => {
@@ -163,7 +160,11 @@ describe('review service', () => {
 			{ acknowledgedTerm: { season: 'fall', year: 2025 } }
 		]) {
 			expect(
-				await service.createReview(courseId.toHexString(), { ...request, ...changed }, author)
+				await service.createReview(
+					courseId.toHexString(),
+					createReviewSchema.parse({ ...request, ...changed }),
+					author
+				)
 			).toEqual({ kind: 'history-required' });
 		}
 		expect(posts.insert).not.toHaveBeenCalled();
@@ -173,7 +174,9 @@ describe('review service', () => {
 		const { service, posts, histories } = createService();
 		vi.spyOn(histories, 'findReviewAttempt').mockResolvedValue(null);
 
-		expect(await service.createReview(courseId.toHexString(), request, author)).toEqual({
+		expect(
+			await service.createReview(courseId.toHexString(), createReviewSchema.parse(request), author)
+		).toEqual({
 			kind: 'history-required'
 		});
 		expect(posts.insert).not.toHaveBeenCalled();
@@ -182,7 +185,9 @@ describe('review service', () => {
 	it('reports both an existing review and a concurrent duplicate as conflicts', async () => {
 		const { service, reviews, posts, events } = createService();
 		const findExisting = vi.spyOn(reviews, 'findByAuthor').mockResolvedValue({ _id: postId });
-		expect(await service.createReview(courseId.toHexString(), request, author)).toEqual({
+		expect(
+			await service.createReview(courseId.toHexString(), createReviewSchema.parse(request), author)
+		).toEqual({
 			kind: 'review-exists'
 		});
 		expect(posts.insert).not.toHaveBeenCalled();
@@ -191,7 +196,9 @@ describe('review service', () => {
 		vi.spyOn(posts, 'insert').mockRejectedValue(
 			new MongoServerError({ code: 11000, message: 'Duplicate' })
 		);
-		expect(await service.createReview(courseId.toHexString(), request, author)).toEqual({
+		expect(
+			await service.createReview(courseId.toHexString(), createReviewSchema.parse(request), author)
+		).toEqual({
 			kind: 'review-exists'
 		});
 		expect(events.publishPostCreated).not.toHaveBeenCalled();
@@ -225,7 +232,12 @@ describe('review service', () => {
 		};
 		const result = await service.updateReview(
 			postId.toHexString(),
-			{ ...changes, courseId: new ObjectId().toHexString(), status: 'took', term: null },
+			updateReviewSchema.parse({
+				...changes,
+				courseId: new ObjectId().toHexString(),
+				status: 'took',
+				term: null
+			}),
 			author
 		);
 
@@ -281,10 +293,15 @@ describe('review service', () => {
 	it('refuses publishing without a profile or an existing course', async () => {
 		const { service, courses, posts } = createService();
 		await expect(
-			service.createReview(courseId.toHexString(), request, { ...author, profile: null })
+			service.createReview(courseId.toHexString(), createReviewSchema.parse(request), {
+				...author,
+				profile: null
+			})
 		).rejects.toMatchObject({ code: 'onboarding-required' });
 		vi.spyOn(courses, 'findSpaceId').mockResolvedValue(null);
-		expect(await service.createReview(courseId.toHexString(), request, author)).toEqual({
+		expect(
+			await service.createReview(courseId.toHexString(), createReviewSchema.parse(request), author)
+		).toEqual({
 			kind: 'course-not-found'
 		});
 		expect(posts.insert).not.toHaveBeenCalled();

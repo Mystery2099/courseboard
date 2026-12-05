@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectIdSchema } from './ApiContract.ts';
+import { ApiEndpoint, emptyRequestBodySchema } from './ApiEndpoint.ts';
 
 export const courseIdSchema = objectIdSchema;
 
@@ -60,3 +61,25 @@ export interface DemoCatalogLoadResponse {
 	institutionsCreated: number;
 	coursesCreated: number;
 }
+
+export interface CourseVisitResponse {
+	recorded: true;
+}
+
+export const courseCatalogEndpoints = {
+	listInstitutions: ApiEndpoint.get('/api/institutions').returning<InstitutionListResponse>(),
+	browseCourses: ApiEndpoint.get('/api/courses')
+		.withQuery(courseBrowseQuerySchema)
+		.returning<CourseBrowseResponse>(),
+	getCourse: ApiEndpoint.get('/api/courses/[courseId]').returning<CourseDetailResponse>(),
+	/** Records the course as the caller's last visited one, which sign-in resumes. */
+	recordCourseVisit: ApiEndpoint.put('/api/courses/[courseId]/visit')
+		.withJsonBody(emptyRequestBodySchema)
+		.returning<CourseVisitResponse>(),
+	listCatalogCourses: ApiEndpoint.get(
+		'/api/admin/catalog/courses'
+	).returning<CatalogCourseListResponse>(),
+	loadDemoCatalog: ApiEndpoint.post('/api/admin/catalog/demo-data')
+		.withJsonBody(emptyRequestBodySchema)
+		.returning<DemoCatalogLoadResponse>()
+};

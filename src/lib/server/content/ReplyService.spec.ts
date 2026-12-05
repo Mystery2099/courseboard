@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId, type ClientSession } from 'mongodb';
+import { createReplySchema } from '#lib/contracts/PostContract.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
@@ -105,7 +106,11 @@ describe('reply service', () => {
 
 		const result = await service.createReply(
 			postId.toHexString(),
-			{ bodyMarkdown: ' Count me in. ', submissionId, authorId: '000000000000000000000002' },
+			createReplySchema.parse({
+				bodyMarkdown: ' Count me in. ',
+				submissionId,
+				authorId: '000000000000000000000002'
+			}),
 			student
 		);
 
@@ -132,7 +137,13 @@ describe('reply service', () => {
 		const locked = createService({ ...post, lockedAt: new Date() });
 		const request = { bodyMarkdown: 'Late.', submissionId };
 
-		expect(await locked.service.createReply(postId.toHexString(), request, student)).toEqual({
+		expect(
+			await locked.service.createReply(
+				postId.toHexString(),
+				createReplySchema.parse(request),
+				student
+			)
+		).toEqual({
 			kind: 'post-locked'
 		});
 		expect(locked.recordReply).not.toHaveBeenCalled();
@@ -141,7 +152,11 @@ describe('reply service', () => {
 		const lockedMeanwhile = createService();
 		lockedMeanwhile.recordReply.mockResolvedValue(false);
 		expect(
-			await lockedMeanwhile.service.createReply(postId.toHexString(), request, student)
+			await lockedMeanwhile.service.createReply(
+				postId.toHexString(),
+				createReplySchema.parse(request),
+				student
+			)
 		).toEqual({ kind: 'post-locked' });
 		expect(lockedMeanwhile.insert).not.toHaveBeenCalled();
 		expect(lockedMeanwhile.events.publishReplyCreated).not.toHaveBeenCalled();
@@ -158,7 +173,11 @@ describe('reply service', () => {
 
 		const result = await service.createReply(
 			postId.toHexString(),
-			{ bodyMarkdown: 'Agreed.', submissionId, parentReplyId: topLevelReplyId.toHexString() },
+			createReplySchema.parse({
+				bodyMarkdown: 'Agreed.',
+				submissionId,
+				parentReplyId: topLevelReplyId.toHexString()
+			}),
 			student
 		);
 
@@ -180,7 +199,7 @@ describe('reply service', () => {
 
 		const result = await service.createReply(
 			postId.toHexString(),
-			{ bodyMarkdown: 'Count me in.', submissionId },
+			createReplySchema.parse({ bodyMarkdown: 'Count me in.', submissionId }),
 			student
 		);
 
@@ -211,7 +230,7 @@ describe('reply service', () => {
 
 			const result = await service.createReply(
 				postId.toHexString(),
-				{ bodyMarkdown: 'Count me in.', submissionId },
+				createReplySchema.parse({ bodyMarkdown: 'Count me in.', submissionId }),
 				student
 			);
 

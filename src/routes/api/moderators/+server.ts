@@ -1,31 +1,27 @@
-import { json } from '@sveltejs/kit';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
-import {
-	apiError,
-	apiResponse,
-	readApiJson,
-	requireApiIdentity
-} from '#lib/server/http/ApiResponse.ts';
+import { moderatorAssignmentEndpoints } from '#lib/contracts/ModeratorAssignmentContract.ts';
+import { apiError } from '#lib/server/http/ApiResponse.ts';
+import { courseNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 import { courseModeratorService } from '#lib/server/moderation/CourseModeratorService.ts';
-import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = ({ locals }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		return json(await courseModeratorService.listAssignments(locals.currentUser));
-	});
+export const { GET } = ApiRoute.serve(
+	moderatorAssignmentEndpoints.listAssignments,
+	'signed-in',
+	({ actor }) => courseModeratorService.listAssignments(actor)
+);
 
-export const POST: RequestHandler = ({ locals, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdministrator(locals.currentUser);
-		const result = await courseModeratorService.assignModerator(await readApiJson(request), actor);
+export const { POST } = ApiRoute.serve(
+	moderatorAssignmentEndpoints.assignModerator,
+	'administrator',
+	async ({ actor, body }) => {
+		const result = await courseModeratorService.assignModerator(body, actor);
 		switch (result.kind) {
 			case 'assigned':
-				return json(result.assignment, { status: 201 });
+				return result.assignment;
 			case 'course-not-found':
-				return apiError(404, 'course-not-found', 'This course does not exist.');
+				return courseNotFound();
 			case 'user-not-found':
 				return apiError(404, 'user-not-found', 'No onboarded user has this username.');
 		}
-	});
+	}
+);

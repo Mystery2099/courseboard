@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ApiEndpoint, emptyRequestBodySchema } from './ApiEndpoint.ts';
 
 /**
  * The fixed set people react with, stored as stable keys; the client chooses how each looks.
@@ -42,3 +43,19 @@ export type ReactionChangeResult =
 	| { kind: 'post-not-found' }
 	| { kind: 'reply-not-found' }
 	| { kind: 'reactions-not-allowed' };
+
+/** Reacting again with the same emoji, or removing a reaction that isn't there, changes nothing. */
+export const reactionEndpoints = {
+	/** Reaction counts for the post and every reply in its thread. */
+	listThreadReactions: ApiEndpoint.get(
+		'/api/posts/[postId]/reactions'
+	).returning<ThreadReactionsResponse>(),
+	addPostReaction: ApiEndpoint.put('/api/posts/[postId]/reactions/[emoji]').withJsonBody(
+		emptyRequestBodySchema
+	),
+	removePostReaction: ApiEndpoint.delete('/api/posts/[postId]/reactions/[emoji]'),
+	addReplyReaction: ApiEndpoint.put(
+		'/api/posts/[postId]/replies/[replyId]/reactions/[emoji]'
+	).withJsonBody(emptyRequestBodySchema),
+	removeReplyReaction: ApiEndpoint.delete('/api/posts/[postId]/replies/[replyId]/reactions/[emoji]')
+};

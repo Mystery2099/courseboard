@@ -1,38 +1,26 @@
-import { json } from '@sveltejs/kit';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { reviewEndpoints } from '#lib/contracts/ReviewContract.ts';
 import { reviewService } from '#lib/server/content/ReviewService.ts';
-import {
-	apiError,
-	apiResponse,
-	readApiJson,
-	requireApiIdentity
-} from '#lib/server/http/ApiResponse.ts';
-import type { RequestHandler } from './$types';
+import { apiError } from '#lib/server/http/ApiResponse.ts';
+import { courseNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-export const GET: RequestHandler = ({ locals, params }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		const context = await reviewService.getCourseContext(params.courseId, actor);
-		return context
-			? json(context)
-			: apiError(404, 'course-not-found', 'This course does not exist.');
-	});
+export const { GET } = ApiRoute.serve(
+	reviewEndpoints.getCourseContext,
+	'admitted',
+	async ({ actor, params }) =>
+		(await reviewService.getCourseContext(params.courseId, actor)) ?? courseNotFound()
+);
 
-export const POST: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		const result = await reviewService.createReview(
-			params.courseId,
-			await readApiJson(request),
-			actor
-		);
+export const { POST } = ApiRoute.serve(
+	reviewEndpoints.createReview,
+	'admitted',
+	async ({ actor, params, body }) => {
+		const result = await reviewService.createReview(params.courseId, body, actor);
 		switch (result.kind) {
 			case 'created':
-				return json(result.post, { status: 201 });
+				return result.post;
 			case 'course-not-found':
-				return apiError(404, result.kind, 'This course does not exist.');
+				return courseNotFound();
 			case 'history-required':
 				return apiError(
 					409,
@@ -46,4 +34,5 @@ export const POST: RequestHandler = ({ locals, params, request }) =>
 					'You already have a review for this course. Edit it instead.'
 				);
 		}
-	});
+	}
+);

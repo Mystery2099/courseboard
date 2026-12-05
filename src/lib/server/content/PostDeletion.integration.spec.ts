@@ -1,5 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId, type Db } from 'mongodb';
+import { removePostSchema } from '#lib/contracts/ModerationContract.ts';
+import {
+	createPostSchema,
+	createReplySchema,
+	postListQuerySchema
+} from '#lib/contracts/PostContract.ts';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
 import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
@@ -93,7 +99,11 @@ it.skipIf(!testMongoDbUri)(
 
 			const created = await postService.createPost(
 				courseIdText,
-				{ kind: 'question', title: 'Where is lab 3?', bodyMarkdown: 'My email is in here.' },
+				createPostSchema.parse({
+					kind: 'question',
+					title: 'Where is lab 3?',
+					bodyMarkdown: 'My email is in here.'
+				}),
 				author
 			);
 			if (created.kind !== 'created') throw new Error('The post was not created.');
@@ -113,7 +123,7 @@ it.skipIf(!testMongoDbUri)(
 				);
 			const reply = await replyService.createReply(
 				postId,
-				{ bodyMarkdown: 'Room 204.', submissionId: crypto.randomUUID() },
+				createReplySchema.parse({ bodyMarkdown: 'Room 204.', submissionId: crypto.randomUUID() }),
 				reader
 			);
 			expect(reply.kind).toBe('created');
@@ -137,7 +147,9 @@ it.skipIf(!testMongoDbUri)(
 				}
 			});
 			expect((await replyService.listReplies(postId, {}, reader))?.replies).toHaveLength(1);
-			expect((await postService.listPosts(courseIdText, {}, reader))?.posts).toEqual([]);
+			expect(
+				(await postService.listPosts(courseIdText, postListQuerySchema.parse({}), reader))?.posts
+			).toEqual([]);
 			expect(await database.collection('images').findOne({ _id: imageId })).toMatchObject({
 				state: 'deleting'
 			});
@@ -164,9 +176,13 @@ it.skipIf(!testMongoDbUri)(
 			const readerReviewId = (await reviewService.getCourseContext(courseIdText, reader))
 				?.ownReviewId;
 			if (!readerReviewId) throw new Error('The review was not found.');
-			expect(await postService.removePost(readerReviewId, { reason: 'spam' }, administrator)).toBe(
-				true
-			);
+			expect(
+				await postService.removePost(
+					readerReviewId,
+					removePostSchema.parse({ reason: 'spam' }),
+					administrator
+				)
+			).toBe(true);
 			expect(await reviewService.getCourseContext(courseIdText, reader)).toMatchObject({
 				ownReviewId: readerReviewId,
 				isOwnReviewRemoved: true

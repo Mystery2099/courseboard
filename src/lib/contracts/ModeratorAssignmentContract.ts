@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { objectIdSchema } from './ApiContract.ts';
 import { courseIdSchema } from './CourseCatalogContract.ts';
 import { usernameSchema } from './UserProfileContract.ts';
+import { ApiEndpoint } from './ApiEndpoint.ts';
 
 export const moderatorAssignmentIdSchema = objectIdSchema;
 
@@ -13,6 +14,8 @@ export const assignModeratorSchema = z.object({
 		usernameSchema
 	)
 });
+
+export type AssignModeratorRequest = z.output<typeof assignModeratorSchema>;
 
 export interface ModeratorAssignmentResponse {
 	id: string;
@@ -30,3 +33,11 @@ export type ModeratorAssignmentResult =
 	| { kind: 'assigned'; assignment: ModeratorAssignmentResponse }
 	| { kind: 'course-not-found' }
 	| { kind: 'user-not-found' };
+
+export const moderatorAssignmentEndpoints = {
+	listAssignments: ApiEndpoint.get('/api/moderators').returning<ModeratorAssignmentListResponse>(),
+	assignModerator: ApiEndpoint.post('/api/moderators')
+		.withJsonBody(assignModeratorSchema)
+		.creating<ModeratorAssignmentResponse>(),
+	removeAssignment: ApiEndpoint.delete('/api/moderators/[assignmentId]')
+};

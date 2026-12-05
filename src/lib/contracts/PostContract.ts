@@ -3,6 +3,7 @@ import { MULTILINE_TEXT_PATTERN, objectIdSchema, timestampIdCursorSchema } from 
 import type { ValidationErrorCode } from './ErrorContract.ts';
 import { imageAttachmentsSchema, type AttachedImageResponse } from './ImageContract.ts';
 import type { ReviewData } from './ReviewContract.ts';
+import { ApiEndpoint, emptyRequestBodySchema } from './ApiEndpoint.ts';
 
 /** Questions and discussions use the general composer; reviews have their own publishing rules. */
 export const THREAD_KINDS = ['question', 'discussion'] as const;
@@ -71,6 +72,7 @@ export const createPostSchema = z.object({
 });
 
 export type CreatePostRequest = z.input<typeof createPostSchema>;
+export type ParsedCreatePostRequest = z.output<typeof createPostSchema>;
 
 export const postListQuerySchema = z
 	.object({
@@ -103,6 +105,8 @@ export const postListQuerySchema = z
 		{ path: ['after'], message: 'cursor-order-mismatch' satisfies ValidationErrorCode }
 	);
 
+export type PostListQuery = z.output<typeof postListQuerySchema>;
+
 export const createReplySchema = z.object({
 	bodyMarkdown: bodySchema(REPLY_BODY_MAX_LENGTH),
 	/** A top-level reply of the same post. Replies nest one level, so a nested reply can't be a parent. */
@@ -113,11 +117,14 @@ export const createReplySchema = z.object({
 });
 
 export type CreateReplyRequest = z.input<typeof createReplySchema>;
+export type ParsedCreateReplyRequest = z.output<typeof createReplySchema>;
 
 export const replyListQuerySchema = z.object({
 	/** The `nextCursor` of the previous page. */
 	after: objectIdSchema.optional()
 });
+
+export type ReplyListQuery = z.output<typeof replyListQuerySchema>;
 
 export const acceptReplySchema = z.object({ replyId: objectIdSchema });
 
@@ -213,3 +220,36 @@ export type AcceptedReplyChangeResult =
 	| { kind: 'post-not-found' }
 	| { kind: 'not-a-question' }
 	| { kind: 'reply-not-found' };
+
+export const postEndpoints = {
+	/** One page of the course's posts, without their bodies. */
+	listPosts: ApiEndpoint.get('/api/courses/[courseId]/posts')
+		.withQuery(postListQuerySchema)
+		.returning<PostListResponse>(),
+	createPost: ApiEndpoint.post('/api/courses/[courseId]/posts')
+		.withJsonBody(createPostSchema)
+		.creating<PostDetailResponse>(),
+	getPost: ApiEndpoint.get('/api/posts/[postId]').returning<PostDetailResponse>(),
+	/** Deletes the post, leaving a placeholder with its replies. Its author only. */
+	deletePost: ApiEndpoint.delete('/api/posts/[postId]'),
+	/** One page of the thread's replies, oldest first. */
+	listReplies: ApiEndpoint.get('/api/posts/[postId]/replies')
+		.withQuery(replyListQuerySchema)
+		.returning<ReplyListResponse>(),
+	/** Repeating a request with the same `submissionId` returns the reply stored the first time. */
+	createReply: ApiEndpoint.post('/api/posts/[postId]/replies')
+		.withJsonBody(createReplySchema)
+		.creating<ReplyResponse>(),
+	/** Chooses or replaces the accepted reply. Only the question's author may. */
+	chooseAcceptedReply: ApiEndpoint.put('/api/posts/[postId]/accepted-reply')
+		.withJsonBody(acceptReplySchema)
+		.returning<PostDetailResponse>(),
+	clearAcceptedReply: ApiEndpoint.delete(
+		'/api/posts/[postId]/accepted-reply'
+	).returning<PostDetailResponse>(),
+	/** Locks the thread against new replies. The course's moderators and administrators only. */
+	lockPost: ApiEndpoint.put('/api/posts/[postId]/lock')
+		.withJsonBody(emptyRequestBodySchema)
+		.returning<PostDetailResponse>(),
+	unlockPost: ApiEndpoint.delete('/api/posts/[postId]/lock').returning<PostDetailResponse>()
+};

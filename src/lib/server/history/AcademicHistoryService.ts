@@ -1,13 +1,13 @@
 import { ObjectId } from 'mongodb';
 import {
-	createHistoryEntrySchema,
 	historyEntryIdSchema,
-	updateHistoryEntrySchema,
+	type CreateHistoryEntryRequest,
 	type HistoryCourseResponse,
 	type HistoryEntryCreationResult,
 	type HistoryEntryUpdateResult,
 	type OwnHistoryEntryResponse,
 	type OwnHistoryResponse,
+	type UpdateHistoryEntryRequest,
 	type VisibleHistoryResponse
 } from '#lib/contracts/AcademicHistoryContract.ts';
 import { usernameSchema } from '#lib/contracts/UserProfileContract.ts';
@@ -77,11 +77,10 @@ export class AcademicHistoryService {
 	}
 
 	async createEntry(
-		input: unknown,
+		request: CreateHistoryEntryRequest,
 		actor: ApplicationUser | null
 	): Promise<HistoryEntryCreationResult> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
-		const request = createHistoryEntrySchema.parse(input);
 		const userId = new ObjectId(user.id);
 		const courseId = new ObjectId(request.courseId);
 		if (!(await this.courses.findById(courseId))) return { kind: 'course-not-found' };
@@ -122,13 +121,12 @@ export class AcademicHistoryService {
 	/** An entry that doesn't exist and one that belongs to someone else both answer not found. */
 	async updateEntry(
 		entryId: string,
-		input: unknown,
+		changes: UpdateHistoryEntryRequest,
 		actor: ApplicationUser | null
 	): Promise<HistoryEntryUpdateResult> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
 		const parsedEntryId = historyEntryIdSchema.safeParse(entryId);
 		if (!parsedEntryId.success) return { kind: 'entry-not-found' };
-		const changes = updateHistoryEntrySchema.parse(input);
 		const id = new ObjectId(parsedEntryId.data);
 		const userId = new ObjectId(user.id);
 		await DatabaseIndexInitializer.ensureIndexes();

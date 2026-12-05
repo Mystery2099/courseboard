@@ -1,21 +1,13 @@
-import { json } from '@sveltejs/kit';
-import type { AcceptedReplyChangeResult } from '#lib/contracts/PostContract.ts';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { postEndpoints, type AcceptedReplyChangeResult } from '#lib/contracts/PostContract.ts';
 import { postService } from '#lib/server/content/PostService.ts';
-import {
-	apiError,
-	apiResponse,
-	readApiJson,
-	requireApiIdentity,
-	requireSameOriginWrite
-} from '#lib/server/http/ApiResponse.ts';
-import { postNotFound } from '../../PostApiErrors.ts';
-import type { RequestHandler } from './$types';
+import { postNotFound } from '#lib/server/http/ApiErrors.ts';
+import { apiError } from '#lib/server/http/ApiResponse.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-function toResponse(result: AcceptedReplyChangeResult): Response {
+function toResult(result: AcceptedReplyChangeResult) {
 	switch (result.kind) {
 		case 'changed':
-			return json(result.post);
+			return result.post;
 		case 'post-not-found':
 			return postNotFound();
 		case 'not-a-question':
@@ -25,20 +17,15 @@ function toResponse(result: AcceptedReplyChangeResult): Response {
 	}
 }
 
-/** Chooses or replaces the accepted reply. Only the question's author may. */
-export const PUT: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		return toResponse(
-			await postService.chooseAcceptedReply(params.postId, await readApiJson(request), actor)
-		);
-	});
+export const { PUT } = ApiRoute.serve(
+	postEndpoints.chooseAcceptedReply,
+	'admitted',
+	async ({ actor, params, body }) =>
+		toResult(await postService.chooseAcceptedReply(params.postId, body.replyId, actor))
+);
 
-export const DELETE: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		requireSameOriginWrite(request);
-		return toResponse(await postService.clearAcceptedReply(params.postId, actor));
-	});
+export const { DELETE } = ApiRoute.serve(
+	postEndpoints.clearAcceptedReply,
+	'admitted',
+	async ({ actor, params }) => toResult(await postService.clearAcceptedReply(params.postId, actor))
+);

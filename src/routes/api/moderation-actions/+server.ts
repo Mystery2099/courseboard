@@ -1,11 +1,9 @@
-import { json } from '@sveltejs/kit';
-import { apiResponse, requireApiIdentity } from '#lib/server/http/ApiResponse.ts';
+import { moderationEndpoints } from '#lib/contracts/ModerationContract.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
-import type { RequestHandler } from './$types';
 
-/** The newest moderation actions. Administrators only. */
-export const GET: RequestHandler = ({ locals }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		return json(await moderationLogService.listActions(locals.currentUser));
-	});
+export const { GET } = ApiRoute.serve(
+	moderationEndpoints.listModerationActions,
+	'signed-in',
+	({ actor }) => moderationLogService.listActions(actor)
+);

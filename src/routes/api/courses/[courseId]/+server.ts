@@ -1,12 +1,11 @@
-import { json } from '@sveltejs/kit';
+import { courseCatalogEndpoints } from '#lib/contracts/CourseCatalogContract.ts';
 import { courseCatalogService } from '#lib/server/catalog/CourseCatalogService.ts';
-import { apiError, apiResponse, requireApiIdentity } from '#lib/server/http/ApiResponse.ts';
-import type { RequestHandler } from './$types';
+import { courseNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-export const GET: RequestHandler = ({ locals, params }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const course = await courseCatalogService.getCourse(params.courseId, locals.currentUser);
-		if (!course) return apiError(404, 'course-not-found', 'This course does not exist.');
-		return json(course);
-	});
+export const { GET } = ApiRoute.serve(
+	courseCatalogEndpoints.getCourse,
+	'signed-in',
+	async ({ actor, params }) =>
+		(await courseCatalogService.getCourse(params.courseId, actor)) ?? courseNotFound()
+);

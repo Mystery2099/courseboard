@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
+import { removePostSchema } from '#lib/contracts/ModerationContract.ts';
+import { createPostSchema } from '#lib/contracts/PostContract.ts';
 import { postService } from '#lib/server/content/PostService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -59,16 +61,24 @@ it.skipIf(!testMongoDbUri)(
 			);
 			const created = await postService.createPost(
 				courseId.toHexString(),
-				{ kind: 'question', title: 'Midterm 2 answers', bodyMarkdown: 'Copy these.' },
+				createPostSchema.parse({
+					kind: 'question',
+					title: 'Midterm 2 answers',
+					bodyMarkdown: 'Copy these.'
+				}),
 				member
 			);
 			if (created.kind !== 'created') throw new Error('The post was not created.');
 			const postId = created.post.id;
 			const removal = { reason: 'exam-answers', note: 'Second strike.' };
 
-			expect(await postService.removePost(postId, removal, administrator)).toBe(true);
+			expect(
+				await postService.removePost(postId, removePostSchema.parse(removal), administrator)
+			).toBe(true);
 			// A second removal finds no visible post and logs nothing.
-			expect(await postService.removePost(postId, removal, administrator)).toBe(false);
+			expect(
+				await postService.removePost(postId, removePostSchema.parse(removal), administrator)
+			).toBe(false);
 			expect(await postService.getPost(postId, member)).toBeNull();
 			expect(await postService.restorePost(postId, administrator)).toBe(true);
 			expect(await postService.restorePost(postId, administrator)).toBe(false);

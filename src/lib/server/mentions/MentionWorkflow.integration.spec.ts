@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
+import { createPostSchema, createReplySchema } from '#lib/contracts/PostContract.ts';
 import { postService } from '#lib/server/content/PostService.ts';
 import { replyService } from '#lib/server/content/ReplyService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
@@ -60,18 +61,21 @@ it.skipIf(!testMongoDbUri)(
 
 			const created = await postService.createPost(
 				courseId.toHexString(),
-				{
+				createPostSchema.parse({
 					kind: 'question',
 					title: 'Lab 3',
 					bodyMarkdown: 'Hey @Mention_Reader and @mention_suspended, which index?'
-				},
+				}),
 				author
 			);
 			if (created.kind !== 'created') throw new Error('The post was not created.');
 			expect(created.post.mentionedUsernames).toEqual(['mention_reader']);
 			const reply = await replyService.createReply(
 				created.post.id,
-				{ bodyMarkdown: 'Also @mention_reader, see above.', submissionId: crypto.randomUUID() },
+				createReplySchema.parse({
+					bodyMarkdown: 'Also @mention_reader, see above.',
+					submissionId: crypto.randomUUID()
+				}),
 				author
 			);
 			if (reply.kind !== 'created') throw new Error('The reply was not created.');
@@ -79,7 +83,11 @@ it.skipIf(!testMongoDbUri)(
 
 			const removed = await postService.createPost(
 				courseId.toHexString(),
-				{ kind: 'discussion', title: 'Gone', bodyMarkdown: 'Ping @mention_reader' },
+				createPostSchema.parse({
+					kind: 'discussion',
+					title: 'Gone',
+					bodyMarkdown: 'Ping @mention_reader'
+				}),
 				author
 			);
 			if (removed.kind !== 'created') throw new Error('The post was not created.');
