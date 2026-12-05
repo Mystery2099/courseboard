@@ -133,7 +133,7 @@ describe('post HTTP API', () => {
 		expect(createStoredReply).not.toHaveBeenCalled();
 	});
 
-	it('reports a locked thread and an unfinished profile as conflicts', async () => {
+	it('reports a locked thread, and an unfinished profile before checking the body, as conflicts', async () => {
 		vi.spyOn(replyService, 'createReply').mockResolvedValue({ kind: 'post-locked' });
 		const reply = { bodyMarkdown: 'Late.', submissionId: '4d6c1b0e-8a55-4a0c-9d2c-5c1c7f3b2a10' };
 
@@ -144,11 +144,7 @@ describe('post HTTP API', () => {
 		const notOnboarded = await createPost(
 			requestEvent(
 				student,
-				jsonRequest('POST', `/api/courses/${courseId}/posts`, {
-					kind: 'question',
-					title: 'Which lab comes first?',
-					bodyMarkdown: 'The syllabus lists two.'
-				})
+				jsonRequest('POST', `/api/courses/${courseId}/posts`, { kind: 'question', title: '' })
 			)
 		);
 
