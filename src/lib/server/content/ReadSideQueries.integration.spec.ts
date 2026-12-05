@@ -1,7 +1,14 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
-import type { PostListResponse, ReviewListOrder } from '#lib/contracts/PostContract.ts';
-import type { ProfileActivityPageResponse } from '#lib/contracts/ProfileActivityContract.ts';
+import {
+	postListQuerySchema,
+	type PostListResponse,
+	type ReviewListOrder
+} from '#lib/contracts/PostContract.ts';
+import {
+	type ProfileActivityPageResponse,
+	type ProfileActivityType
+} from '#lib/contracts/ProfileActivityContract.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
@@ -153,20 +160,16 @@ it.skipIf(!testMongoDbUri)(
 					JSON.stringify(query)
 				).toEqual(expected);
 			}
-			await expect(
-				postService.listPosts(
-					courseId.toHexString(),
-					{ kind: 'question', filter: 'lowest-workload' },
-					otherStudent
-				)
-			).rejects.toThrow();
-			await expect(
-				postService.listPosts(
-					courseId.toHexString(),
-					{ kind: 'review', filter: 'lowest-workload', after: `1794000000000_${courseId}` },
-					otherStudent
-				)
-			).rejects.toThrow();
+			expect(
+				postListQuerySchema.safeParse({ kind: 'question', filter: 'lowest-workload' }).success
+			).toBe(false);
+			expect(
+				postListQuerySchema.safeParse({
+					kind: 'review',
+					filter: 'lowest-workload',
+					after: `1794000000000_${courseId}`
+				}).success
+			).toBe(false);
 
 			// The owner's activity: two questions, a review, and 25 replies, one under a removed post.
 			const ownerId = new ObjectId(owner.id);
@@ -219,7 +222,7 @@ it.skipIf(!testMongoDbUri)(
 					reply(new ObjectId(otherStudent.id), othersPost._id, 31)
 				]);
 
-			const readActivity = (type: string, actor: ApplicationUser) =>
+			const readActivity = (type: ProfileActivityType, actor: ApplicationUser) =>
 				readAllPages<ProfileActivityPageResponse>((after) =>
 					profileActivityService.listOwnActivity({ type, ...(after && { after }) }, actor)
 				);

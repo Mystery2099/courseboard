@@ -1,7 +1,8 @@
 import { ApiRequest } from '#lib/client/ApiRequest.ts';
-import type {
-	ProfileActivityPageResponse,
-	ProfileActivityType
+import {
+	profileActivityEndpoints,
+	type ProfileActivityPageResponse,
+	type ProfileActivityType
 } from '#lib/contracts/ProfileActivityContract.ts';
 
 export const profileActivityQueryKeys = {
@@ -14,8 +15,8 @@ export class ProfileActivityApiClient {
 		type: ProfileActivityType,
 		after: string | null
 	): Promise<ProfileActivityPageResponse> {
-		const query = new URLSearchParams({ type });
-		if (after) query.set('after', after);
-		return ApiRequest.get(`/api/profile/activity?${query}`);
+		return ApiRequest.send(profileActivityEndpoints.listOwnActivity, {
+			query: { type, after: after ?? undefined }
+		});
 	}
 }

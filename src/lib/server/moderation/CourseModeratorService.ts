@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import {
-	assignModeratorSchema,
 	moderatorAssignmentIdSchema,
+	type AssignModeratorRequest,
 	type ModeratorAssignmentListResponse,
 	type ModeratorAssignmentResponse,
 	type ModeratorAssignmentResult
@@ -42,11 +42,10 @@ export class CourseModeratorService {
 
 	/** Assigning someone who already moderates the course returns the existing assignment. */
 	async assignModerator(
-		input: unknown,
+		request: AssignModeratorRequest,
 		actor: ApplicationUser | null
 	): Promise<ModeratorAssignmentResult> {
 		const administrator = AccessPolicy.requireAdministrator(actor);
-		const request = assignModeratorSchema.parse(input);
 		const courseId = new ObjectId(request.courseId);
 		const [spaceId, userId] = await Promise.all([
 			this.courses.findSpaceId(courseId),

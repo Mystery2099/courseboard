@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId } from 'mongodb';
+import { assignModeratorSchema } from '#lib/contracts/ModeratorAssignmentContract.ts';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
@@ -67,7 +68,11 @@ describe('course moderator service', () => {
 		const { service, users, insertIfAbsent } = createService();
 
 		const result = await service.assignModerator(
-			{ courseId: courseId.toHexString(), username: ' @R_Santos ', assignedBy: member.id },
+			assignModeratorSchema.parse({
+				courseId: courseId.toHexString(),
+				username: ' @R_Santos ',
+				assignedBy: member.id
+			}),
 			administrator
 		);
 

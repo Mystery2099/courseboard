@@ -1,7 +1,8 @@
 import { ApiRequest } from '#lib/client/ApiRequest.ts';
-import type {
-	CourseBrowseResponse,
-	InstitutionListResponse
+import {
+	courseCatalogEndpoints,
+	type CourseBrowseResponse,
+	type InstitutionListResponse
 } from '#lib/contracts/CourseCatalogContract.ts';
 
 export const courseCatalogQueryKeys = {
@@ -11,12 +12,12 @@ export const courseCatalogQueryKeys = {
 
 export class CourseCatalogApiClient {
 	static listInstitutions(): Promise<InstitutionListResponse> {
-		return ApiRequest.get('/api/institutions');
+		return ApiRequest.send(courseCatalogEndpoints.listInstitutions);
 	}
 
 	static browseCourses(institutionId: string, after: string | null): Promise<CourseBrowseResponse> {
-		const query = new URLSearchParams({ institutionId });
-		if (after) query.set('after', after);
-		return ApiRequest.get(`/api/courses?${query}`);
+		return ApiRequest.send(courseCatalogEndpoints.browseCourses, {
+			query: { institutionId, after: after ?? undefined }
+		});
 	}
 }

@@ -1,15 +1,9 @@
-import { json } from '@sveltejs/kit';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
-import { apiResponse, requireApiIdentity } from '#lib/server/http/ApiResponse.ts';
+import { mentionEndpoints } from '#lib/contracts/MentionContract.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 import { mentionSuggestionService } from '#lib/server/mentions/MentionSuggestionService.ts';
-import type { RequestHandler } from './$types';
 
-/** People to offer for an `@` mention that starts with `prefix`. */
-export const GET: RequestHandler = ({ locals, url }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		return json(
-			await mentionSuggestionService.suggestPeople(Object.fromEntries(url.searchParams), actor)
-		);
-	});
+export const { GET } = ApiRoute.serve(
+	mentionEndpoints.suggestPeople,
+	'onboarded',
+	({ actor, query }) => mentionSuggestionService.suggestPeople(query, actor)
+);

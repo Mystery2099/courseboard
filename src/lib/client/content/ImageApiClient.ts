@@ -1,8 +1,8 @@
 import { ApiRequest } from '#lib/client/ApiRequest.ts';
-import type { ImageUploadResponse } from '#lib/contracts/ImageContract.ts';
+import { imageEndpoints, type ImageUploadResponse } from '#lib/contracts/ImageContract.ts';
 
 export class ImageApiClient {
 	static upload(file: File): Promise<ImageUploadResponse> {
-		return ApiRequest.upload('/api/images', file);
+		return ApiRequest.send(imageEndpoints.uploadImage, { body: file });
 	}
 }

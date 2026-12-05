@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
+import { createReplySchema, postListQuerySchema } from '#lib/contracts/PostContract.ts';
+import { createReviewSchema } from '#lib/contracts/ReviewContract.ts';
 import { academicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -121,14 +123,18 @@ it.skipIf(!testMongoDbUri)(
 				expect(
 					await reviewService.createReview(
 						courseId.toHexString(),
-						{ ...request, historyEntryId: historyEntryId.toHexString() },
+						createReviewSchema.parse({ ...request, historyEntryId: historyEntryId.toHexString() }),
 						secondUser
 					)
 				).toEqual({ kind: 'history-required' });
 			}
 			const concurrentResults = await Promise.all(
 				Array.from({ length: 4 }, () =>
-					reviewService.createReview(courseId.toHexString(), request, firstUser)
+					reviewService.createReview(
+						courseId.toHexString(),
+						createReviewSchema.parse(request),
+						firstUser
+					)
 				)
 			);
 			expect(concurrentResults.filter((result) => result.kind === 'created')).toHaveLength(1);
@@ -146,13 +152,13 @@ it.skipIf(!testMongoDbUri)(
 
 			const secondResult = await reviewService.createReview(
 				courseId.toHexString(),
-				{
+				createReviewSchema.parse({
 					...request,
 					historyEntryId: secondEntryId.toHexString(),
 					acknowledgedStatus: 'took',
 					workload: 2,
 					wouldTakeAgain: true
-				},
+				}),
 				secondUser
 			);
 			expect(secondResult.kind).toBe('created');
@@ -185,7 +191,11 @@ it.skipIf(!testMongoDbUri)(
 			});
 			expect(context?.attempts.map((attempt) => attempt.id)).toEqual([secondEntryId.toHexString()]);
 			expect(JSON.stringify(context)).not.toMatch(/privateNote|visibility|Never disclose/);
-			const overview = await postService.listPosts(courseId.toHexString(), {}, secondUser);
+			const overview = await postService.listPosts(
+				courseId.toHexString(),
+				postListQuerySchema.parse({}),
+				secondUser
+			);
 			expect(overview?.posts).toHaveLength(2);
 			expect(overview?.posts.every((post) => post.kind === 'review')).toBe(true);
 			expect(JSON.stringify(overview)).not.toMatch(/privateField|privateNote|visibility/);
@@ -226,7 +236,7 @@ it.skipIf(!testMongoDbUri)(
 			});
 			const reply = await replyService.createReply(
 				firstReview.id,
-				{ bodyMarkdown: 'Agreed.', submissionId: crypto.randomUUID() },
+				createReplySchema.parse({ bodyMarkdown: 'Agreed.', submissionId: crypto.randomUUID() }),
 				secondUser
 			);
 			expect(reply.kind).toBe('created');

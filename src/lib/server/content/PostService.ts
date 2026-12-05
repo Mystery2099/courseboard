@@ -1,13 +1,12 @@
 import { ObjectId } from 'mongodb';
 import {
-	acceptReplySchema,
-	createPostSchema,
 	postIdSchema,
-	postListQuerySchema,
 	POST_KINDS,
 	type AcceptedReplyChangeResult,
+	type ParsedCreatePostRequest,
 	type PostCreationResult,
 	type PostDetailResponse,
+	type PostListQuery,
 	type PostListResponse,
 	type ReviewListOrder
 } from '#lib/contracts/PostContract.ts';
@@ -24,7 +23,7 @@ import { imageService, type ImageService } from '#lib/server/media/ImageService.
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
-import { removePostSchema } from '#lib/contracts/ModerationContract.ts';
+import type { ParsedRemovePostRequest } from '#lib/contracts/ModerationContract.ts';
 import {
 	courseModerationAccess,
 	type CourseModerationAccess
@@ -72,11 +71,11 @@ export class PostService {
 	/** Returns null when the course doesn't exist or the id is malformed. */
 	async listPosts(
 		courseId: string,
-		query: unknown,
+		query: PostListQuery,
 		actor: ApplicationUser | null
 	): Promise<PostListResponse | null> {
 		AccessPolicy.requireAdmittedUser(actor);
-		const { kind, filter, workload, wouldTakeAgain, after } = postListQuerySchema.parse(query);
+		const { kind, filter, workload, wouldTakeAgain, after } = query;
 		const course = await this.findCourseSpace(courseId);
 		if (!course) return null;
 		if (kind === 'review') {
@@ -116,11 +115,10 @@ export class PostService {
 
 	async createPost(
 		courseId: string,
-		input: unknown,
+		request: ParsedCreatePostRequest,
 		actor: ApplicationUser | null
 	): Promise<PostCreationResult> {
 		const author = AccessPolicy.requireOnboardedUser(actor);
-		const request = createPostSchema.parse(input);
 		const course = await this.findCourseSpace(courseId);
 		if (!course) return { kind: 'course-not-found' };
 		// Read before the insert, so a failed lookup can't fail a saved post and invite a duplicate retry.
@@ -187,10 +185,9 @@ export class PostService {
 
 	async chooseAcceptedReply(
 		postId: string,
-		input: unknown,
+		replyId: string,
 		actor: ApplicationUser | null
 	): Promise<AcceptedReplyChangeResult> {
-		const { replyId } = acceptReplySchema.parse(input);
 		return this.changeAcceptedReply(postId, new ObjectId(replyId), actor);
 	}
 
@@ -242,11 +239,10 @@ export class PostService {
 	 */
 	async removePost(
 		postId: string,
-		input: unknown,
+		{ reason, note }: ParsedRemovePostRequest,
 		actor: ApplicationUser | null
 	): Promise<boolean> {
 		const moderator = AccessPolicy.requireAdmittedUser(actor);
-		const { reason, note } = removePostSchema.parse(input);
 		const post = await this.findPost(postId);
 		if (!post) return false;
 		await this.moderation.requireModerator(moderator, post.courseId);

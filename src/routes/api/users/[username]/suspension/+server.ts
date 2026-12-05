@@ -1,35 +1,24 @@
-import {
-	apiError,
-	apiResponse,
-	readApiJson,
-	requireApiIdentity,
-	requireSameOriginWrite
-} from '#lib/server/http/ApiResponse.ts';
+import { userProfileEndpoints } from '#lib/contracts/UserProfileContract.ts';
+import { userNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 import { accountSuspensionService } from '#lib/server/users/AccountSuspensionService.ts';
-import type { RequestHandler } from './$types';
 
-function toResponse(isChanged: boolean): Response {
-	return isChanged
-		? new Response(null, { status: 204 })
-		: apiError(404, 'user-not-found', 'This user does not exist.');
-}
+export const { PUT } = ApiRoute.serve(
+	userProfileEndpoints.suspendUser,
+	'signed-in',
+	async ({ actor, params }) => {
+		if (!(await accountSuspensionService.setSuspended(params.username, true, actor))) {
+			return userNotFound();
+		}
+	}
+);
 
-/** Suspends the member. Administrators only. */
-export const PUT: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		await readApiJson(request);
-		return toResponse(
-			await accountSuspensionService.setSuspended(params.username, true, locals.currentUser)
-		);
-	});
-
-/** Reinstates the member. Administrators only. */
-export const DELETE: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		requireSameOriginWrite(request);
-		return toResponse(
-			await accountSuspensionService.setSuspended(params.username, false, locals.currentUser)
-		);
-	});
+export const { DELETE } = ApiRoute.serve(
+	userProfileEndpoints.reinstateUser,
+	'signed-in',
+	async ({ actor, params }) => {
+		if (!(await accountSuspensionService.setSuspended(params.username, false, actor))) {
+			return userNotFound();
+		}
+	}
+);

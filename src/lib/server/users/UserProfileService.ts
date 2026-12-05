@@ -1,11 +1,11 @@
 import { ObjectId } from 'mongodb';
 import {
-	completeOnboardingSchema,
-	updateProfileSchema,
 	usernameSchema,
+	type CompleteOnboardingRequest,
 	type OnboardingResult,
 	type OwnProfileResponse,
-	type PublicProfileResponse
+	type PublicProfileResponse,
+	type UpdateProfileRequest
 } from '#lib/contracts/UserProfileContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import {
@@ -44,12 +44,11 @@ export class UserProfileService {
 	) {}
 
 	async completeOnboarding(
-		input: unknown,
+		request: CompleteOnboardingRequest,
 		actor: ApplicationUser | null
 	): Promise<OnboardingResult> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
 		if (user.profile) return { kind: 'already-onboarded' };
-		const request = completeOnboardingSchema.parse(input);
 		if (UserProfileService.RESERVED_USERNAMES.has(request.username)) {
 			return { kind: 'username-unavailable' };
 		}
@@ -89,12 +88,11 @@ export class UserProfileService {
 
 	/** Returns null until onboarding is complete. */
 	async updateProfile(
-		input: unknown,
+		{ displayName, isPrimaryInstitutionHidden }: UpdateProfileRequest,
 		actor: ApplicationUser | null
 	): Promise<OwnProfileResponse | null> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
 		if (!user.profile) return null;
-		const { displayName, isPrimaryInstitutionHidden } = updateProfileSchema.parse(input);
 		const updated = await this.users.updateProfile(new ObjectId(user.id), {
 			...(displayName !== undefined && { displayName }),
 			...(isPrimaryInstitutionHidden !== undefined && {

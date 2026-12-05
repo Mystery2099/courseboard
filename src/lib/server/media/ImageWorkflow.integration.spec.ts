@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
+import { createPostSchema, createReplySchema } from '#lib/contracts/PostContract.ts';
 import sharp from 'sharp';
 import { courseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { postRepository } from '#lib/server/content/PostRepository.ts';
@@ -140,12 +141,12 @@ it.skipIf(!testMongoDbUri)(
 			);
 			expect((await images.uploadImage(async () => null, author)).kind).toBe('too-large');
 
-			const request = {
+			const request = createPostSchema.parse({
 				kind: 'discussion',
 				title: 'Diagram',
 				bodyMarkdown: 'See the attached diagram.',
 				images: [{ imageId: upload.image.id, altText: 'A blue bar' }]
-			};
+			});
 			// Someone else can't publish another person's upload.
 			expect(await posts.createPost(courseId.toHexString(), request, reader)).toEqual({
 				kind: 'image-unavailable'
@@ -175,19 +176,23 @@ it.skipIf(!testMongoDbUri)(
 				submissionId: crypto.randomUUID(),
 				images: [{ imageId: replyUpload.image.id, altText: 'Another bar' }]
 			};
-			const repliedWithImage = await replies.createReply(created.post.id, replyRequest, reader);
+			const repliedWithImage = await replies.createReply(
+				created.post.id,
+				createReplySchema.parse(replyRequest),
+				reader
+			);
 			if (repliedWithImage.kind !== 'created')
 				throw new Error(`Reply failed: ${repliedWithImage.kind}`);
 			expect(repliedWithImage.reply.images).toEqual([
 				{ id: replyUpload.image.id, altText: 'Another bar', width: 2048, height: 512 }
 			]);
-			expect(await replies.createReply(created.post.id, replyRequest, reader)).toEqual(
-				repliedWithImage
-			);
+			expect(
+				await replies.createReply(created.post.id, createReplySchema.parse(replyRequest), reader)
+			).toEqual(repliedWithImage);
 			expect(
 				await replies.createReply(
 					created.post.id,
-					{ ...replyRequest, submissionId: crypto.randomUUID() },
+					createReplySchema.parse({ ...replyRequest, submissionId: crypto.randomUUID() }),
 					reader
 				)
 			).toEqual({ kind: 'image-unavailable' });

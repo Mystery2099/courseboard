@@ -1,18 +1,12 @@
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
-import {
-	apiError,
-	apiResponse,
-	requireApiIdentity,
-	requireSameOriginWrite
-} from '#lib/server/http/ApiResponse.ts';
+import { moderatorAssignmentEndpoints } from '#lib/contracts/ModeratorAssignmentContract.ts';
+import { apiError } from '#lib/server/http/ApiResponse.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 import { courseModeratorService } from '#lib/server/moderation/CourseModeratorService.ts';
-import type { RequestHandler } from './$types';
 
-export const DELETE: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdministrator(locals.currentUser);
-		requireSameOriginWrite(request);
+export const { DELETE } = ApiRoute.serve(
+	moderatorAssignmentEndpoints.removeAssignment,
+	'administrator',
+	async ({ actor, params }) => {
 		if (!(await courseModeratorService.removeAssignment(params.assignmentId, actor))) {
 			return apiError(
 				404,
@@ -20,5 +14,5 @@ export const DELETE: RequestHandler = ({ locals, params, request }) =>
 				'This moderator assignment no longer exists.'
 			);
 		}
-		return new Response(null, { status: 204 });
-	});
+	}
+);

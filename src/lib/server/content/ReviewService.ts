@@ -2,10 +2,10 @@ import { ObjectId } from 'mongodb';
 import { courseIdSchema } from '#lib/contracts/CourseCatalogContract.ts';
 import { postIdSchema, type PostDetailResponse } from '#lib/contracts/PostContract.ts';
 import {
-	createReviewSchema,
-	updateReviewSchema,
 	type CourseReviewContextResponse,
-	type ReviewCreationResult
+	type CreateReviewRequest,
+	type ReviewCreationResult,
+	type UpdateReviewRequest
 } from '#lib/contracts/ReviewContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { courseRepository, type CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
@@ -72,11 +72,10 @@ export class ReviewService {
 
 	async createReview(
 		courseId: string,
-		input: unknown,
+		request: CreateReviewRequest,
 		actor: ApplicationUser | null
 	): Promise<ReviewCreationResult> {
 		const author = AccessPolicy.requireOnboardedUser(actor);
-		const request = createReviewSchema.parse(input);
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return { kind: 'course-not-found' };
 		const id = new ObjectId(parsedCourseId.data);
@@ -154,13 +153,12 @@ export class ReviewService {
 	/** An unknown review, another author's review, and removed content all answer not found. */
 	async updateReview(
 		postId: string,
-		input: unknown,
+		changes: UpdateReviewRequest,
 		actor: ApplicationUser | null
 	): Promise<PostDetailResponse | null> {
 		const author = AccessPolicy.requireOnboardedUser(actor);
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return null;
-		const changes = updateReviewSchema.parse(input);
 		const id = new ObjectId(parsedPostId.data);
 		if (!(await this.reviews.updateOwned(id, new ObjectId(author.id), changes, new Date()))) {
 			return null;

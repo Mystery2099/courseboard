@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MULTILINE_TEXT_PATTERN, objectIdSchema } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
+import { ApiEndpoint } from './ApiEndpoint.ts';
 
 /** Questions, discussions, and replies each take up to this many images; reviews take none. */
 export const IMAGE_ATTACHMENT_LIMIT = 2;
@@ -47,3 +48,10 @@ export interface AttachedImageResponse {
 	width: number;
 	height: number;
 }
+
+export const imageEndpoints = {
+	/** One image, sent as the raw request body, for a post or reply not yet published. */
+	uploadImage: ApiEndpoint.post('/api/images').withFileBody().creating<ImageUploadResponse>(),
+	/** The image's WebP bytes. Access is checked on every request and nothing is cached. */
+	getImage: ApiEndpoint.get('/api/images/[imageId]').returningFile()
+};

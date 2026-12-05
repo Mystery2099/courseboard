@@ -6,6 +6,7 @@ import {
 } from './AcademicHistoryContract.ts';
 import { objectIdSchema } from './ApiContract.ts';
 import type { PostKind } from './PostContract.ts';
+import { ApiEndpoint } from './ApiEndpoint.ts';
 
 export const SEARCH_SCOPES = ['everything', 'courses', 'posts', 'people'] as const;
 export type SearchScope = (typeof SEARCH_SCOPES)[number];
@@ -91,3 +92,7 @@ export interface SearchResponse {
 	/** The chosen school's courses for the People course filter; empty in other scopes. */
 	courseOptions: SearchCourseOption[];
 }
+
+export const searchEndpoints = {
+	search: ApiEndpoint.get('/api/search').withQuery(searchQuerySchema).returning<SearchResponse>()
+};

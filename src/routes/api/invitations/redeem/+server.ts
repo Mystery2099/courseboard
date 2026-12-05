@@ -1,24 +1,25 @@
-import { json } from '@sveltejs/kit';
-import { redeemInvitationSchema } from '#lib/contracts/InvitationContract.ts';
+import { invitationEndpoints } from '#lib/contracts/InvitationContract.ts';
 import { admissionService } from '#lib/server/admission/AdmissionService.ts';
-import {
-	apiError,
-	apiResponse,
-	readApiJson,
-	requireApiIdentity
-} from '#lib/server/http/ApiResponse.ts';
-import type { RequestHandler } from './$types';
+import { apiError } from '#lib/server/http/ApiResponse.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-export const POST: RequestHandler = ({ locals, request }) =>
-	apiResponse(async () => {
-		const identity = requireApiIdentity(locals);
-		const input = redeemInvitationSchema.parse(await readApiJson(request));
-		const result = await admissionService.redeemInvitation(input.token, identity);
-		if (result.kind === 'email-mismatch') {
-			return apiError(403, 'email-mismatch', 'Verify the invited email address before redeeming.');
+export const { POST } = ApiRoute.serve(
+	invitationEndpoints.redeemInvitation,
+	'signed-in',
+	async ({ identity, body }) => {
+		const result = await admissionService.redeemInvitation(body.token, identity);
+		switch (result.kind) {
+			case 'admitted':
+			case 'already-admitted':
+				return result;
+			case 'email-mismatch':
+				return apiError(
+					403,
+					'email-mismatch',
+					'Verify the invited email address before redeeming.'
+				);
+			case 'unavailable':
+				return apiError(410, 'invitation-unavailable', 'This invitation is no longer available.');
 		}
-		if (result.kind === 'unavailable') {
-			return apiError(410, 'invitation-unavailable', 'This invitation is no longer available.');
-		}
-		return json(result);
-	});
+	}
+);

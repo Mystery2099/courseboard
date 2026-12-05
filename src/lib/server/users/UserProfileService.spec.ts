@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId } from 'mongodb';
+import { completeOnboardingSchema } from '#lib/contracts/UserProfileContract.ts';
 import { InstitutionRepository } from '#lib/server/catalog/InstitutionRepository.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import type { ApplicationUser } from './ApplicationUser.ts';
@@ -47,7 +48,10 @@ describe('user profile service', () => {
 		const { service, users } = createService();
 		const createProfile = vi.spyOn(users, 'createProfile').mockResolvedValue('created');
 
-		const result = await service.completeOnboarding(onboardingRequest, newStudent);
+		const result = await service.completeOnboarding(
+			completeOnboardingSchema.parse(onboardingRequest),
+			newStudent
+		);
 
 		expect(result).toEqual({
 			kind: 'completed',
@@ -69,7 +73,10 @@ describe('user profile service', () => {
 		const { service, users } = createService();
 		const createProfile = vi.spyOn(users, 'createProfile');
 
-		const result = await service.completeOnboarding({ ...onboardingRequest, username }, newStudent);
+		const result = await service.completeOnboarding(
+			completeOnboardingSchema.parse({ ...onboardingRequest, username }),
+			newStudent
+		);
 
 		expect(result).toEqual({ kind: 'username-unavailable' });
 		expect(createProfile).not.toHaveBeenCalled();
@@ -79,7 +86,12 @@ describe('user profile service', () => {
 		const { service, users } = createService();
 		vi.spyOn(users, 'createProfile').mockResolvedValue('username-unavailable');
 
-		expect(await service.completeOnboarding(onboardingRequest, newStudent)).toEqual({
+		expect(
+			await service.completeOnboarding(
+				completeOnboardingSchema.parse(onboardingRequest),
+				newStudent
+			)
+		).toEqual({
 			kind: 'username-unavailable'
 		});
 	});
@@ -89,7 +101,12 @@ describe('user profile service', () => {
 		vi.spyOn(institutions, 'findById').mockResolvedValue(null);
 		const createProfile = vi.spyOn(users, 'createProfile');
 
-		expect(await service.completeOnboarding(onboardingRequest, newStudent)).toEqual({
+		expect(
+			await service.completeOnboarding(
+				completeOnboardingSchema.parse(onboardingRequest),
+				newStudent
+			)
+		).toEqual({
 			kind: 'institution-not-found'
 		});
 		expect(createProfile).not.toHaveBeenCalled();
@@ -108,7 +125,12 @@ describe('user profile service', () => {
 			}
 		};
 
-		expect(await service.completeOnboarding(onboardingRequest, onboardedStudent)).toEqual({
+		expect(
+			await service.completeOnboarding(
+				completeOnboardingSchema.parse(onboardingRequest),
+				onboardedStudent
+			)
+		).toEqual({
 			kind: 'already-onboarded'
 		});
 		expect(createProfile).not.toHaveBeenCalled();
@@ -118,12 +140,8 @@ describe('user profile service', () => {
 		{ ...onboardingRequest, username: 'a b' },
 		{ ...onboardingRequest, displayName: '   ' },
 		{ ...onboardingRequest, primaryInstitutionId: 'not-an-id' }
-	])('rejects invalid input before writing: %j', async (input) => {
-		const { service, users } = createService();
-		const createProfile = vi.spyOn(users, 'createProfile');
-
-		await expect(service.completeOnboarding(input, newStudent)).rejects.toThrow();
-		expect(createProfile).not.toHaveBeenCalled();
+	])('rejects invalid input: %j', (input) => {
+		expect(completeOnboardingSchema.safeParse(input).success).toBe(false);
 	});
 
 	it.each([null, { ...newStudent, status: 'suspended' as const }])(
@@ -132,7 +150,9 @@ describe('user profile service', () => {
 			const { service, users } = createService();
 			const createProfile = vi.spyOn(users, 'createProfile');
 
-			await expect(service.completeOnboarding(onboardingRequest, actor)).rejects.toThrow();
+			await expect(
+				service.completeOnboarding(completeOnboardingSchema.parse(onboardingRequest), actor)
+			).rejects.toThrow();
 			expect(createProfile).not.toHaveBeenCalled();
 		}
 	);

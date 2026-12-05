@@ -1,11 +1,11 @@
 import { ObjectId } from 'mongodb';
 import { objectIdSchema } from '#lib/contracts/ApiContract.ts';
 import {
-	createReplySchema,
 	postIdSchema,
-	replyListQuerySchema,
 	type LinkedReplyResponse,
+	type ParsedCreateReplyRequest,
 	type ReplyCreationResult,
+	type ReplyListQuery,
 	type ReplyListResponse,
 	type ReplyResponse
 } from '#lib/contracts/PostContract.ts';
@@ -40,11 +40,10 @@ export class ReplyService {
 	/** Returns null when the post doesn't exist or the id is malformed. */
 	async listReplies(
 		postId: string,
-		query: unknown,
+		{ after }: ReplyListQuery,
 		actor: ApplicationUser | null
 	): Promise<ReplyListResponse | null> {
 		AccessPolicy.requireAdmittedUser(actor);
-		const { after } = replyListQuerySchema.parse(query);
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return null;
 		const postObjectId = new ObjectId(parsedPostId.data);
@@ -98,11 +97,10 @@ export class ReplyService {
 	 */
 	async createReply(
 		postId: string,
-		input: unknown,
+		request: ParsedCreateReplyRequest,
 		actor: ApplicationUser | null
 	): Promise<ReplyCreationResult> {
 		const author = AccessPolicy.requireOnboardedUser(actor);
-		const request = createReplySchema.parse(input);
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return { kind: 'post-not-found' };
 		const postObjectId = new ObjectId(parsedPostId.data);

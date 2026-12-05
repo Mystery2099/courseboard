@@ -1,21 +1,13 @@
-import { json } from '@sveltejs/kit';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { courseCatalogEndpoints } from '#lib/contracts/CourseCatalogContract.ts';
 import { courseNavigationService } from '#lib/server/catalog/CourseNavigationService.ts';
-import {
-	apiError,
-	apiResponse,
-	readApiJson,
-	requireApiIdentity
-} from '#lib/server/http/ApiResponse.ts';
-import type { RequestHandler } from './$types';
+import { courseNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-/** Records the course as the caller's last visited one, which sign-in resumes. */
-export const PUT: RequestHandler = ({ locals, params, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		await readApiJson(request);
-		const recorded = await courseNavigationService.recordCourseVisit(params.courseId, actor);
-		if (!recorded) return apiError(404, 'course-not-found', 'This course does not exist.');
-		return json({ recorded: true });
-	});
+export const { PUT } = ApiRoute.serve(
+	courseCatalogEndpoints.recordCourseVisit,
+	'admitted',
+	async ({ actor, params }) => {
+		const isRecorded = await courseNavigationService.recordCourseVisit(params.courseId, actor);
+		return isRecorded ? { recorded: true as const } : courseNotFound();
+	}
+);

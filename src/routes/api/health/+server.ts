@@ -1,11 +1,10 @@
 import { json } from '@sveltejs/kit';
+import { healthEndpoints } from '#lib/contracts/HealthContract.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
-import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async () => {
+export const { GET } = ApiRoute.serve(healthEndpoints.getHealth, 'public', async () => {
 	const databaseReachable = await mongoClientProvider.isReachable();
-	return json(
-		{ status: databaseReachable ? 'ok' : 'degraded', databaseReachable },
-		{ status: databaseReachable ? 200 : 503 }
-	);
-};
+	if (databaseReachable) return { status: 'ok' as const, databaseReachable };
+	return json({ status: 'degraded', databaseReachable }, { status: 503 });
+});

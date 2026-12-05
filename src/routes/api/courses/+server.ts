@@ -1,16 +1,12 @@
-import { json } from '@sveltejs/kit';
-import { courseBrowseQuerySchema } from '#lib/contracts/CourseCatalogContract.ts';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { courseCatalogEndpoints } from '#lib/contracts/CourseCatalogContract.ts';
 import { courseCatalogService } from '#lib/server/catalog/CourseCatalogService.ts';
-import { apiError, apiResponse, requireApiIdentity } from '#lib/server/http/ApiResponse.ts';
-import type { RequestHandler } from './$types';
+import { apiError } from '#lib/server/http/ApiResponse.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-export const GET: RequestHandler = ({ locals, url }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		const query = courseBrowseQuerySchema.parse(Object.fromEntries(url.searchParams));
-		const page = await courseCatalogService.browseCourses(query, actor);
-		if (!page) return apiError(404, 'institution-not-found', 'This institution does not exist.');
-		return json(page);
-	});
+export const { GET } = ApiRoute.serve(
+	courseCatalogEndpoints.browseCourses,
+	'admitted',
+	async ({ actor, query }) =>
+		(await courseCatalogService.browseCourses(query, actor)) ??
+		apiError(404, 'institution-not-found', 'This institution does not exist.')
+);

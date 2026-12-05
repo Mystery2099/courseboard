@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MULTILINE_TEXT_PATTERN, objectIdSchema } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
+import { ApiEndpoint } from './ApiEndpoint.ts';
 
 export const HISTORY_STATUSES = ['planning', 'taking', 'took'] as const;
 export const TERM_SEASONS = ['winter', 'spring', 'summer', 'fall'] as const;
@@ -103,3 +104,20 @@ export type HistoryEntryUpdateResult =
 	| { kind: 'updated'; entry: OwnHistoryEntryResponse }
 	| { kind: 'entry-not-found' }
 	| { kind: 'entry-exists' };
+
+export const academicHistoryEndpoints = {
+	/** The caller's own history, including private entries and notes. */
+	listOwnEntries: ApiEndpoint.get('/api/history').returning<OwnHistoryResponse>(),
+	createEntry: ApiEndpoint.post('/api/history')
+		.withJsonBody(createHistoryEntrySchema)
+		.creating<OwnHistoryEntryResponse>(),
+	/** Replaces the entry's status, term, visibility, and note. The course can't change. */
+	updateEntry: ApiEndpoint.put('/api/history/[entryId]')
+		.withJsonBody(updateHistoryEntrySchema)
+		.returning<OwnHistoryEntryResponse>(),
+	deleteEntry: ApiEndpoint.delete('/api/history/[entryId]'),
+	/** Only entries their owner marked visible, without notes. Also used to preview your own profile. */
+	listVisibleEntries: ApiEndpoint.get(
+		'/api/users/[username]/history'
+	).returning<VisibleHistoryResponse>()
+};

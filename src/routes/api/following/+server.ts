@@ -1,10 +1,9 @@
-import { json } from '@sveltejs/kit';
+import { courseFollowingEndpoints } from '#lib/contracts/CourseFollowingContract.ts';
 import { courseFollowingService } from '#lib/server/catalog/CourseFollowingService.ts';
-import { apiResponse, requireApiIdentity } from '#lib/server/http/ApiResponse.ts';
-import type { RequestHandler } from './$types';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-export const GET: RequestHandler = ({ locals }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		return json(await courseFollowingService.listFollowedCourses(locals.currentUser));
-	});
+export const { GET } = ApiRoute.serve(
+	courseFollowingEndpoints.listFollowedCourses,
+	'signed-in',
+	({ actor }) => courseFollowingService.listFollowedCourses(actor)
+);

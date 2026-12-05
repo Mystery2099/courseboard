@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId, type ClientSession } from 'mongodb';
+import { createPostSchema, postListQuerySchema } from '#lib/contracts/PostContract.ts';
+import { removePostSchema } from '#lib/contracts/ModerationContract.ts';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { CourseModerationAccess } from '#lib/server/moderation/CourseModerationAccess.ts';
@@ -123,13 +125,13 @@ describe('post service', () => {
 
 		const result = await service.createPost(
 			courseId.toHexString(),
-			{
+			createPostSchema.parse({
 				kind: 'question',
 				title: '  Which lab comes first?  ',
 				bodyMarkdown: 'The syllabus lists two.',
 				authorId: otherStudent.id,
 				lockedAt: '2026-01-01'
-			},
+			}),
 			asker
 		);
 
@@ -161,7 +163,7 @@ describe('post service', () => {
 		const insert = vi.spyOn(posts, 'insert').mockResolvedValue();
 		const create = service.createPost(
 			courseId.toHexString(),
-			{ kind: 'discussion', title: 'Study group', bodyMarkdown: 'Anyone?' },
+			createPostSchema.parse({ kind: 'discussion', title: 'Study group', bodyMarkdown: 'Anyone?' }),
 			{ ...asker, profile: null }
 		);
 
@@ -169,18 +171,9 @@ describe('post service', () => {
 		expect(insert).not.toHaveBeenCalled();
 	});
 
-	it('does not let the general post endpoint bypass review eligibility', async () => {
-		const { service, posts } = createService();
-		const insert = vi.spyOn(posts, 'insert').mockResolvedValue();
-
-		await expect(
-			service.createPost(
-				courseId.toHexString(),
-				{ kind: 'review', title: 'Not eligible', bodyMarkdown: 'No history entry.' },
-				asker
-			)
-		).rejects.toThrow();
-		expect(insert).not.toHaveBeenCalled();
+	it('does not let the general post endpoint bypass review eligibility', () => {
+		const review = { kind: 'review', title: 'Not eligible', bodyMarkdown: 'No history entry.' };
+		expect(createPostSchema.safeParse(review).success).toBe(false);
 	});
 
 	it('lists unanswered questions by creation and pages with a cursor', async () => {
@@ -203,16 +196,16 @@ describe('post service', () => {
 			},
 			21
 		);
-		await expect(
-			service.listPosts(courseId.toHexString(), { kind: 'discussion', filter: 'unanswered' }, asker)
-		).rejects.toThrow();
+		expect(
+			postListQuerySchema.safeParse({ kind: 'discussion', filter: 'unanswered' }).success
+		).toBe(false);
 	});
 
 	it('lets only the asker choose the accepted reply, and only a reply of that question', async () => {
 		const { service, posts, replies } = createService();
 		const setAcceptedReply = vi.spyOn(posts, 'setAcceptedReply').mockResolvedValue(true);
 		const findPlacement = vi.spyOn(replies, 'findPlacement');
-		const choice = { replyId: replyId.toHexString() };
+		const choice = replyId.toHexString();
 
 		await expect(
 			service.chooseAcceptedReply(postId.toHexString(), choice, otherStudent)
@@ -329,19 +322,18 @@ describe('post service', () => {
 		const spam = { reason: 'spam' };
 
 		// Being the author isn't enough.
-		await expect(service.removePost(postId.toHexString(), spam, asker)).rejects.toBeInstanceOf(
-			AccessDeniedError
-		);
+		await expect(
+			service.removePost(postId.toHexString(), removePostSchema.parse(spam), asker)
+		).rejects.toBeInstanceOf(AccessDeniedError);
 		expect(markRemoved).not.toHaveBeenCalled();
 
 		isAssigned.mockResolvedValue(true);
 		// "Something else" needs a note.
-		await expect(
-			service.removePost(postId.toHexString(), { reason: 'other', note: ' ' }, moderator)
-		).rejects.toThrow();
-		expect(markRemoved).not.toHaveBeenCalled();
+		expect(removePostSchema.safeParse({ reason: 'other', note: ' ' }).success).toBe(false);
 
-		expect(await service.removePost(postId.toHexString(), spam, moderator)).toBe(true);
+		expect(
+			await service.removePost(postId.toHexString(), removePostSchema.parse(spam), moderator)
+		).toBe(true);
 		expect(markRemoved).toHaveBeenCalledWith(
 			postId,
 			new ObjectId(moderator.id),

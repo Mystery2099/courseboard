@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectIdSchema } from './ApiContract.ts';
+import { ApiEndpoint, emptyRequestBodySchema } from './ApiEndpoint.ts';
 
 export const createInvitationSchema = z.object({ email: z.email().max(254) });
 export const invitationIdSchema = objectIdSchema;
@@ -34,3 +35,26 @@ export interface CreatedInvitationResponse {
 	email: string;
 	expiresAt: string;
 }
+
+export type RedemptionResponse = Extract<
+	RedemptionResult,
+	{ kind: 'admitted' | 'already-admitted' }
+>;
+
+export interface InvitationRevocationResponse {
+	revoked: true;
+}
+
+export const invitationEndpoints = {
+	listInvitations: ApiEndpoint.get('/api/invitations').returning<InvitationListResponse>(),
+	createInvitation: ApiEndpoint.post('/api/invitations')
+		.withJsonBody(createInvitationSchema)
+		.creating<CreatedInvitationResponse>(),
+	revokeInvitation: ApiEndpoint.post('/api/invitations/[invitationId]/revoke')
+		.withJsonBody(emptyRequestBodySchema)
+		.returning<InvitationRevocationResponse>(),
+	/** Admission isn't required, since redeeming is how a signed-in identity becomes admitted. */
+	redeemInvitation: ApiEndpoint.post('/api/invitations/redeem')
+		.withJsonBody(redeemInvitationSchema)
+		.returning<RedemptionResponse>()
+};

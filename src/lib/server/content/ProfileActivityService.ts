@@ -1,8 +1,8 @@
 import { ObjectId } from 'mongodb';
 import { THREAD_KINDS } from '#lib/contracts/PostContract.ts';
 import {
-	profileActivityQuerySchema,
-	type ProfileActivityPageResponse
+	type ProfileActivityPageResponse,
+	type ProfileActivityQuery
 } from '#lib/contracts/ProfileActivityContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
@@ -23,11 +23,10 @@ export class ProfileActivityService {
 	constructor(private readonly activity: AuthorActivityRepository) {}
 
 	async listOwnActivity(
-		query: unknown,
+		{ type, after }: ProfileActivityQuery,
 		actor: ApplicationUser | null
 	): Promise<ProfileActivityPageResponse> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
-		const { type, after } = profileActivityQuerySchema.parse(query);
 		const authorId = new ObjectId(user.id);
 		const position = after ? TimestampIdCursor.parse(after) : null;
 		const pageSize = ProfileActivityService.PAGE_SIZE;

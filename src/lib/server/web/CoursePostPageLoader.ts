@@ -1,10 +1,11 @@
 import { error } from '@sveltejs/kit';
-import type {
-	LinkedReplyResponse,
-	PostDetailResponse,
-	PostListResponse,
-	ReplyListResponse,
-	PostKind
+import {
+	type LinkedReplyResponse,
+	type PostDetailResponse,
+	type PostKind,
+	postListQuerySchema,
+	type PostListResponse,
+	type ReplyListResponse
 } from '#lib/contracts/PostContract.ts';
 import type { ThreadReactionsResponse } from '#lib/contracts/ReactionContract.ts';
 import { AccessGuard } from '#lib/server/access/AccessGuard.ts';
@@ -36,7 +37,11 @@ export class CoursePostPageLoader {
 		kind: PostKind | null
 	): Promise<PostListPageData> {
 		const user = AccessGuard.requireAdmittedUser(locals);
-		const postPage = await postService.listPosts(courseId, kind ? { kind } : {}, user);
+		const postPage = await postService.listPosts(
+			courseId,
+			postListQuerySchema.parse(kind ? { kind } : {}),
+			user
+		);
 		if (!postPage) error(404, 'This course does not exist.', { code: 'course-not-found' });
 		return { postPage, postPageLoadedAt: Date.now() };
 	}

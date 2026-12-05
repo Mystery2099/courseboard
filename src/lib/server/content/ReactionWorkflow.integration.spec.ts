@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
+import { createPostSchema, createReplySchema } from '#lib/contracts/PostContract.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
@@ -54,14 +55,17 @@ it.skipIf(!testMongoDbUri)(
 			);
 			const created = await postService.createPost(
 				courseId.toHexString(),
-				{ kind: 'question', title: 'Lab 3', bodyMarkdown: 'Which index?' },
+				createPostSchema.parse({ kind: 'question', title: 'Lab 3', bodyMarkdown: 'Which index?' }),
 				firstUser
 			);
 			if (created.kind !== 'created') throw new Error('The post was not created.');
 			const postId = created.post.id;
 			const reply = await replyService.createReply(
 				postId,
-				{ bodyMarkdown: 'The compound one.', submissionId: crypto.randomUUID() },
+				createReplySchema.parse({
+					bodyMarkdown: 'The compound one.',
+					submissionId: crypto.randomUUID()
+				}),
 				secondUser
 			);
 			if (reply.kind !== 'created') throw new Error('The reply was not created.');

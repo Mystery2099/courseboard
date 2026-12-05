@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId } from 'mongodb';
+import {
+	createHistoryEntrySchema,
+	updateHistoryEntrySchema
+} from '#lib/contracts/AcademicHistoryContract.ts';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
@@ -60,12 +64,12 @@ describe('academic history service', () => {
 		const insert = vi.spyOn(entries, 'insertUnlessDuplicate').mockResolvedValue(true);
 
 		const result = await service.createEntry(
-			{
+			createHistoryEntrySchema.parse({
 				courseId: courseId.toHexString(),
 				status: 'taking',
 				term: { season: 'fall', year: 2026 },
 				userId: '000000000000000000000009'
-			},
+			}),
 			student
 		);
 
@@ -88,10 +92,18 @@ describe('academic history service', () => {
 	])('requires a term unless planning: $status', async ({ status, term, isValid }) => {
 		const { service, entries } = createService();
 		const insert = vi.spyOn(entries, 'insertUnlessDuplicate').mockResolvedValue(true);
-		const create = service.createEntry({ courseId: courseId.toHexString(), status, term }, student);
+		const request = createHistoryEntrySchema.safeParse({
+			courseId: courseId.toHexString(),
+			status,
+			term
+		});
 
-		if (isValid) await expect(create).resolves.toMatchObject({ kind: 'created' });
-		else await expect(create).rejects.toThrow();
+		expect(request.success).toBe(isValid);
+		if (request.success) {
+			await expect(service.createEntry(request.data, student)).resolves.toMatchObject({
+				kind: 'created'
+			});
+		}
 		expect(insert).toHaveBeenCalledTimes(isValid ? 1 : 0);
 	});
 
@@ -103,18 +115,19 @@ describe('academic history service', () => {
 	])('allows joiners but not control characters in notes: $privateNote', async (scenario) => {
 		const { service, entries } = createService();
 		vi.spyOn(entries, 'insertUnlessDuplicate').mockResolvedValue(true);
-		const create = service.createEntry(
-			{
-				courseId: courseId.toHexString(),
-				status: 'planning',
-				term: null,
-				privateNote: scenario.privateNote
-			},
-			student
-		);
+		const request = createHistoryEntrySchema.safeParse({
+			courseId: courseId.toHexString(),
+			status: 'planning',
+			term: null,
+			privateNote: scenario.privateNote
+		});
 
-		if (scenario.isValid) await expect(create).resolves.toMatchObject({ kind: 'created' });
-		else await expect(create).rejects.toThrow();
+		expect(request.success).toBe(scenario.isValid);
+		if (request.success) {
+			await expect(service.createEntry(request.data, student)).resolves.toMatchObject({
+				kind: 'created'
+			});
+		}
 	});
 
 	it('refuses an unknown course without writing', async () => {
@@ -123,7 +136,11 @@ describe('academic history service', () => {
 		const insert = vi.spyOn(entries, 'insertUnlessDuplicate');
 
 		const result = await service.createEntry(
-			{ courseId: courseId.toHexString(), status: 'planning', term: null },
+			createHistoryEntrySchema.parse({
+				courseId: courseId.toHexString(),
+				status: 'planning',
+				term: null
+			}),
 			student
 		);
 
@@ -137,7 +154,11 @@ describe('academic history service', () => {
 		const findOwnEntry = vi.spyOn(entries, 'findOwnEntry');
 
 		const result = await service.createEntry(
-			{ courseId: courseId.toHexString(), status: 'took', term: { season: 'spring', year: 2024 } },
+			createHistoryEntrySchema.parse({
+				courseId: courseId.toHexString(),
+				status: 'took',
+				term: { season: 'spring', year: 2024 }
+			}),
 			student
 		);
 
@@ -152,7 +173,11 @@ describe('academic history service', () => {
 		const remove = vi.spyOn(entries, 'deleteOwned').mockResolvedValue(true);
 
 		const result = await service.createEntry(
-			{ courseId: courseId.toHexString(), status: 'planning', term: null },
+			createHistoryEntrySchema.parse({
+				courseId: courseId.toHexString(),
+				status: 'planning',
+				term: null
+			}),
 			student
 		);
 
@@ -167,7 +192,13 @@ describe('academic history service', () => {
 		const remove = vi.spyOn(entries, 'deleteOwned').mockResolvedValue(false);
 		const changes = { status: 'took', term: { season: 'fall', year: 2026 }, visibility: 'visible' };
 
-		expect(await service.updateEntry(entryId.toHexString(), changes, student)).toEqual({
+		expect(
+			await service.updateEntry(
+				entryId.toHexString(),
+				updateHistoryEntrySchema.parse(changes),
+				student
+			)
+		).toEqual({
 			kind: 'entry-not-found'
 		});
 		expect(await service.deleteEntry(entryId.toHexString(), student)).toBe(false);

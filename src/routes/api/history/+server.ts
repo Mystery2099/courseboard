@@ -1,32 +1,25 @@
-import { json } from '@sveltejs/kit';
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { academicHistoryEndpoints } from '#lib/contracts/AcademicHistoryContract.ts';
 import { academicHistoryService } from '#lib/server/history/AcademicHistoryService.ts';
-import {
-	apiError,
-	apiResponse,
-	readApiJson,
-	requireApiIdentity
-} from '#lib/server/http/ApiResponse.ts';
-import type { RequestHandler } from './$types';
+import { apiError } from '#lib/server/http/ApiResponse.ts';
+import { courseNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
-/** The current user's own history, including private entries and notes. */
-export const GET: RequestHandler = ({ locals }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		return json(await academicHistoryService.listOwnEntries(actor));
-	});
+export const { GET } = ApiRoute.serve(
+	academicHistoryEndpoints.listOwnEntries,
+	'admitted',
+	({ actor }) => academicHistoryService.listOwnEntries(actor)
+);
 
-export const POST: RequestHandler = ({ locals, request }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		const result = await academicHistoryService.createEntry(await readApiJson(request), actor);
+export const { POST } = ApiRoute.serve(
+	academicHistoryEndpoints.createEntry,
+	'admitted',
+	async ({ actor, body }) => {
+		const result = await academicHistoryService.createEntry(body, actor);
 		switch (result.kind) {
 			case 'created':
-				return json(result.entry, { status: 201 });
+				return result.entry;
 			case 'course-not-found':
-				return apiError(404, 'course-not-found', 'This course does not exist.');
+				return courseNotFound();
 			case 'entry-limit-reached':
 				return apiError(409, 'entry-limit-reached', 'Your history has reached its entry limit.');
 			case 'entry-exists':
@@ -36,4 +29,5 @@ export const POST: RequestHandler = ({ locals, request }) =>
 					'This course is already in your history for that term.'
 				);
 		}
-	});
+	}
+);

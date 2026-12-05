@@ -1,4 +1,5 @@
 import { ApiRequest, ApiRequestError } from '#lib/client/ApiRequest.ts';
+import { userProfileEndpoints } from '#lib/contracts/UserProfileContract.ts';
 
 /** The signed-in user's own account. */
 export class AccountApiClient {
@@ -11,7 +12,7 @@ export class AccountApiClient {
 	/** An account another tab already deleted, which also ends this session, counts as deleted. */
 	static async deleteOwnAccount(): Promise<void> {
 		try {
-			await ApiRequest.delete('/api/account');
+			await ApiRequest.send(userProfileEndpoints.deleteOwnAccount);
 		} catch (cause) {
 			if (
 				cause instanceof ApiRequestError &&

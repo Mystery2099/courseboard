@@ -1,10 +1,11 @@
 import { ApiRequest } from '#lib/client/ApiRequest.ts';
-import type {
-	CreateHistoryEntryRequest,
-	OwnHistoryEntryResponse,
-	OwnHistoryResponse,
-	UpdateHistoryEntryRequest,
-	VisibleHistoryResponse
+import {
+	academicHistoryEndpoints,
+	type CreateHistoryEntryRequest,
+	type OwnHistoryEntryResponse,
+	type OwnHistoryResponse,
+	type UpdateHistoryEntryRequest,
+	type VisibleHistoryResponse
 } from '#lib/contracts/AcademicHistoryContract.ts';
 
 /**
@@ -19,25 +20,28 @@ export const academicHistoryQueryKeys = {
 
 export class AcademicHistoryApiClient {
 	static listOwnEntries(): Promise<OwnHistoryResponse> {
-		return ApiRequest.get('/api/history');
+		return ApiRequest.send(academicHistoryEndpoints.listOwnEntries);
 	}
 
 	static listVisibleEntries(username: string): Promise<VisibleHistoryResponse> {
-		return ApiRequest.get(`/api/users/${encodeURIComponent(username)}/history`);
+		return ApiRequest.send(academicHistoryEndpoints.listVisibleEntries, { params: { username } });
 	}
 
 	static createEntry(request: CreateHistoryEntryRequest): Promise<OwnHistoryEntryResponse> {
-		return ApiRequest.post('/api/history', request);
+		return ApiRequest.send(academicHistoryEndpoints.createEntry, { body: request });
 	}
 
 	static updateEntry(
 		entryId: string,
 		request: UpdateHistoryEntryRequest
 	): Promise<OwnHistoryEntryResponse> {
-		return ApiRequest.put(`/api/history/${entryId}`, request);
+		return ApiRequest.send(academicHistoryEndpoints.updateEntry, {
+			params: { entryId },
+			body: request
+		});
 	}
 
 	static deleteEntry(entryId: string): Promise<void> {
-		return ApiRequest.delete(`/api/history/${entryId}`);
+		return ApiRequest.send(academicHistoryEndpoints.deleteEntry, { params: { entryId } });
 	}
 }

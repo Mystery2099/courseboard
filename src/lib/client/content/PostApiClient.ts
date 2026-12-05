@@ -1,15 +1,16 @@
 import { ApiRequest } from '#lib/client/ApiRequest.ts';
-import type {
-	CreatePostRequest,
-	CreateReplyRequest,
-	PostDetailResponse,
-	PostListFilter,
-	PostListResponse,
-	ReplyListResponse,
-	ReplyResponse,
-	PostKind
+import { moderationEndpoints, type RemovePostRequest } from '#lib/contracts/ModerationContract.ts';
+import {
+	postEndpoints,
+	type CreatePostRequest,
+	type CreateReplyRequest,
+	type PostDetailResponse,
+	type PostKind,
+	type PostListFilter,
+	type PostListResponse,
+	type ReplyListResponse,
+	type ReplyResponse
 } from '#lib/contracts/PostContract.ts';
-import type { RemovePostRequest } from '#lib/contracts/ModerationContract.ts';
 
 /** Narrows a review list; null keeps every value. */
 export interface ReviewListFilters {
@@ -49,53 +50,62 @@ export class PostApiClient {
 		after: string | null,
 		reviewFilters: ReviewListFilters = NO_REVIEW_FILTERS
 	): Promise<PostListResponse> {
-		const query = new URLSearchParams({ filter });
-		if (kind) query.set('kind', kind);
-		if (reviewFilters.workload !== null) query.set('workload', String(reviewFilters.workload));
-		if (reviewFilters.wouldTakeAgain) query.set('wouldTakeAgain', reviewFilters.wouldTakeAgain);
-		if (after) query.set('after', after);
-		return ApiRequest.get(`/api/courses/${courseId}/posts?${query}`);
+		return ApiRequest.send(postEndpoints.listPosts, {
+			params: { courseId },
+			query: {
+				filter,
+				kind: kind ?? undefined,
+				workload: reviewFilters.workload ?? undefined,
+				wouldTakeAgain: reviewFilters.wouldTakeAgain ?? undefined,
+				after: after ?? undefined
+			}
+		});
 	}
 
 	static createPost(courseId: string, request: CreatePostRequest): Promise<PostDetailResponse> {
-		return ApiRequest.post(`/api/courses/${courseId}/posts`, request);
+		return ApiRequest.send(postEndpoints.createPost, { params: { courseId }, body: request });
 	}
 
 	static getPost(postId: string): Promise<PostDetailResponse> {
-		return ApiRequest.get(`/api/posts/${postId}`);
+		return ApiRequest.send(postEndpoints.getPost, { params: { postId } });
 	}
 
 	static listReplies(postId: string, after: string | null): Promise<ReplyListResponse> {
-		const query = after ? `?${new URLSearchParams({ after })}` : '';
-		return ApiRequest.get(`/api/posts/${postId}/replies${query}`);
+		return ApiRequest.send(postEndpoints.listReplies, {
+			params: { postId },
+			query: { after: after ?? undefined }
+		});
 	}
 
 	static createReply(postId: string, request: CreateReplyRequest): Promise<ReplyResponse> {
-		return ApiRequest.post(`/api/posts/${postId}/replies`, request);
+		return ApiRequest.send(postEndpoints.createReply, { params: { postId }, body: request });
 	}
 
 	static chooseAcceptedReply(postId: string, replyId: string): Promise<PostDetailResponse> {
-		return ApiRequest.put(`/api/posts/${postId}/accepted-reply`, { replyId });
+		return ApiRequest.send(postEndpoints.chooseAcceptedReply, {
+			params: { postId },
+			body: { replyId }
+		});
 	}
 
 	static clearAcceptedReply(postId: string): Promise<PostDetailResponse> {
-		return ApiRequest.delete(`/api/posts/${postId}/accepted-reply`);
+		return ApiRequest.send(postEndpoints.clearAcceptedReply, { params: { postId } });
 	}
 
 	static lockPost(postId: string): Promise<PostDetailResponse> {
-		return ApiRequest.put(`/api/posts/${postId}/lock`, {});
+		return ApiRequest.send(postEndpoints.lockPost, { params: { postId } });
 	}
 
 	static unlockPost(postId: string): Promise<PostDetailResponse> {
-		return ApiRequest.delete(`/api/posts/${postId}/lock`);
+		return ApiRequest.send(postEndpoints.unlockPost, { params: { postId } });
 	}
 
 	static removePost(postId: string, request: RemovePostRequest): Promise<void> {
-		return ApiRequest.put(`/api/posts/${postId}/removal`, request);
+		return ApiRequest.send(moderationEndpoints.removePost, { params: { postId }, body: request });
 	}
 
 	/** Deletes the caller's own post, leaving a placeholder with its replies. */
 	static deletePost(postId: string): Promise<void> {
-		return ApiRequest.delete(`/api/posts/${postId}`);
+		return ApiRequest.send(postEndpoints.deletePost, { params: { postId } });
 	}
 }

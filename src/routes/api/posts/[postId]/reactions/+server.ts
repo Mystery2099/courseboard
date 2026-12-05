@@ -1,15 +1,21 @@
-import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { reactionEndpoints } from '#lib/contracts/ReactionContract.ts';
 import { reactionService } from '#lib/server/content/ReactionService.ts';
-import { apiResponse, requireApiIdentity } from '#lib/server/http/ApiResponse.ts';
-import { toThreadReactionsResponse } from '../../ReactionApiResponses.ts';
-import type { RequestHandler } from './$types';
+import { postNotFound } from '#lib/server/http/ApiErrors.ts';
+import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
+import { reactionsNotAllowed } from '../../ReactionRouteResponses.ts';
 
-/** Reaction counts for the post and every reply in its thread. */
-export const GET: RequestHandler = ({ locals, params }) =>
-	apiResponse(async () => {
-		requireApiIdentity(locals);
-		const actor = AccessPolicy.requireAdmittedUser(locals.currentUser);
-		return toThreadReactionsResponse(
-			await reactionService.listThreadReactions(params.postId, actor)
-		);
-	});
+export const { GET } = ApiRoute.serve(
+	reactionEndpoints.listThreadReactions,
+	'admitted',
+	async ({ actor, params }) => {
+		const result = await reactionService.listThreadReactions(params.postId, actor);
+		switch (result.kind) {
+			case 'found':
+				return result.reactions;
+			case 'post-not-found':
+				return postNotFound();
+			case 'reactions-not-allowed':
+				return reactionsNotAllowed();
+		}
+	}
+);
