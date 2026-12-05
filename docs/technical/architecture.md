@@ -196,7 +196,13 @@ The Reviews view uses the same post list with an expandable composer above it. A
 
 Use TanStack Virtual for browsing lists once they grow enough to need it. Virtualization limits rendered elements, not fetched data, so bound Query's retained pages separately and test scroll restoration after old pages are evicted. Pending replies need a stable submission ID so Retry can't duplicate a reply that was stored before a lost response.
 
-TanStack Table and Superforms are possible later additions, only if admin tables or form handling actually need them.
+TanStack Table is a possible later addition, only if admin tables actually need it.
+
+## Forms
+
+`ReviewForm` and `HistoryEntryForm` use TanStack Form (`@tanstack/svelte-form`). Each keeps its values in `createForm` and checks them with the contract schema in an `onDynamic` validator under `revalidateLogic()`, returning `describeFieldIssues` so every field gets its translated message. The first check runs on submit; after that each change checks again, so an error stays until its field is fixed. `canSubmitWhenInvalid` makes every submit check again, even while errors show, and `onSubmit` waits for the save, so the form counts as submitting until it ends and the submit handler ignores another submit meanwhile, since the writing shortcut calls `requestSubmit()`. `onSubmit` parses the values again and passes the request to the feature's mutation, because TanStack Form hands it the raw values, not the parsed ones. `onSubmitInvalid` moves focus to the first field marked `aria-invalid`, or to the course list when no course is chosen yet. Each control renders inside `<form.Field>`, which supplies its value, change handler, and first error next to the label.
+
+Superforms was turned down: it is built around SvelteKit form actions, and its SPA mode would mean faking an action result around requests that already go through the API client and TanStack Query. Its errors also arrive as plain strings, after the length limit that `describeValidationIssue` needs has been dropped. Other forms still check their schema by hand; move one over when it gains enough fields to benefit.
 
 ## Keyboard shortcuts
 
