@@ -3,7 +3,7 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { createForm } from '@tanstack/svelte-form';
+	import { createForm, revalidateLogic } from '@tanstack/svelte-form';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { tick, untrack } from 'svelte';
 	import {
@@ -100,19 +100,21 @@
 				privateNote: editedEntry?.privateNote ?? ''
 			};
 		}),
+		// Checked on every submit, then again on each change until the errors are fixed.
+		canSubmitWhenInvalid: true,
+		validationLogic: revalidateLogic(),
 		validators: {
-			onSubmit: ({ value }) => {
+			onDynamic: ({ value }) => {
 				if (!value.course) return { fields: { course: m.history_form_course_required() } };
 				const parsed = updateHistoryEntrySchema.safeParse(toRequest(value));
 				return parsed.success ? undefined : { fields: describeFieldIssues(parsed.error) };
 			}
 		},
 		onSubmit: ({ value }) => {
-			if (!value.course) return;
-			saveMutation.mutate({
-				course: value.course,
-				request: updateHistoryEntrySchema.parse(toRequest(value))
-			});
+			const parsed = updateHistoryEntrySchema.safeParse(toRequest(value));
+			if (value.course && parsed.success) {
+				saveMutation.mutate({ course: value.course, request: parsed.data });
+			}
 		},
 		onSubmitInvalid: ({ value }) => void focusFirstProblem(value)
 	}));
@@ -144,6 +146,7 @@
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
+		if (saveMutation.isPending || form.state.isSubmitting) return;
 		void form.handleSubmit();
 	}
 </script>

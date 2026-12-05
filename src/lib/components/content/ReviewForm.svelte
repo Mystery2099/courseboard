@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { createForm } from '@tanstack/svelte-form';
+	import { createForm, revalidateLogic } from '@tanstack/svelte-form';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { untrack } from 'svelte';
 	import type { ZodError } from 'zod';
@@ -81,8 +81,11 @@
 			historyEntryId: attempts[0]?.id ?? '',
 			disclosureAcknowledged: false
 		})),
+		// Checked on every submit, then again on each change until the errors are fixed.
+		canSubmitWhenInvalid: true,
+		validationLogic: revalidateLogic(),
 		validators: {
-			onSubmit: ({ value }) => {
+			onDynamic: ({ value }) => {
 				const parsed = parseSubmission(value);
 				return parsed.success ? undefined : { fields: describeFieldIssues(parsed.error) };
 			}
@@ -148,6 +151,7 @@
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
+		if (saveMutation.isPending || form.state.isSubmitting) return;
 		void form.handleSubmit();
 	}
 </script>
