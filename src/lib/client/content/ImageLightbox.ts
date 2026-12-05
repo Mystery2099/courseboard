@@ -1,5 +1,6 @@
 import PhotoSwipeLightbox from 'photoswipe/lightbox';
 import 'photoswipe/style.css';
+import './ImageLightbox.css';
 import type { Attachment } from 'svelte/attachments';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -16,9 +17,10 @@ function downloadFileNameFor(imageAddress: string): string {
 
 /**
  * Opens the images linked inside an element in a PhotoSwipe lightbox, with pinch and keyboard zoom
- * and a download button, instead of following the link to a new page.
+ * and a download button, instead of following the link to a new page. `onOpenChange` lets the page
+ * pause its own shortcuts while the lightbox is open.
  */
-export function imageLightbox(): Attachment<HTMLElement> {
+export function imageLightbox(onOpenChange: (isOpen: boolean) => void): Attachment<HTMLElement> {
 	return (gallery) => {
 		const lightbox = new PhotoSwipeLightbox({
 			gallery,
@@ -31,6 +33,15 @@ export function imageLightbox(): Attachment<HTMLElement> {
 			arrowNextTitle: m.image_lightbox_next(),
 			errorMsg: m.image_lightbox_load_failed()
 		});
+
+		lightbox.on('beforeOpen', () => onOpenChange(true));
+		lightbox.on('destroy', () => onOpenChange(false));
+		// PhotoSwipe only moves focus inside, and back on close, when it was opened from the keyboard.
+		// Forgetting where the pointer opened it makes it treat every opening that way.
+		lightbox.on('init', () => {
+			if (lightbox.pswp) lightbox.pswp.options.initialPointerPos = null;
+		});
+		lightbox.on('afterInit', () => lightbox.pswp?.element?.setAttribute('aria-modal', 'true'));
 
 		lightbox.on('uiRegister', () => {
 			lightbox.pswp?.ui?.registerElement({

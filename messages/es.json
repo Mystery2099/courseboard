@@ -121,7 +121,7 @@
 	"composer_image_failed": "No se pudo subir",
 	"composer_image_retry": "Reintentar",
 	"composer_image_remove": "Quitar la imagen {position}",
-	"thread_image_view_full_size": "Ver a tamaño completo",
+	"thread_image_view_full_size": "Ver en tamaño completo",
 	"image_lightbox_zoom": "Ampliar",
 	"image_lightbox_previous": "Imagen anterior",
 	"image_lightbox_next": "Imagen siguiente",

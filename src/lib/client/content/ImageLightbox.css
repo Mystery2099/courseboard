@@ -1,0 +1,4 @@
+/* PhotoSwipe hides Previous and Next on touch screens; keep them, so changing images needs no swipe. */
+.pswp--touch .pswp__button--arrow {
+	visibility: visible;
+}
