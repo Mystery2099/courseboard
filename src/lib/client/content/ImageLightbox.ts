@@ -15,6 +15,25 @@ function downloadFileNameFor(imageAddress: string): string {
 	return `courseboard-image-${imageId}.webp`;
 }
 
+/** Wraps Tab and Shift+Tab around the lightbox's controls, so focus can't leave it for the browser. */
+function keepTabInside(dialog: HTMLElement, event: KeyboardEvent) {
+	if (event.key !== 'Tab') return;
+	const controls = [...dialog.querySelectorAll<HTMLElement>('button, a[href]')].filter((control) =>
+		control.checkVisibility({ visibilityProperty: true })
+	);
+	const first = controls.at(0);
+	const last = controls.at(-1);
+	if (!first || !last) return;
+	const active = document.activeElement;
+	if (event.shiftKey && (active === first || active === dialog)) {
+		event.preventDefault();
+		last.focus();
+	} else if (!event.shiftKey && active === last) {
+		event.preventDefault();
+		first.focus();
+	}
+}
+
 /**
  * Opens the images linked inside an element in a PhotoSwipe lightbox, with pinch and keyboard zoom
  * and a download button, instead of following the link to a new page. `onOpenChange` lets the page
@@ -34,8 +53,25 @@ export function imageLightbox(onOpenChange: (isOpen: boolean) => void): Attachme
 			errorMsg: m.image_lightbox_load_failed()
 		});
 
-		lightbox.on('beforeOpen', () => onOpenChange(true));
-		lightbox.on('destroy', () => onOpenChange(false));
+		// The thread behind stays where it was, rather than scrolling with Page Down or Space.
+		let previousPageOverflow = '';
+		lightbox.on('beforeOpen', () => {
+			previousPageOverflow = document.documentElement.style.overflow;
+			document.documentElement.style.overflow = 'hidden';
+			onOpenChange(true);
+		});
+		lightbox.on('destroy', () => {
+			document.documentElement.style.overflow = previousPageOverflow;
+			onOpenChange(false);
+		});
+		lightbox.on('bindEvents', () => {
+			const pswp = lightbox.pswp;
+			const dialog = pswp?.element;
+			if (!pswp || !dialog) return;
+			pswp.events.add(document, 'keydown', (event) =>
+				keepTabInside(dialog, event as KeyboardEvent)
+			);
+		});
 		// PhotoSwipe only moves focus inside, and back on close, when it was opened from the keyboard.
 		// Forgetting where the pointer opened it makes it treat every opening that way.
 		lightbox.on('init', () => {
