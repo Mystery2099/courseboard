@@ -10,6 +10,7 @@
 	import type { HistoryCourseResponse } from '#lib/contracts/AcademicHistoryContract.ts';
 	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
 	import type { CourseReviewContextResponse } from '#lib/contracts/ReviewContract.ts';
+	import { ReviewMutations } from '#lib/client/content/ReviewMutations.ts';
 	import HistoryEntryEditorDialog from '#lib/components/history/HistoryEntryEditorDialog.svelte';
 	import PostList from './PostList.svelte';
 	import RemovedPostDeletion from './RemovedPostDeletion.svelte';
@@ -35,7 +36,7 @@
 	}));
 	const context = $derived(contextQuery.data);
 
-	const queryClient = useQueryClient();
+	const reviewMutations = new ReviewMutations(useQueryClient());
 	let removedReviewNotice = $state<HTMLParagraphElement | null>(null);
 	const statistics = $derived(context.statistics);
 	let isComposerOpen = $state(false);
@@ -73,14 +74,7 @@
 					postId={context.ownReviewId}
 					kind="review"
 					focusAfterDeletion={() => removedReviewNotice}
-					onDeleted={async () => {
-						// The review still blocks another, so only the way to delete it goes, even if the refetch fails.
-						queryClient.setQueryData<CourseReviewContextResponse>(
-							reviewQueryKeys.context(course.id),
-							(cached) => cached && { ...cached, ownReviewId: null }
-						);
-						void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(course.id) });
-					}}
+					onDeleted={async () => reviewMutations.forgetDeletedRemovedReview(course.id)}
 				/>
 			{/if}
 		</div>
