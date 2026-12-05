@@ -90,6 +90,7 @@ Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pn
 | [Setup and demo guide](docs/implementation/setup-and-demo.md) | Professor access, demo accounts, the demo script, setup, the first administrator, and free-tier limits |
 | [Verification log](docs/implementation/verification-log.md) | Local and hosted checks, their results, and what still needs verification |
 | [Development notes](docs/implementation/development-notes.md) | Problems that cost real time, what I tried, and what stuck, for the development reflections |
+| [Peer feedback](docs/reviews/peer-feedback.md) | What testers said, my response, and what I changed |
 
 ## When documents disagree
 
