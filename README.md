@@ -43,6 +43,7 @@ Images on reviews and administrator-managed profanity filtering remain planned; 
 | Client data | TanStack Query | Cache interactive server data from the start |
 | Realtime | Socket.IO with WebSocket transport | Authenticated course/thread subscriptions and reconnect handling |
 | Markdown | markdown-it | Render posts and replies safely, the same way on the server and in the browser |
+| Image viewer | PhotoSwipe | Open attached images in place with pinch and keyboard zoom and a download button |
 | Keyboard shortcuts | TanStack Hotkeys | Declare every shortcut in one place and list them in a shortcuts dialog |
 | UI | Tailwind CSS, Bits UI, selected shadcn-svelte components, Lucide | Build the Pioneer interface with accessible behavior |
 | Hosting | Render Free | Run the application separately from Atlas and my personal server |
@@ -90,6 +91,7 @@ Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pn
 | [Setup and demo guide](docs/implementation/setup-and-demo.md) | Professor access, demo accounts, the demo script, setup, the first administrator, and free-tier limits |
 | [Verification log](docs/implementation/verification-log.md) | Local and hosted checks, their results, and what still needs verification |
 | [Development notes](docs/implementation/development-notes.md) | Problems that cost real time, what I tried, and what stuck, for the development reflections |
+| [Peer feedback](docs/reviews/peer-feedback.md) | What testers said, my response, and what I changed |
 
 ## When documents disagree
 

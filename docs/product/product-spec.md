@@ -86,7 +86,7 @@ Use basic Markdown input with formatting help, without a toolbar or preview. Ren
 
 Allow two images per question, discussion, or reply; reviews may get them later. Accept JPEG, PNG, and WebP uploads up to 8 MB and 24 megapixels, checked before decoding, stored as WebP of at most 2 MB, with a 9.5 GB application-wide stored-image quota. Validate on the server, resize without cropping, preserve aspect ratio, and strip metadata. Keep screenshots and diagrams readable rather than maximizing compression. Browser compression is only a convenience.
 
-Keep image records in MongoDB and the bytes in a private Cloudflare R2 bucket. Serve them through authenticated, authorized endpoints. Require alt text and show upload failures clearly. Show attached images like image link previews. Media attached to removed content must not remain accessible through direct URLs. Uploads that no post or reply claims within a day are deleted.
+Keep image records in MongoDB and the bytes in a private Cloudflare R2 bucket. Serve them through authenticated, authorized endpoints. Require alt text and show upload failures clearly. Show attached images like image link previews; selecting one opens a post's or reply's images in a lightbox over the thread, with zoom and a download button. Media attached to removed content must not remain accessible through direct URLs. Uploads that no post or reply claims within a day are deleted.
 
 At the quota, existing content keeps working and new uploads fail clearly. Admins can inspect usage and use authorized deletion controls. Don't automatically delete published images.
 

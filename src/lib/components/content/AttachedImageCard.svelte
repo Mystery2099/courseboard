@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { LIGHTBOX_IMAGE_LINK_CLASS } from '#lib/client/content/ImageLightbox.ts';
 	import type { AttachedImageResponse } from '#lib/contracts/ImageContract.ts';
 
 	let { image }: { image: AttachedImageResponse } = $props();
@@ -31,12 +32,12 @@
 	</Button>
 {:else}
 	<div class="relative w-fit max-w-full overflow-hidden rounded-2xl border bg-surface-container">
-		<!-- Opens the full-size image, since the thread scales it down to fit. -->
+		<!-- Opens the full-size image in the lightbox, since the thread scales it down to fit. -->
 		<a
 			href={contentPath}
-			target="_blank"
-			rel="noopener"
-			class="block focus-visible:-outline-offset-4"
+			class={[LIGHTBOX_IMAGE_LINK_CLASS, 'block cursor-zoom-in focus-visible:-outline-offset-4']}
+			data-pswp-width={image.width}
+			data-pswp-height={image.height}
 		>
 			<img
 				class="block h-auto max-h-80 min-h-13 w-auto max-w-full min-w-13 object-contain"
@@ -46,7 +47,7 @@
 				height={image.height}
 				loading="lazy"
 			/>
-			<span class="sr-only">{m.thread_image_opens_new_tab()}</span>
+			<span class="sr-only">{m.thread_image_view_full_size()}</span>
 		</a>
 		<button
 			{@attach (element: HTMLElement) => {
