@@ -5,7 +5,7 @@ import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
 export const { PUT } = ApiRoute.serve(
 	reviewEndpoints.updateReview,
-	'admitted',
+	'onboarded',
 	async ({ actor, params, body }) =>
 		(await reviewService.updateReview(params.postId, body, actor)) ?? postNotFound()
 );

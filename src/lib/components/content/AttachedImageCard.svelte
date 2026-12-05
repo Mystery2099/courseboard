@@ -4,11 +4,11 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { LIGHTBOX_IMAGE_LINK_CLASS } from '#lib/client/content/ImageLightbox.ts';
-	import type { AttachedImageResponse } from '#lib/contracts/ImageContract.ts';
+	import { imageEndpoints, type AttachedImageResponse } from '#lib/contracts/ImageContract.ts';
 
 	let { image }: { image: AttachedImageResponse } = $props();
 
-	const contentPath = $derived(resolve('/api/images/[imageId]', { imageId: image.id }));
+	const contentPath = $derived(resolve(imageEndpoints.getImage.path, { imageId: image.id }));
 	let isHiddenByReader = $state(false);
 	let hasBeenShownAgain = $state(false);
 

@@ -40,8 +40,8 @@ export class ApiRequest {
 		});
 		if (!response.ok) throw await ApiRequest.toError(response);
 		if (response.status === 204) return undefined as ApiResponseOf<Endpoint>;
-		const isJson = response.headers.get('content-type')?.startsWith('application/json');
-		return (isJson ? await response.json() : await response.blob()) as ApiResponseOf<Endpoint>;
+		const responseBody = endpoint.responseFormat === 'file' ? response.blob() : response.json();
+		return (await responseBody) as ApiResponseOf<Endpoint>;
 	}
 
 	private static requestBody(endpoint: AnyApiEndpoint, body: unknown): RequestInit {

@@ -13,13 +13,26 @@ export type ApiRequestBodyFormat = z.ZodType | typeof FILE_REQUEST_BODY | null;
 /** The body of a write that only needs to say "do it"; clients send `{}`. */
 export const emptyRequestBodySchema = z.object({});
 
+/** JSON, or the raw bytes of a file such as an image. */
+export type ApiResponseFormat = 'json' | 'file';
+
+/**
+ * Routes with only `[param]` segments, the ones `pathFor` can fill. Rest and optional parameters
+ * would need their own handling.
+ */
+export type ApiRoutePath = Exclude<
+	EndpointRouteId,
+	`${string}[[${string}` | `${string}[...${string}`
+>;
+
 /**
  * One call of the HTTP API: its method, route, query and body schemas, success status, and response
  * type. The server route serves it and the client calls it, so neither can drift from the other.
- * `Path` must be a SvelteKit route that has a `+server` file.
+ * `Path` must be a SvelteKit route that has a `+server` file. Until `returning`, `creating`, or
+ * `returningFile`, an endpoint answers 204 with no body.
  */
 export class ApiEndpoint<
-	Path extends EndpointRouteId,
+	Path extends ApiRoutePath,
 	Method extends ApiMethod,
 	QuerySchema extends z.ZodType | null,
 	BodyFormat extends ApiRequestBodyFormat,
@@ -33,68 +46,93 @@ export class ApiEndpoint<
 		readonly path: Path,
 		readonly querySchema: QuerySchema,
 		readonly bodyFormat: BodyFormat,
-		readonly successStatus: ApiSuccessStatus
+		readonly successStatus: ApiSuccessStatus,
+		readonly responseFormat: ApiResponseFormat
 	) {}
 
-	static get<Path extends EndpointRouteId>(path: Path) {
-		return new ApiEndpoint<Path, 'GET', null, null, void>('GET', path, null, null, 204);
+	static get<Path extends ApiRoutePath>(path: Path) {
+		return new ApiEndpoint<Path, 'GET', null, null, void>('GET', path, null, null, 204, 'json');
 	}
 
-	static post<Path extends EndpointRouteId>(path: Path) {
-		return new ApiEndpoint<Path, 'POST', null, null, void>('POST', path, null, null, 204);
+	static post<Path extends ApiRoutePath>(path: Path) {
+		return new ApiEndpoint<Path, 'POST', null, null, void>('POST', path, null, null, 204, 'json');
 	}
 
-	static put<Path extends EndpointRouteId>(path: Path) {
-		return new ApiEndpoint<Path, 'PUT', null, null, void>('PUT', path, null, null, 204);
+	static put<Path extends ApiRoutePath>(path: Path) {
+		return new ApiEndpoint<Path, 'PUT', null, null, void>('PUT', path, null, null, 204, 'json');
 	}
 
-	static patch<Path extends EndpointRouteId>(path: Path) {
-		return new ApiEndpoint<Path, 'PATCH', null, null, void>('PATCH', path, null, null, 204);
+	static patch<Path extends ApiRoutePath>(path: Path) {
+		return new ApiEndpoint<Path, 'PATCH', null, null, void>('PATCH', path, null, null, 204, 'json');
 	}
 
-	static delete<Path extends EndpointRouteId>(path: Path) {
-		return new ApiEndpoint<Path, 'DELETE', null, null, void>('DELETE', path, null, null, 204);
+	static delete<Path extends ApiRoutePath>(path: Path) {
+		return new ApiEndpoint<Path, 'DELETE', null, null, void>(
+			'DELETE',
+			path,
+			null,
+			null,
+			204,
+			'json'
+		);
 	}
 
 	/** Query parameters, parsed from the URL's search string as strings. */
 	withQuery<Schema extends z.ZodType>(schema: Schema) {
-		return new ApiEndpoint<Path, Method, Schema, BodyFormat, ResponseBody>(
-			this.method,
-			this.path,
+		return this.derive<Schema, BodyFormat, ResponseBody>(
 			schema,
 			this.bodyFormat,
-			this.successStatus
+			this.successStatus,
+			this.responseFormat
 		);
 	}
 
 	withJsonBody<Schema extends z.ZodType>(schema: Schema) {
-		return new ApiEndpoint<Path, Method, QuerySchema, Schema, ResponseBody>(
-			this.method,
-			this.path,
+		return this.derive<QuerySchema, Schema, ResponseBody>(
 			this.querySchema,
 			schema,
-			this.successStatus
+			this.successStatus,
+			this.responseFormat
 		);
 	}
 
 	withFileBody() {
-		return new ApiEndpoint<Path, Method, QuerySchema, typeof FILE_REQUEST_BODY, ResponseBody>(
-			this.method,
-			this.path,
+		return this.derive<QuerySchema, typeof FILE_REQUEST_BODY, ResponseBody>(
 			this.querySchema,
 			FILE_REQUEST_BODY,
-			this.successStatus
+			this.successStatus,
+			this.responseFormat
 		);
 	}
 
-	/** Responds with `Body` and status 200. */
+	/** Responds with `Body` as JSON and status 200. */
 	returning<Body>() {
-		return this.respondingWith<Body>(200);
+		return this.derive<QuerySchema, BodyFormat, Body>(
+			this.querySchema,
+			this.bodyFormat,
+			200,
+			'json'
+		);
 	}
 
-	/** Responds with the new resource and status 201. */
+	/** Responds with the new resource as JSON and status 201. */
 	creating<Body>() {
-		return this.respondingWith<Body>(201);
+		return this.derive<QuerySchema, BodyFormat, Body>(
+			this.querySchema,
+			this.bodyFormat,
+			201,
+			'json'
+		);
+	}
+
+	/** Responds with a file's bytes and status 200; the route returns its own streaming `Response`. */
+	returningFile() {
+		return this.derive<QuerySchema, BodyFormat, Blob>(
+			this.querySchema,
+			this.bodyFormat,
+			200,
+			'file'
+		);
 	}
 
 	/** Builds the request path, encoding each route parameter. */
@@ -113,21 +151,31 @@ export class ApiEndpoint<
 		return search.size === 0 ? path : `${path}?${search}`;
 	}
 
-	private respondingWith<Body>(status: ApiSuccessStatus) {
-		return new ApiEndpoint<Path, Method, QuerySchema, BodyFormat, Body>(
+	private derive<
+		NextQuerySchema extends z.ZodType | null,
+		NextBodyFormat extends ApiRequestBodyFormat,
+		NextResponseBody
+	>(
+		querySchema: NextQuerySchema,
+		bodyFormat: NextBodyFormat,
+		successStatus: ApiSuccessStatus,
+		responseFormat: ApiResponseFormat
+	) {
+		return new ApiEndpoint<Path, Method, NextQuerySchema, NextBodyFormat, NextResponseBody>(
 			this.method,
 			this.path,
-			this.querySchema,
-			this.bodyFormat,
-			status
+			querySchema,
+			bodyFormat,
+			successStatus,
+			responseFormat
 		);
 	}
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- matches an endpoint of any shape
-export type AnyApiEndpoint = ApiEndpoint<EndpointRouteId, ApiMethod, any, any, any>;
+export type AnyApiEndpoint = ApiEndpoint<ApiRoutePath, ApiMethod, any, any, any>;
 
-export type ApiPathOf<Endpoint> = Endpoint extends { path: infer Path extends EndpointRouteId }
+export type ApiPathOf<Endpoint> = Endpoint extends { path: infer Path extends ApiRoutePath }
 	? Path
 	: never;
 

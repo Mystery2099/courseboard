@@ -10,7 +10,7 @@ import {
 	type ApiResponseOf
 } from '#lib/contracts/ApiEndpoint.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
-import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
+import type { ApplicationUser, OnboardedUser } from '#lib/server/users/ApplicationUser.ts';
 import {
 	apiResponse,
 	readApiJson,
@@ -22,11 +22,13 @@ import {
  * Who may call an endpoint, checked before its body is read. `signed-in` leaves the rest to the
  * service, which receives the current user when there is one.
  */
-export type ApiAccess = 'public' | 'signed-in' | 'admitted' | 'administrator';
+export type ApiAccess = 'public' | 'signed-in' | 'admitted' | 'onboarded' | 'administrator';
 
-type ApiActor<Access extends ApiAccess> = Access extends 'admitted' | 'administrator'
-	? ApplicationUser
-	: ApplicationUser | null;
+type ApiActor<Access extends ApiAccess> = Access extends 'onboarded'
+	? OnboardedUser
+	: Access extends 'admitted' | 'administrator'
+		? ApplicationUser
+		: ApplicationUser | null;
 
 export interface ApiCall<Endpoint extends AnyApiEndpoint, Access extends ApiAccess> {
 	params: ApiParamsOf<Endpoint>;
@@ -38,7 +40,10 @@ export interface ApiCall<Endpoint extends AnyApiEndpoint, Access extends ApiAcce
 	request: Request;
 }
 
-/** Returns the endpoint's response body, or a `Response` such as an `apiError` for a refusal. */
+/**
+ * Returns the endpoint's response body, or a `Response` such as an `apiError` for a refusal. Only a
+ * `returningFile` endpoint may answer success with its own `Response`.
+ */
 export type ApiCallHandler<Endpoint extends AnyApiEndpoint, Access extends ApiAccess> = (
 	call: ApiCall<Endpoint, Access>
 ) => Promise<ApiResponseOf<Endpoint> | Response>;
@@ -93,7 +98,12 @@ export class ApiRoute {
 			identity,
 			request: event.request
 		} as ApiCall<Endpoint, Access>);
-		if (result instanceof Response) return result;
+		if (result instanceof Response) {
+			if (result.ok && endpoint.responseFormat !== 'file') {
+				throw new Error(`${endpoint.method} ${endpoint.path} must return its body, not a Response`);
+			}
+			return result;
+		}
 		if (endpoint.successStatus === 204) return new Response(null, { status: 204 });
 		return json(result, { status: endpoint.successStatus });
 	}
@@ -109,6 +119,8 @@ export class ApiRoute {
 				return user;
 			case 'admitted':
 				return AccessPolicy.requireAdmittedUser(user);
+			case 'onboarded':
+				return AccessPolicy.requireOnboardedUser(user);
 			case 'administrator':
 				return AccessPolicy.requireAdministrator(user);
 		}

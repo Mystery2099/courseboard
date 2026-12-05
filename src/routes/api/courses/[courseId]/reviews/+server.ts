@@ -13,7 +13,7 @@ export const { GET } = ApiRoute.serve(
 
 export const { POST } = ApiRoute.serve(
 	reviewEndpoints.createReview,
-	'admitted',
+	'onboarded',
 	async ({ actor, params, body }) => {
 		const result = await reviewService.createReview(params.courseId, body, actor);
 		switch (result.kind) {

@@ -13,7 +13,7 @@ export const { GET } = ApiRoute.serve(
 
 export const { POST } = ApiRoute.serve(
 	postEndpoints.createReply,
-	'admitted',
+	'onboarded',
 	async ({ actor, params, body }) => {
 		const result = await replyService.createReply(params.postId, body, actor);
 		switch (result.kind) {

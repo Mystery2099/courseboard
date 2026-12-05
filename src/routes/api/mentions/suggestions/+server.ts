@@ -4,6 +4,6 @@ import { mentionSuggestionService } from '#lib/server/mentions/MentionSuggestion
 
 export const { GET } = ApiRoute.serve(
 	mentionEndpoints.suggestPeople,
-	'admitted',
+	'onboarded',
 	({ actor, query }) => mentionSuggestionService.suggestPeople(query, actor)
 );

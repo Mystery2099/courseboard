@@ -53,5 +53,5 @@ export const imageEndpoints = {
 	/** One image, sent as the raw request body, for a post or reply not yet published. */
 	uploadImage: ApiEndpoint.post('/api/images').withFileBody().creating<ImageUploadResponse>(),
 	/** The image's WebP bytes. Access is checked on every request and nothing is cached. */
-	getImage: ApiEndpoint.get('/api/images/[imageId]').returning<Blob>()
+	getImage: ApiEndpoint.get('/api/images/[imageId]').returningFile()
 };

@@ -11,13 +11,14 @@ function routeIdOf(modulePath: string): string {
 	return modulePath.replace(/^\./, '/api').replace(/\/\+server\.ts$/, '');
 }
 
+/** Endpoints exported directly or grouped in an exported object such as `postEndpoints`. */
 function definedEndpoints(): AnyApiEndpoint[] {
 	return Object.values(contractModules).flatMap((module) =>
-		Object.values(module).flatMap((exported) =>
-			exported && typeof exported === 'object'
-				? Object.values(exported).filter((value) => value instanceof ApiEndpoint)
-				: []
-		)
+		Object.values(module).flatMap((exported) => {
+			if (exported instanceof ApiEndpoint) return [exported];
+			if (!exported || typeof exported !== 'object') return [];
+			return Object.values(exported).filter((value) => value instanceof ApiEndpoint);
+		})
 	);
 }
 

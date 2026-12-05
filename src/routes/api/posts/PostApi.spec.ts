@@ -24,6 +24,15 @@ const student: ApplicationUser = {
 	status: 'active',
 	profile: null
 };
+const onboardedStudent: ApplicationUser = {
+	...student,
+	profile: {
+		username: 'student',
+		displayName: 'Student',
+		primaryInstitutionId: '000000000000000000000005',
+		isPrimaryInstitutionHidden: false
+	}
+};
 const courseId = '000000000000000000000002';
 const postId = '000000000000000000000003';
 const origin = 'https://example.test';
@@ -112,7 +121,7 @@ describe('post HTTP API', () => {
 		);
 		const crossOriginReply = await createReply(
 			requestEvent(
-				student,
+				onboardedStudent,
 				jsonRequest('POST', `/api/posts/${postId}/replies`, {}, 'https://elsewhere.test')
 			)
 		);
@@ -129,7 +138,7 @@ describe('post HTTP API', () => {
 		const reply = { bodyMarkdown: 'Late.', submissionId: '4d6c1b0e-8a55-4a0c-9d2c-5c1c7f3b2a10' };
 
 		const locked = await createReply(
-			requestEvent(student, jsonRequest('POST', `/api/posts/${postId}/replies`, reply))
+			requestEvent(onboardedStudent, jsonRequest('POST', `/api/posts/${postId}/replies`, reply))
 		);
 		vi.restoreAllMocks();
 		const notOnboarded = await createPost(
@@ -155,13 +164,13 @@ describe('post HTTP API', () => {
 		const responses = await Promise.all([
 			createReview(
 				requestEvent(
-					student,
+					onboardedStudent,
 					jsonRequest('POST', `/api/courses/${courseId}/reviews`, {}, 'https://elsewhere.test')
 				)
 			),
 			updateReview(
 				requestEvent(
-					student,
+					onboardedStudent,
 					jsonRequest('PUT', `/api/posts/${postId}/review`, {}, 'https://elsewhere.test')
 				)
 			)
@@ -186,7 +195,10 @@ describe('post HTTP API', () => {
 				disclosureAcknowledged: true
 			};
 			const response = await createReview(
-				requestEvent(student, jsonRequest('POST', `/api/courses/${courseId}/reviews`, review))
+				requestEvent(
+					onboardedStudent,
+					jsonRequest('POST', `/api/courses/${courseId}/reviews`, review)
+				)
 			);
 			expect(response.status).toBe(409);
 			expect((await response.json()).error.code).toBe(kind);

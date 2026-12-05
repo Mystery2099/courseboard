@@ -4,6 +4,6 @@ import { mentionService } from '#lib/server/mentions/MentionService.ts';
 
 export const { GET } = ApiRoute.serve(
 	mentionEndpoints.listMentions,
-	'admitted',
+	'onboarded',
 	({ actor, query }) => mentionService.listMentions(query, actor)
 );
