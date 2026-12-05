@@ -43,6 +43,7 @@ Images on reviews and administrator-managed profanity filtering remain planned; 
 | Client data | TanStack Query | Cache interactive server data from the start |
 | Realtime | Socket.IO with WebSocket transport | Authenticated course/thread subscriptions and reconnect handling |
 | Markdown | markdown-it | Render posts and replies safely, the same way on the server and in the browser |
+| Image viewer | PhotoSwipe | Open attached images in place with pinch and keyboard zoom and a download button |
 | Keyboard shortcuts | TanStack Hotkeys | Declare every shortcut in one place and list them in a shortcuts dialog |
 | UI | Tailwind CSS, Bits UI, selected shadcn-svelte components, Lucide | Build the Pioneer interface with accessible behavior |
 | Hosting | Render Free | Run the application separately from Atlas and my personal server |

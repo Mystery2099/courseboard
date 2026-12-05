@@ -12,7 +12,7 @@ David tried the app and sent six notes over Discord. Codex (GPT-6.2 Sol) and Ope
 | "i want more emoji" | Six fixed reactions. | Undecided. The fixed set is a spec decision that keeps reactions from turning into votes. One or two more fit that decision; a full picker doesn't. |
 | Per-user course icons that only that person sees | Courses show their course code as a tile. | Leaning toward declining. It's personalization the course code already covers, and it would need private image storage or browser-only storage that doesn't follow the account. |
 | "questions and discussions are very similar, i'd just have one of them" | Separate Questions and Discussion views that share the thread interface; Overview combines them. | Leaning toward declining. Questions have accepted answers and the Unanswered filter, which the approved spec depends on. Merging them would change the course structure Professor Enke approved. |
-| Open images in a popup instead of a new tab | An attached image opens full size in a new tab. | Undecided. A dialog that reuses the authorized image address fits, if it handles Escape, focus return, and phones. |
-| A download button for images | No download control; the browser's own save works. | Undecided. A download link on the same-origin image address needs no server change and fits inside the image dialog. |
+| Open images in a popup instead of a new tab | An attached image opens full size in a new tab. | Done. Selecting an image opens it in a PhotoSwipe lightbox over the thread, with pinch and keyboard zoom, through the same authorized address. |
+| A download button for images | No download control; the browser's own save works. | Done. The lightbox has a Download button that saves the stored WebP. |
 
 Both reviewers ranked these below the hosted checks still open in the [verification log](../implementation/verification-log.md#not-verified-yet), particularly invitation redemption and protected image delivery.
