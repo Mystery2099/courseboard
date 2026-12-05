@@ -98,14 +98,26 @@ export class ApiRoute {
 			identity,
 			request: event.request
 		} as ApiCall<Endpoint, Access>);
-		if (result instanceof Response) {
-			if (result.ok && endpoint.responseFormat !== 'file') {
-				throw new Error(`${endpoint.method} ${endpoint.path} must return its body, not a Response`);
-			}
-			return result;
-		}
+		ApiRoute.requireContractResult(endpoint, result);
+		if (result instanceof Response) return result;
 		if (endpoint.successStatus === 204) return new Response(null, { status: 204 });
 		return json(result, { status: endpoint.successStatus });
+	}
+
+	/**
+	 * A file endpoint answers success only with its own `Response` at the declared status; any other
+	 * endpoint answers success only with a body, which is sent as JSON.
+	 */
+	private static requireContractResult(endpoint: AnyApiEndpoint, result: unknown): void {
+		const isFileEndpoint = endpoint.responseFormat === 'file';
+		const isResponse = result instanceof Response;
+		const isSuccessResponse = isResponse && result.ok;
+		const isContractResult = isFileEndpoint
+			? isResponse && (!isSuccessResponse || result.status === endpoint.successStatus)
+			: !isSuccessResponse;
+		if (!isContractResult) {
+			throw new Error(`${endpoint.method} ${endpoint.path} answered outside its contract`);
+		}
 	}
 
 	private static authorize(

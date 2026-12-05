@@ -17,12 +17,12 @@ export const emptyRequestBodySchema = z.object({});
 export type ApiResponseFormat = 'json' | 'file';
 
 /**
- * Routes with only `[param]` segments, the ones `pathFor` can fill. Rest and optional parameters
- * would need their own handling.
+ * Routes with only plain `[param]` segments, the ones `pathFor` can fill. Rest, optional, and
+ * matched parameters would need their own handling.
  */
 export type ApiRoutePath = Exclude<
 	EndpointRouteId,
-	`${string}[[${string}` | `${string}[...${string}`
+	`${string}[[${string}` | `${string}[...${string}` | `${string}=${string}`
 >;
 
 /**

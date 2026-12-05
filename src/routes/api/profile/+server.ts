@@ -33,7 +33,7 @@ export const { POST } = ApiRoute.serve(
 
 export const { PATCH } = ApiRoute.serve(
 	userProfileEndpoints.updateProfile,
-	'admitted',
+	'onboarded',
 	async ({ actor, body }) =>
 		(await userProfileService.updateProfile(body, actor)) ?? onboardingRequired()
 );

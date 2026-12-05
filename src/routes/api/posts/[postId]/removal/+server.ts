@@ -5,7 +5,7 @@ import { ApiRoute } from '#lib/server/http/ApiRoute.ts';
 
 export const { PUT } = ApiRoute.serve(
 	moderationEndpoints.removePost,
-	'signed-in',
+	'admitted',
 	async ({ actor, params, body }) => {
 		if (!(await postService.removePost(params.postId, body, actor))) return postNotFound();
 	}
@@ -13,7 +13,7 @@ export const { PUT } = ApiRoute.serve(
 
 export const { DELETE } = ApiRoute.serve(
 	moderationEndpoints.restorePost,
-	'signed-in',
+	'admitted',
 	async ({ actor, params }) => {
 		if (!(await postService.restorePost(params.postId, actor))) return postNotFound();
 	}
