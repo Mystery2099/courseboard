@@ -15,17 +15,25 @@ function downloadFileNameFor(imageAddress: string): string {
 	return `courseboard-image-${imageId}.webp`;
 }
 
-/** Wraps Tab and Shift+Tab around the lightbox's controls, so focus can't leave it for the browser. */
+function isShown(control: HTMLElement): boolean {
+	return control.getClientRects().length > 0 && getComputedStyle(control).visibility === 'visible';
+}
+
+/**
+ * Wraps Tab and Shift+Tab around the lightbox's controls, so focus can't leave it for the browser or
+ * the thread behind, including while it fades in.
+ */
 function keepTabInside(dialog: HTMLElement, event: KeyboardEvent) {
 	if (event.key !== 'Tab') return;
-	const controls = [...dialog.querySelectorAll<HTMLElement>('button, a[href]')].filter((control) =>
-		control.checkVisibility({ visibilityProperty: true })
-	);
+	const controls = [...dialog.querySelectorAll<HTMLElement>('button, a[href]')].filter(isShown);
 	const first = controls.at(0);
 	const last = controls.at(-1);
 	if (!first || !last) return;
 	const active = document.activeElement;
-	if (event.shiftKey && (active === first || active === dialog)) {
+	if (!dialog.contains(active)) {
+		event.preventDefault();
+		(event.shiftKey ? last : first).focus();
+	} else if (event.shiftKey && (active === first || active === dialog)) {
 		event.preventDefault();
 		last.focus();
 	} else if (!event.shiftKey && active === last) {
@@ -59,18 +67,14 @@ export function imageLightbox(onOpenChange: (isOpen: boolean) => void): Attachme
 			previousPageOverflow = document.documentElement.style.overflow;
 			document.documentElement.style.overflow = 'hidden';
 			onOpenChange(true);
+			lightbox.pswp?.events.add(document, 'keydown', (event) => {
+				const dialog = lightbox.pswp?.element;
+				if (dialog) keepTabInside(dialog, event as KeyboardEvent);
+			});
 		});
 		lightbox.on('destroy', () => {
 			document.documentElement.style.overflow = previousPageOverflow;
 			onOpenChange(false);
-		});
-		lightbox.on('bindEvents', () => {
-			const pswp = lightbox.pswp;
-			const dialog = pswp?.element;
-			if (!pswp || !dialog) return;
-			pswp.events.add(document, 'keydown', (event) =>
-				keepTabInside(dialog, event as KeyboardEvent)
-			);
 		});
 		// PhotoSwipe only moves focus inside, and back on close, when it was opened from the keyboard.
 		// Forgetting where the pointer opened it makes it treat every opening that way.
