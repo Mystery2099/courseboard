@@ -6,9 +6,13 @@ import { CourseFollowingApiClient } from '#lib/client/catalog/CourseFollowingApi
 export class CourseFollowingMutations {
 	constructor(private readonly queryClient: QueryClient) {}
 
-	async setFollowing(courseId: string, institutionId: string, isFollowed: boolean): Promise<void> {
+	async setFollowing(
+		courseId: string,
+		institutionId: string,
+		shouldFollow: boolean
+	): Promise<void> {
 		try {
-			if (isFollowed) await CourseFollowingApiClient.followCourse(courseId);
+			if (shouldFollow) await CourseFollowingApiClient.followCourse(courseId);
 			else await CourseFollowingApiClient.unfollowCourse(courseId);
 		} finally {
 			await this.queryClient.invalidateQueries({

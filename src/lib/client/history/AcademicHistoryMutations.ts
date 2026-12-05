@@ -22,36 +22,41 @@ export class AcademicHistoryMutations {
 		request: CreateHistoryEntryRequest,
 		onStored: (entry: OwnHistoryEntryResponse) => void = () => {}
 	): Promise<OwnHistoryEntryResponse> {
-		return this.refreshingAfter(() => AcademicHistoryApiClient.createEntry(request), onStored);
+		return this.writeAndRefresh(() => AcademicHistoryApiClient.createEntry(request), onStored);
 	}
 
 	updateEntry(
 		entryId: string,
 		request: UpdateHistoryEntryRequest
 	): Promise<OwnHistoryEntryResponse> {
-		return this.refreshingAfter(
-			() => AcademicHistoryApiClient.updateEntry(entryId, request),
-			() => {}
-		);
+		return this.writeAndRefresh(() => AcademicHistoryApiClient.updateEntry(entryId, request));
 	}
 
 	deleteEntry(entryId: string, onStored: () => void = () => {}): Promise<void> {
-		return this.refreshingAfter(() => AcademicHistoryApiClient.deleteEntry(entryId), onStored);
+		return this.writeAndRefresh(() => AcademicHistoryApiClient.deleteEntry(entryId), onStored);
 	}
 
-	private async refreshingAfter<T>(
+	private async writeAndRefresh<T>(
 		write: () => Promise<T>,
-		onStored: (result: T) => void
+		onStored: (result: T) => void = () => {}
 	): Promise<T> {
+		let result: T;
 		try {
-			const result = await write();
-			onStored(result);
-			return result;
-		} finally {
-			await Promise.all([
-				this.queryClient.invalidateQueries({ queryKey: academicHistoryQueryKeys.all }),
-				this.queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all })
-			]);
+			result = await write();
+		} catch (error) {
+			// Shows the failure at once instead of after the refetch.
+			void this.refresh();
+			throw error;
 		}
+		onStored(result);
+		await this.refresh();
+		return result;
+	}
+
+	private refresh(): Promise<unknown> {
+		return Promise.all([
+			this.queryClient.invalidateQueries({ queryKey: academicHistoryQueryKeys.all }),
+			this.queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all })
+		]);
 	}
 }
