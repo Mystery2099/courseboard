@@ -30,7 +30,7 @@
 		POST_KIND_CHANNELS,
 		THREAD_ROUTE_IDS
 	} from '#lib/client/navigation/CourseChannel.ts';
-	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
+	import { ThreadMutations } from '#lib/client/content/ThreadMutations.ts';
 	import { ReplySubmissionQueue } from '#lib/client/content/ReplySubmissionQueue.svelte.ts';
 	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { onAccountChange } from '#lib/client/AccountChange.svelte.ts';
@@ -57,7 +57,6 @@
 	import { getCourseActivityNotices } from '#lib/client/realtime/CourseActivityNotices.svelte.ts';
 	import { NewActivityReveal } from '#lib/client/realtime/NewActivityReveal.svelte.ts';
 	import { ReaderPosition } from '#lib/client/realtime/ReaderPosition.ts';
-	import { PostPlaceholder } from '#lib/client/content/PostPlaceholder.ts';
 	import { ScrollTargetReveal } from '#lib/client/navigation/ScrollTargetReveal.ts';
 
 	let {
@@ -122,12 +121,8 @@
 	const reactions = $derived(threadReactions.reactions);
 	const reactionFailure = $derived(threadReactions.failure);
 
-	const refreshThread = () =>
-		Promise.all([
-			queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(postId) }),
-			queryClient.invalidateQueries({ queryKey: postQueryKeys.replies(postId) }),
-			queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) })
-		]);
+	const threadMutations = new ThreadMutations(queryClient, postId, courseId);
+	const refreshThread = () => void threadMutations.refreshThread();
 	const accountLocalData = getAccountLocalData();
 	const composerDrafts = accountLocalData.composerDrafts;
 	const replyDraftTarget = (parentReplyId: string | null) =>
@@ -591,64 +586,29 @@
 		};
 	});
 
-	function showUpdatedPost(updatedPost: PostDetailResponse) {
-		// A response read before the post was deleted must not bring its content back.
-		queryClient.setQueryData<PostDetailResponse>(postQueryKeys.detail(postId), (cached) =>
-			cached?.isDeleted ? cached : updatedPost
-		);
-		// The response reflects the post as that request read it; refetch in case another change to
-		// the thread landed in between.
-		void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(postId) });
-		void queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(updatedPost.courseId) });
-	}
-
 	const acceptedReplyMutation = createMutation(() => ({
-		mutationFn: (replyId: string | null) =>
-			replyId
-				? PostApiClient.chooseAcceptedReply(postId, replyId)
-				: PostApiClient.clearAcceptedReply(postId),
-		onSuccess: showUpdatedPost
+		mutationFn: (replyId: string | null) => threadMutations.setAcceptedReply(replyId)
 	}));
 
 	const lockMutation = createMutation(() => ({
-		mutationFn: (isLocked: boolean) =>
-			isLocked ? PostApiClient.lockPost(postId) : PostApiClient.unlockPost(postId),
-		onSuccess: showUpdatedPost
+		mutationFn: (isLocked: boolean) => threadMutations.setLocked(isLocked)
 	}));
 
 	const removeMutation = createMutation(() => ({
-		mutationFn: (request: RemovePostRequest) => PostApiClient.removePost(postId, request),
-		onSuccess: async () => {
-			try {
-				// Leave first, so the open thread doesn't refetch a post that is gone. Someone who
-				// already went, or is going, elsewhere while the request ran stays there.
+		mutationFn: (request: RemovePostRequest) =>
+			threadMutations.removePost(request, async () => {
+				// Someone who already went, or is going, elsewhere while the request ran stays there.
 				if (isThreadOpen && !navigating.to) {
 					await goto(
 						resolve(COURSE_CHANNEL_ROUTE_IDS[POST_KIND_CHANNELS[post.kind]], { courseId })
 					);
 				}
-			} finally {
-				queryClient.removeQueries({ queryKey: postQueryKeys.detail(postId) });
-				void queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
-				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) });
-			}
-		}
+			})
 	}));
 
-	// The thread stays open on the placeholder, shown at once so a failed refetch can't bring back
-	// the deleted post.
+	// The thread stays open on the placeholder.
 	const deleteMutation = createMutation(() => ({
-		mutationFn: () => PostApiClient.deletePost(postId),
-		onSuccess: () => {
-			queryClient.setQueryData<PostDetailResponse>(postQueryKeys.detail(postId), (cached) =>
-				cached ? PostPlaceholder.ofDeleted(cached) : cached
-			);
-			return Promise.all([
-				queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(postId) }),
-				queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) }),
-				queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) })
-			]);
-		}
+		mutationFn: () => threadMutations.deletePost()
 	}));
 
 	const actionError = $derived(
@@ -804,7 +764,7 @@
 	onToggleLock={() => lockMutation.mutate(!post.isLocked)}
 	onRemove={(request) => removeMutation.mutate(request)}
 	onDelete={() => deleteMutation.mutate()}
-	onReviewSaved={showUpdatedPost}
+	onReviewSaved={(review) => threadMutations.showUpdatedPost(review)}
 />
 
 <section class="mt-8" aria-labelledby="replies-heading">

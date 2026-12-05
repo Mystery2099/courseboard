@@ -9,8 +9,7 @@
 		describeRequestFailure,
 		focusFirstInvalidField
 	} from '#lib/client/ErrorPresentation.ts';
-	import { postQueryKeys } from '#lib/client/content/PostApiClient.ts';
-	import { ReviewApiClient, reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
+	import { ReviewMutations } from '#lib/client/content/ReviewMutations.ts';
 	import {
 		formatTerm,
 		HISTORY_STATUS_LABELS
@@ -49,7 +48,7 @@
 		| { kind: 'create'; request: CreateReviewRequest }
 		| { kind: 'update'; postId: string; request: UpdateReviewRequest };
 
-	const queryClient = useQueryClient();
+	const reviewMutations = new ReviewMutations(useQueryClient());
 	const initial = untrack(() => {
 		const workload: number | '' = editedReview?.reviewData?.workload ?? '';
 		const wouldTakeAgain: boolean | '' = editedReview?.reviewData?.wouldTakeAgain ?? '';
@@ -91,20 +90,9 @@
 	const saveMutation = createMutation(() => ({
 		mutationFn: (submission: ReviewSubmission) =>
 			submission.kind === 'create'
-				? ReviewApiClient.createReview(courseId, submission.request)
-				: ReviewApiClient.updateReview(submission.postId, submission.request),
-		onSuccess: async (post) => {
-			queryClient.setQueryData(postQueryKeys.detail(post.id), post);
-			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) }),
-				queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) })
-			]);
-			onSaved(post);
-		},
-		onError: () => {
-			// Eligibility or an existing review may have changed in another tab. Keep the written text.
-			void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) });
-		}
+				? reviewMutations.createReview(courseId, submission.request)
+				: reviewMutations.updateReview(courseId, submission.postId, submission.request),
+		onSuccess: (post) => onSaved(post)
 	}));
 
 	function showValidationErrors(error: ZodError) {

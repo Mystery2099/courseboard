@@ -17,7 +17,7 @@
 		describeRequestFailure,
 		focusFirstInvalidField
 	} from '#lib/client/ErrorPresentation.ts';
-	import { PostApiClient, postQueryKeys } from '#lib/client/content/PostApiClient.ts';
+	import { PostMutations } from '#lib/client/content/PostMutations.ts';
 	import {
 		ComposerDraftTarget,
 		type ComposerDraft,
@@ -46,7 +46,7 @@
 	} = $props();
 
 	const formId = $props.id();
-	const queryClient = useQueryClient();
+	const postMutations = new PostMutations(useQueryClient());
 	const accountLocalData = getAccountLocalData();
 	const composerDrafts = accountLocalData.composerDrafts;
 	// Closing the dialog keeps the draft; each channel of each course has its own.
@@ -75,18 +75,19 @@
 	const publishingAccountIds = new SvelteSet<string | null>();
 
 	const publishMutation = createMutation(() => ({
-		mutationFn: ({ request }: PublishRequest) => PostApiClient.createPost(courseId, request),
+		// The draft that was sent, even if the dialog has since moved to another channel, keeping
+		// anything typed while it was publishing.
+		mutationFn: ({ request, submittedDraft, submittedText }: PublishRequest) =>
+			postMutations.publishPost(courseId, request, () =>
+				submittedDraft.clearIfUnchanged(submittedText)
+			),
 		onMutate: ({ accountId }) => {
 			publishingAccountIds.add(accountId);
 		},
 		onSettled: (_post, _error, { accountId }) => {
 			publishingAccountIds.delete(accountId);
 		},
-		onSuccess: async (post, { submittedDraft, submittedText, accountSession: sentInSession }) => {
-			// The draft that was sent, even if the dialog has since moved to another channel, keeping
-			// anything typed while it was publishing.
-			submittedDraft.clearIfUnchanged(submittedText);
-			await queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
+		onSuccess: (post, { accountSession: sentInSession }) => {
 			if (!isSameAccountSession(sentInSession)) return;
 			imageUploads.clear();
 			open = false;

@@ -4,12 +4,8 @@
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import Check from 'lucide-svelte/icons/check';
 	import Plus from 'lucide-svelte/icons/plus';
-	import { CourseFollowingApiClient } from '#lib/client/catalog/CourseFollowingApiClient.ts';
-	import { courseCatalogQueryKeys } from '#lib/client/catalog/CourseCatalogApiClient.ts';
-	import {
-		AcademicHistoryApiClient,
-		academicHistoryQueryKeys
-	} from '#lib/client/history/AcademicHistoryApiClient.ts';
+	import { CourseFollowingMutations } from '#lib/client/catalog/CourseFollowingMutations.ts';
+	import { AcademicHistoryMutations } from '#lib/client/history/AcademicHistoryMutations.ts';
 	import { currentTerm } from '#lib/client/history/AcademicHistoryPresentation.ts';
 	import type { OwnHistoryEntryResponse } from '#lib/contracts/AcademicHistoryContract.ts';
 	import type { CourseSummaryResponse } from '#lib/contracts/CourseCatalogContract.ts';
@@ -26,6 +22,8 @@
 	} = $props();
 
 	const queryClient = useQueryClient();
+	const historyMutations = new AcademicHistoryMutations(queryClient);
+	const followingMutations = new CourseFollowingMutations(queryClient);
 	const term = currentTerm();
 
 	// Only the entry this card created can be removed here. One that already existed may carry a
@@ -47,29 +45,22 @@
 	const historyMutation = createMutation(() => ({
 		mutationFn: async () => {
 			if (createdEntryId) {
-				await AcademicHistoryApiClient.deleteEntry(createdEntryId);
-				createdEntryId = null;
+				await historyMutations.deleteEntry(createdEntryId, () => {
+					createdEntryId = null;
+				});
 				return;
 			}
-			const entry = await AcademicHistoryApiClient.createEntry({
-				courseId: course.id,
-				status: 'taking',
-				term,
-				visibility: 'private',
-				privateNote: ''
-			});
-			createdEntryId = entry.id;
-		},
-		onSettled: () => queryClient.invalidateQueries({ queryKey: academicHistoryQueryKeys.all })
+			await historyMutations.createEntry(
+				{ courseId: course.id, status: 'taking', term, visibility: 'private', privateNote: '' },
+				(entry) => {
+					createdEntryId = entry.id;
+				}
+			);
+		}
 	}));
 
 	const followingMutation = createMutation(() => ({
-		mutationFn: async () => {
-			if (course.isFollowed) return CourseFollowingApiClient.unfollowCourse(course.id);
-			await CourseFollowingApiClient.followCourse(course.id);
-		},
-		onSettled: () =>
-			queryClient.invalidateQueries({ queryKey: courseCatalogQueryKeys.courses(institutionId) })
+		mutationFn: () => followingMutations.setFollowing(course.id, institutionId, !course.isFollowed)
 	}));
 </script>
 

@@ -10,11 +10,7 @@
 		describeRequestFailure,
 		focusFirstInvalidField
 	} from '#lib/client/ErrorPresentation.ts';
-	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
-	import {
-		AcademicHistoryApiClient,
-		academicHistoryQueryKeys
-	} from '#lib/client/history/AcademicHistoryApiClient.ts';
+	import { AcademicHistoryMutations } from '#lib/client/history/AcademicHistoryMutations.ts';
 	import {
 		HISTORY_STATUS_LABELS,
 		TERM_SEASON_LABELS,
@@ -53,7 +49,7 @@
 		onDone: (outcome: 'saved' | 'deleted' | 'cancelled') => void;
 	} = $props();
 
-	const queryClient = useQueryClient();
+	const historyMutations = new AcademicHistoryMutations(useQueryClient());
 	const initial = untrack(() => {
 		const term = editedEntry ? editedEntry.term : currentTerm();
 		const season: TermSeason | '' = term?.season ?? '';
@@ -87,26 +83,14 @@
 	const saveMutation = createMutation(() => ({
 		mutationFn: (request: UpdateHistoryEntryRequest) =>
 			editedEntry
-				? AcademicHistoryApiClient.updateEntry(editedEntry.id, request)
-				: AcademicHistoryApiClient.createEntry({ ...request, courseId: course!.id }),
-		onSuccess: async () => {
-			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: academicHistoryQueryKeys.all }),
-				queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all })
-			]);
-			onDone('saved');
-		}
+				? historyMutations.updateEntry(editedEntry.id, request)
+				: historyMutations.createEntry({ ...request, courseId: course!.id }),
+		onSuccess: () => onDone('saved')
 	}));
 
 	const deleteMutation = createMutation(() => ({
-		mutationFn: (entryId: string) => AcademicHistoryApiClient.deleteEntry(entryId),
-		onSuccess: async () => {
-			await Promise.all([
-				queryClient.invalidateQueries({ queryKey: academicHistoryQueryKeys.all }),
-				queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all })
-			]);
-			onDone('deleted');
-		}
+		mutationFn: (entryId: string) => historyMutations.deleteEntry(entryId),
+		onSuccess: () => onDone('deleted')
 	}));
 
 	const requestError = $derived(saveMutation.error ?? deleteMutation.error);
