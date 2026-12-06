@@ -13,10 +13,9 @@
 	import { getPhoneDock } from '#lib/client/navigation/PhoneDock.svelte.ts';
 	import { VisibleViewport } from '#lib/client/navigation/VisibleViewport.ts';
 	import type { ComposerDraft } from '#lib/client/content/ComposerDrafts.svelte.ts';
-	import { submitReply } from '#lib/client/content/ReplySubmission.ts';
+	import { focusReplySubmissionProblem, submitReply } from '#lib/client/content/ReplySubmission.ts';
 	import type { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
-	import { focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
 	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 	import ComposerImagePicker from './ComposerImagePicker.svelte';
 	import MentionSuggestions from './MentionSuggestions.svelte';
@@ -120,8 +119,7 @@
 			() => (isWaitingForUploads = false)
 		);
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
-		if (result.kind === 'invalid-body') bodyField?.focus();
-		if (result.kind === 'invalid-images') void focusFirstInvalidField(form);
+		focusReplySubmissionProblem(result, bodyField, form);
 		if (result.kind !== 'sent') return;
 		// Send pressed from a keyboard keeps focus; return it to the field. A tap leaves focus where
 		// it was, so a phone keyboard the reader closed stays closed.

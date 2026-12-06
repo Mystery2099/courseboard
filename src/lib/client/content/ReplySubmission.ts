@@ -1,4 +1,4 @@
-import { describeValidationIssue } from '#lib/client/ErrorPresentation.ts';
+import { describeValidationIssue, focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
 import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 import { createReplySchema } from '#lib/contracts/PostContract.ts';
 import type { ComposerDraft } from './ComposerDrafts.svelte.ts';
@@ -37,4 +37,14 @@ export async function submitReply(
 	uploads.clear();
 	send(parsedBody.data, images);
 	return { kind: 'sent' };
+}
+
+/** Moves focus to what kept the reply from sending: its text, or the first image with a problem. */
+export function focusReplySubmissionProblem(
+	result: ReplySubmissionResult,
+	bodyField: HTMLTextAreaElement | null | undefined,
+	form: HTMLFormElement
+): void {
+	if (result.kind === 'invalid-body') bodyField?.focus();
+	if (result.kind === 'invalid-images') void focusFirstInvalidField(form);
 }

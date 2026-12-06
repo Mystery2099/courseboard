@@ -210,7 +210,8 @@ Browser code that more than one component needs lives once in `src/lib/client/`,
 
 - **Focus:** `focusWhenDialogOpens` opens a confirmation on its safe choice, `DialogFocusReturn` sends focus back to where it was when a dialog opened without a `Dialog.Trigger` closes, and the `focusOnMount` attachment focuses an element as it appears (`src/lib/client/focus/`).
 - **Visible area:** `VisibleViewport` (`src/lib/client/navigation/VisibleViewport.ts`) gives the height the on-screen keyboard and pinch zoom leave, and reports when it or the page's content changes size.
-- **Gestures:** `SecondTouchWatcher` (`src/lib/client/gestures/`) cancels a one-finger long press or swipe when a second finger lands, since that is a pinch.
+- **Gestures:** `SecondTouchWatcher` (`src/lib/client/gestures/`) cancels a one-finger long press or swipe when a second finger lands, since that is a pinch, and `isTrailingClick` spots the click a lifted finger still sends.
+- **Reply sends:** `focusReplySubmissionProblem` (`src/lib/client/content/ReplySubmission.ts`) moves focus to the text or the first image that kept a reply from sending, in both the phone bar and the desktop composer.
 - **Reply anchors:** links to a reply use `ReplyElement.elementId`, the same id `ReplyCard` gives the reply.
 
 ## Keyboard shortcuts

@@ -1,10 +1,9 @@
 import type { Attachment } from 'svelte/attachments';
 import { SecondTouchWatcher } from './SecondTouchWatcher.ts';
+import { isTrailingClick } from './TrailingClick.ts';
 
 const LONG_PRESS_DELAY_MILLISECONDS = 500;
 const MOVEMENT_TOLERANCE_PIXELS = 10;
-/** How long after lifting the finger the browser may still send that touch's click. */
-const TRAILING_CLICK_MILLISECONDS = 400;
 /** Controls keep their own press behavior, such as opening a link's menu. */
 const INTERACTIVE_ELEMENTS = 'a, button, input, textarea, select, summary, iframe, video, audio';
 
@@ -64,9 +63,7 @@ export function longPress(onLongPress: (element: HTMLElement) => void): Attachme
 
 		// Lifting the finger can still click whatever is under it once the sheet has opened.
 		function suppressTrailingClick(event: MouseEvent) {
-			// Keyboard activation reports no clicks and always goes through.
-			if (!hasFired || event.detail === 0) return;
-			if (event.timeStamp - firedPressEndedAt > TRAILING_CLICK_MILLISECONDS) return;
+			if (!hasFired || !isTrailingClick(event, firedPressEndedAt)) return;
 			hasFired = false;
 			event.preventDefault();
 			event.stopPropagation();

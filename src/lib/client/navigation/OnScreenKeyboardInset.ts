@@ -1,4 +1,5 @@
 import type { Attachment } from 'svelte/attachments';
+import { VisibleViewport } from './VisibleViewport.ts';
 
 /**
  * Keeps a bottom-pinned element above the on-screen keyboard. Safari on iOS and Chrome on Android
@@ -21,10 +22,10 @@ export const stayAboveOnScreenKeyboard: Attachment<HTMLElement> = (element) => {
 		element.toggleAttribute('data-keyboard-open', keyboardInset > 0);
 	};
 	update();
-	viewport.addEventListener('resize', update, { passive: true });
+	const stopResizeListener = VisibleViewport.onResize(update);
 	viewport.addEventListener('scroll', update, { passive: true });
 	return () => {
-		viewport.removeEventListener('resize', update);
+		stopResizeListener();
 		viewport.removeEventListener('scroll', update);
 		root.style.removeProperty('--keyboard-inset');
 	};

@@ -1,11 +1,10 @@
 import type { Attachment } from 'svelte/attachments';
 import { SecondTouchWatcher } from './SecondTouchWatcher.ts';
+import { isTrailingClick } from './TrailingClick.ts';
 
 const MINIMUM_SWIPE_DISTANCE_PIXELS = 44;
 /** How much longer the sideways travel must be than the vertical travel. */
 const HORIZONTAL_DOMINANCE_RATIO = 1.5;
-/** How long after lifting the finger the browser may still send that touch's click. */
-const TRAILING_CLICK_MILLISECONDS = 400;
 
 export type SwipeDirection = 'left' | 'right';
 
@@ -63,9 +62,9 @@ export function horizontalSwipe(
 		function suppressTrailingClick(event: MouseEvent) {
 			// Keyboard activation reports no clicks and always goes through.
 			if (swipeEndedAt === null || event.detail === 0) return;
-			const isTrailingClick = event.timeStamp - swipeEndedAt <= TRAILING_CLICK_MILLISECONDS;
+			const isSwipeClick = isTrailingClick(event, swipeEndedAt);
 			swipeEndedAt = null;
-			if (!isTrailingClick) return;
+			if (!isSwipeClick) return;
 			event.preventDefault();
 			event.stopImmediatePropagation();
 		}
