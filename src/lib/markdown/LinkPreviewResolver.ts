@@ -9,12 +9,6 @@ type LinkPreviewMedia =
 /** `linkText` is what the author wrote for the link, or null for a bare address. */
 export type LinkPreview = LinkPreviewMedia & { sourceUrl: string; linkText: string | null };
 
-/** Bare image and video links whose preview can stand in for the address, and those previews' media. */
-export interface MediaLinkReplacement {
-	linkAddresses: ReadonlySet<string>;
-	mediaUrls: ReadonlySet<string>;
-}
-
 /**
  * Recognizes links that can be previewed from the address alone, with no request to the linked
  * site: direct image and video files, YouTube videos, Giphy GIFs, and Spotify items. Only HTTPS
@@ -61,26 +55,37 @@ export class LinkPreviewResolver {
 	}
 
 	/**
-	 * The bare links among `links` that point at an image or video one of `previews` shows. Links
-	 * with text the author wrote, and YouTube and Spotify links, keep their address.
+	 * The bare links among `links` whose image, GIF, or video one of `previews` shows, so the preview
+	 * can stand in for the address. Links with text the author wrote, and YouTube and Spotify links,
+	 * keep their address.
 	 */
-	static findMediaLinkReplacement(
+	static findReplaceableLinkAddresses(
 		links: readonly MarkdownLink[],
 		previews: readonly LinkPreview[]
-	): MediaLinkReplacement {
+	): Set<string> {
 		const previewedMediaUrls = new Set(previews.map(LinkPreviewResolver.findMediaUrl));
-		const linkAddresses = new Set<string>();
-		const mediaUrls = new Set<string>();
+		const addresses = new Set<string>();
 		for (const link of links) {
 			if (link.text !== null) continue;
 			const preview = LinkPreviewResolver.resolve(link.address);
 			if (preview?.kind !== 'image' && preview?.kind !== 'video') continue;
-			const mediaUrl = LinkPreviewResolver.findMediaUrl(preview);
-			if (!previewedMediaUrls.has(mediaUrl)) continue;
-			linkAddresses.add(link.address);
-			mediaUrls.add(mediaUrl);
+			if (previewedMediaUrls.has(LinkPreviewResolver.findMediaUrl(preview))) {
+				addresses.add(link.address);
+			}
 		}
-		return { linkAddresses, mediaUrls };
+		return addresses;
+	}
+
+	/** `addresses` grouped by the media their previews load, in the order given. */
+	static groupByMediaUrl(addresses: Iterable<string>): Map<string, string[]> {
+		const addressesByMediaUrl = new Map<string, string[]>();
+		for (const address of addresses) {
+			const preview = LinkPreviewResolver.resolve(address);
+			if (!preview) continue;
+			const mediaUrl = LinkPreviewResolver.findMediaUrl(preview);
+			addressesByMediaUrl.set(mediaUrl, [...(addressesByMediaUrl.get(mediaUrl) ?? []), address]);
+		}
+		return addressesByMediaUrl;
 	}
 
 	static resolve(linkAddress: string): LinkPreview | null {

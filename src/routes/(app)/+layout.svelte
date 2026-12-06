@@ -45,15 +45,21 @@
 	);
 	const isAdministrator = $derived(data.currentUser?.role === 'administrator');
 
+	// The layout's data isn't reloaded on navigation, so once the page is interactive, times shown
+	// later start in the browser's time zone instead of the one the server first rendered.
+	let browserTimeZone = $state<string | null>(null);
 	setMessageDisplayPreferences({
 		get showsMediaLinks() {
 			return data.messageDisplay.showsMediaLinks;
 		},
 		get renderedTimeZone() {
-			return data.messageDisplay.renderedTimeZone;
+			return browserTimeZone ?? data.messageDisplay.renderedTimeZone;
 		}
 	});
-	onMount(() => BrowserTimeZone.reportIfChanged(data.messageDisplay.renderedTimeZone));
+	onMount(() => {
+		BrowserTimeZone.reportIfChanged(data.messageDisplay.renderedTimeZone);
+		browserTimeZone = BrowserTimeZone.current();
+	});
 
 	const clerkContext = useClerkContext();
 	const isSignedIn = $derived(clerkContext.isLoaded && clerkContext.session != null);

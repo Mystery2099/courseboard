@@ -8,11 +8,11 @@
 
 	let {
 		preview,
-		isStandingInForLink = false
+		replacedLinkAddresses = []
 	}: {
 		preview: LinkPreview;
-		/** Set when the body leaves the link's address out, so a failed preview shows the link instead. */
-		isStandingInForLink?: boolean;
+		/** Addresses the body left out for this preview, shown instead if it fails to load. */
+		replacedLinkAddresses?: readonly string[];
 	} = $props();
 
 	const sourceHost = $derived(new URL(preview.sourceUrl).hostname);
@@ -56,16 +56,16 @@
 		{m.link_preview_show_image()}
 	</Button>
 {:else if hasFailedToLoad}
-	{#if isStandingInForLink}
-		<!-- An external address, which resolve() doesn't apply to. -->
-		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+	<!-- External addresses, which resolve() doesn't apply to. -->
+	<!-- eslint-disable svelte/no-navigation-without-resolve -->
+	{#each replacedLinkAddresses as address (address)}
 		<a
 			class="break-all text-primary underline"
-			href={preview.sourceUrl}
-			rel="nofollow ugc noopener noreferrer">{preview.sourceUrl}</a
+			href={address}
+			rel="nofollow ugc noopener noreferrer">{address}</a
 		>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	{/if}
+	{/each}
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
 	<div class="relative w-fit max-w-full overflow-hidden rounded-2xl border bg-surface-container">
 		{#if preview.kind === 'image'}

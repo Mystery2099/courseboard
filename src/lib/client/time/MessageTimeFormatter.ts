@@ -8,8 +8,7 @@ export class MessageTimeFormatter {
 	private readonly timeFormat: Intl.DateTimeFormat;
 	private readonly dateTimeFormat: Intl.DateTimeFormat;
 	private readonly fullDateTimeFormat: Intl.DateTimeFormat;
-	/** Writes a calendar day as `YYYY-MM-DD`, so two days compare as strings. */
-	private readonly dayKeyFormat: Intl.DateTimeFormat;
+	private readonly dayFormat: Intl.DateTimeFormat;
 
 	constructor(locale: string, timeZone?: string) {
 		this.timeFormat = new Intl.DateTimeFormat(locale, { timeZone, timeStyle: 'short' });
@@ -23,7 +22,7 @@ export class MessageTimeFormatter {
 			dateStyle: 'full',
 			timeStyle: 'short'
 		});
-		this.dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
+		this.dayFormat = new Intl.DateTimeFormat('en-US', {
 			timeZone,
 			year: 'numeric',
 			month: '2-digit',
@@ -33,8 +32,8 @@ export class MessageTimeFormatter {
 
 	format(isoDate: string, now = Date.now()): string {
 		const sentAt = new Date(isoDate);
-		const sentDay = this.dayKeyFormat.format(sentAt);
-		const today = this.dayKeyFormat.format(now);
+		const sentDay = this.dayKeyOf(sentAt);
+		const today = this.dayKeyOf(new Date(now));
 		if (sentDay === today) return this.timeFormat.format(sentAt);
 		if (sentDay === MessageTimeFormatter.dayBefore(today)) {
 			return m.message_time_yesterday({ time: this.timeFormat.format(sentAt) });
@@ -45,6 +44,14 @@ export class MessageTimeFormatter {
 	/** The weekday, date, and time, for when the short form isn't enough. */
 	formatFull(isoDate: string): string {
 		return this.fullDateTimeFormat.format(new Date(isoDate));
+	}
+
+	/** The calendar day as `YYYY-MM-DD`, built from its parts so no locale's punctuation leaks in. */
+	private dayKeyOf(date: Date): string {
+		const parts = Object.fromEntries(
+			this.dayFormat.formatToParts(date).map((part) => [part.type, part.value])
+		);
+		return `${parts.year}-${parts.month}-${parts.day}`;
 	}
 
 	private static dayBefore(dayKey: string): string {

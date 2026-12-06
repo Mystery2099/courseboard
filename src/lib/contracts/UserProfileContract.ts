@@ -51,7 +51,7 @@ export interface OwnProfileResponse {
 	primaryInstitution: { id: string; name: string };
 	/** Hidden from other users' views of the profile; the user still sees and uses it. */
 	isPrimaryInstitutionHidden: boolean;
-	/** Whether a bare image or GIF link alone on its line still shows its address above the preview. */
+	/** Whether a bare image, GIF, or video link alone on its line still shows its address above the preview. */
 	showsMediaLinks: boolean;
 }
 

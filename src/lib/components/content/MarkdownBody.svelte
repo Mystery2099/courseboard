@@ -21,34 +21,35 @@
 	const preferences = getMessageDisplayPreferences();
 	const links = $derived(MarkdownRenderer.toLinks(markdown));
 	const linkPreviews = $derived(LinkPreviewResolver.resolveAll(links));
-	// A bare image or GIF link alone on its line shows only its preview, unless the reader asked
+	// A bare image, GIF, or video link alone on its line shows only its preview, unless the reader asked
 	// to keep the address.
-	const mediaLinkReplacement = $derived(
-		preferences.showsMediaLinks
-			? null
-			: LinkPreviewResolver.findMediaLinkReplacement(links, linkPreviews)
-	);
-	const html = $derived(
-		MarkdownRenderer.toHtml(
+	const rendered = $derived(
+		MarkdownRenderer.render(
 			markdown,
 			topHeadingLevel,
 			mentionedUsernames,
-			mediaLinkReplacement?.linkAddresses
+			preferences.showsMediaLinks
+				? new Set()
+				: LinkPreviewResolver.findReplaceableLinkAddresses(links, linkPreviews)
 		)
+	);
+	// A preview that fails to load gives back the addresses it stood in for.
+	const replacedAddressesByMediaUrl = $derived(
+		LinkPreviewResolver.groupByMediaUrl(rendered.removedLinkAddresses)
 	);
 </script>
 
 <!-- MarkdownRenderer escapes raw HTML and refuses unsafe links and images. -->
 <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-<div class={['markdown-body', className]}>{@html html}</div>
+<div class={['markdown-body', className]}>{@html rendered.html}</div>
 {#if linkPreviews.length > 0}
 	<div class="mt-3 flex flex-col gap-2">
 		{#each linkPreviews as preview (preview.sourceUrl)}
 			<LinkPreviewCard
 				{preview}
-				isStandingInForLink={mediaLinkReplacement?.mediaUrls.has(
+				replacedLinkAddresses={replacedAddressesByMediaUrl.get(
 					LinkPreviewResolver.findMediaUrl(preview)
-				) ?? false}
+				) ?? []}
 			/>
 		{/each}
 	</div>
