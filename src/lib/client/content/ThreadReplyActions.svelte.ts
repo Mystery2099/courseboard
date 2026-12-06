@@ -8,6 +8,7 @@ import LinkIcon from 'lucide-svelte/icons/link';
 import ReplyIcon from 'lucide-svelte/icons/reply';
 import { LINKED_REPLY_QUERY_PARAMETER, type ReplyResponse } from '#lib/contracts/PostContract.ts';
 import type { ReplyAction } from './ReplyAction.ts';
+import { ReplyElement } from './ReplyElement.ts';
 import type { ThreadPostLoader } from './ThreadPostLoader.svelte.ts';
 import type { ThreadReplyComposers } from './ThreadReplyComposers.svelte.ts';
 import type { ThreadReplyLoader } from './ThreadReplyLoader.svelte.ts';
@@ -92,7 +93,7 @@ export class ThreadReplyActions {
 	/** The thread's address with the reply as a query parameter, which the server loads it by. */
 	#linkTo(reply: ReplyResponse): string {
 		// Reply ids are hexadecimal, so they need no escaping.
-		return `${page.url.origin}${this.threadPath()}?${LINKED_REPLY_QUERY_PARAMETER}=${reply.id}#reply-${reply.id}`;
+		return `${page.url.origin}${this.threadPath()}?${LINKED_REPLY_QUERY_PARAMETER}=${reply.id}#${ReplyElement.elementId(reply.id)}`;
 	}
 
 	async #copyFromReply(

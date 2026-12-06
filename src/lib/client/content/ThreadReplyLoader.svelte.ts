@@ -65,11 +65,12 @@ export class ThreadReplyLoader {
 	/**
 	 * `storedReplies` lists the replies this account sent from here that the server has stored.
 	 * `linkedReply` is the reply the address links to, shown with its branch before its page loads.
+	 * Every function argument is read live, so fresh server data for the same post seeds the query.
 	 */
 	constructor(
 		postId: string,
-		initialReplies: ReplyListResponse,
-		initialLoadedAt: number,
+		initialReplies: () => ReplyListResponse,
+		initialLoadedAt: () => number,
 		private readonly linkedReply: () => LinkedReplyResponse | null,
 		private readonly storedReplies: () => ReplyResponse[]
 	) {
@@ -79,8 +80,8 @@ export class ThreadReplyLoader {
 			queryFn: ({ pageParam }) => PostApiClient.listReplies(postId, pageParam),
 			initialPageParam: null as string | null,
 			getNextPageParam: (lastPage) => lastPage.nextCursor,
-			initialData: { pages: [initialReplies], pageParams: [null] },
-			initialDataUpdatedAt: initialLoadedAt
+			initialData: { pages: [initialReplies()], pageParams: [null] },
+			initialDataUpdatedAt: initialLoadedAt()
 		}));
 	}
 

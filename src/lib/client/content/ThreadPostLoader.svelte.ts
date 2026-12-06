@@ -19,16 +19,20 @@ export class ThreadPostLoader {
 	readonly isClosed = $derived(this.isRemoved || this.post.isDeleted);
 	readonly acceptsReplies = $derived(!this.post.isLocked && !this.isClosed);
 
-	constructor(initialPost: PostDetailResponse, initialLoadedAt: number) {
-		const postId = initialPost.id;
+	/** The initial values are read live, so fresh server data for the same post seeds the query. */
+	constructor(
+		postId: string,
+		initialPost: () => PostDetailResponse,
+		initialLoadedAt: () => number
+	) {
 		this.#postQuery = createQuery(() => ({
 			queryKey: postQueryKeys.detail(postId),
 			queryFn: () => PostApiClient.getPost(postId),
 			// A removed post stays removed, so asking again only delays the notice.
 			retry: (failureCount, error) =>
 				!(error instanceof ApiRequestError && error.status === 404) && failureCount < 3,
-			initialData: initialPost,
-			initialDataUpdatedAt: initialLoadedAt
+			initialData: initialPost(),
+			initialDataUpdatedAt: initialLoadedAt()
 		}));
 	}
 }

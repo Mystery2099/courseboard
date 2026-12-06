@@ -67,8 +67,9 @@
 	const courseId = untrack(() => initialPost.courseId);
 
 	const postLoader = new ThreadPostLoader(
-		untrack(() => initialPost),
-		untrack(() => initialLoadedAt)
+		postId,
+		() => initialPost,
+		() => initialLoadedAt
 	);
 	const post = $derived(postLoader.post);
 	const isRemoved = $derived(postLoader.isRemoved);
@@ -82,8 +83,8 @@
 
 	const replyLoader = new ThreadReplyLoader(
 		postId,
-		untrack(() => initialReplies),
-		untrack(() => initialLoadedAt),
+		() => initialReplies,
+		() => initialLoadedAt,
 		() => linkedReply,
 		() => submissionQueue.storedReplies
 	);
@@ -240,7 +241,8 @@
 				size="compact"
 				class="max-w-full whitespace-normal"
 				aria-disabled={replyJumps.loadingJump !== null}
-				onclick={() => replyJumps.jumpToAcceptedReply(jumpableAcceptedReplyId)}
+				onclick={() =>
+					jumpableAcceptedReplyId && replyJumps.jumpToAcceptedReply(jumpableAcceptedReplyId)}
 				><CircleCheck aria-hidden="true" />{replyJumps.loadingJump !== null
 					? m.common_loading()
 					: m.thread_jump_to_accepted_answer()}</Button
