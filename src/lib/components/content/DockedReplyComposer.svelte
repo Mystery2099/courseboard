@@ -119,16 +119,21 @@
 		const result = await submitReply(submittedDraft, uploads, onSubmit).finally(
 			() => (waitingUploads = waitingUploads.filter((waiting) => waiting !== uploads))
 		);
-		// The bar moved on to another reply while this one waited, so its field isn't on screen.
-		if (draft !== submittedDraft) return;
+		// Sending a reply to someone moves the bar back to the thread's draft, so only a reply the bar
+		// moved on from while it waited keeps its problem off screen.
+		const isSubmittedDraftShown = draft === submittedDraft;
+		if (result.kind === 'sent') {
+			if (isSubmittedDraftShown) errorMessage = null;
+			// Send pressed from a keyboard keeps focus; return it to the field. A tap leaves focus where
+			// it was, so a phone keyboard the reader closed stays closed.
+			if (isKeyboardSend && document.activeElement !== bodyField) {
+				if (bodyField?.form?.contains(document.activeElement)) bodyField.focus();
+			}
+			return;
+		}
+		if (!isSubmittedDraftShown) return;
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
 		focusReplySubmissionProblem(result, bodyField, form);
-		if (result.kind !== 'sent') return;
-		// Send pressed from a keyboard keeps focus; return it to the field. A tap leaves focus where
-		// it was, so a phone keyboard the reader closed stays closed.
-		if (isKeyboardSend && document.activeElement !== bodyField) {
-			if (bodyField?.form?.contains(document.activeElement)) bodyField.focus();
-		}
 	}
 
 	function clearReplyTarget(event: MouseEvent) {
