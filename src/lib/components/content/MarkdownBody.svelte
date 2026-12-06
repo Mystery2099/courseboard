@@ -33,10 +33,17 @@
 				: LinkPreviewResolver.findReplaceableLinkAddresses(links, linkPreviews)
 		)
 	);
-	// A preview that fails to load gives back the addresses it stood in for.
-	const replacedAddressesByMediaUrl = $derived(
-		LinkPreviewResolver.groupByMediaUrl(rendered.removedLinkAddresses)
-	);
+	// A preview that fails to load gives back the addresses it stood in for, unless the body still
+	// shows that address elsewhere.
+	const replacedAddressesByMediaUrl = $derived.by(() => {
+		const shownAddresses = links.map((link) => link.address);
+		for (const removedAddress of rendered.removedLinkAddresses) {
+			shownAddresses.splice(shownAddresses.indexOf(removedAddress), 1);
+		}
+		return LinkPreviewResolver.groupByMediaUrl(
+			rendered.removedLinkAddresses.filter((address) => !shownAddresses.includes(address))
+		);
+	});
 </script>
 
 <!-- MarkdownRenderer escapes raw HTML and refuses unsafe links and images. -->

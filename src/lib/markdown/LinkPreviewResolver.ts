@@ -76,10 +76,10 @@ export class LinkPreviewResolver {
 		return addresses;
 	}
 
-	/** `addresses` grouped by the media their previews load, in the order given. */
+	/** The distinct `addresses` grouped by the media their previews load, in the order given. */
 	static groupByMediaUrl(addresses: Iterable<string>): Map<string, string[]> {
 		const addressesByMediaUrl = new Map<string, string[]>();
-		for (const address of addresses) {
+		for (const address of new Set(addresses)) {
 			const preview = LinkPreviewResolver.resolve(address);
 			if (!preview) continue;
 			const mediaUrl = LinkPreviewResolver.findMediaUrl(preview);

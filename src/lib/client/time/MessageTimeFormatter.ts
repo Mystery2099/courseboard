@@ -34,10 +34,12 @@ export class MessageTimeFormatter {
 
 	/** Shared per locale and time zone, since a thread shows many times and each format is costly. */
 	static of(locale: string, timeZone?: string): MessageTimeFormatter {
-		const key = `${locale}|${timeZone ?? ''}`;
+		// The browser's zone is resolved now, so a reader who changes zones gets a new formatter.
+		const resolvedTimeZone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+		const key = `${locale}|${resolvedTimeZone}`;
 		let formatter = MessageTimeFormatter.instances.get(key);
 		if (!formatter) {
-			formatter = new MessageTimeFormatter(locale, timeZone);
+			formatter = new MessageTimeFormatter(locale, resolvedTimeZone);
 			MessageTimeFormatter.instances.set(key, formatter);
 		}
 		return formatter;
