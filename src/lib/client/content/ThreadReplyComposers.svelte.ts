@@ -1,4 +1,4 @@
-import { tick } from 'svelte';
+import { tick, untrack } from 'svelte';
 import type { AccountLocalData } from '#lib/client/AccountLocalData.ts';
 import { onAccountChange } from '#lib/client/AccountChange.svelte.ts';
 import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
@@ -41,18 +41,20 @@ export class ThreadReplyComposers {
 	);
 	/** Sends to the reply being answered now, so a send that waits for its uploads keeps its target. */
 	readonly sendToReplyTarget = $derived.by(() => {
-		const parentReplyId = this.replyTarget?.parentReplyId ?? null;
+		const target = this.replyTarget;
 		return (bodyMarkdown: string, images: ImageAttachment[]) =>
-			this.sendReply(bodyMarkdown, images, parentReplyId);
+			this.sendReply(bodyMarkdown, images, target);
 	});
 	// Images follow the reply being answered rather than its branch, so images chosen for one reply
 	// are never sent with another.
 	readonly threadReplyImages = new ComposerImageUploads();
-	readonly branchReplyImages = new ComposerImageUploads();
+	branchReplyImages = $state(new ComposerImageUploads());
 
 	dockedReplyComposer = $state<FocusableComposer | null>(null);
 
 	#branchReplyImagesTargetId: string | null = null;
+	/** Images a reply to someone still waits on after the bar moved to another reply. */
+	#detachedBranchReplyImages: ComposerImageUploads[] = [];
 
 	constructor(
 		private readonly postId: string,
@@ -63,12 +65,14 @@ export class ThreadReplyComposers {
 		onAccountChange(accountLocalData, () => {
 			this.threadReplyImages.clear();
 			this.branchReplyImages.clear();
+			for (const images of this.#detachedBranchReplyImages) images.clear();
+			this.#detachedBranchReplyImages = [];
 		});
 		$effect.pre(() => {
 			const replyId = this.replyTarget?.replyId ?? null;
 			if (replyId === this.#branchReplyImagesTargetId) return;
 			this.#branchReplyImagesTargetId = replyId;
-			this.branchReplyImages.clear();
+			untrack(() => this.#startBranchReplyImages());
 		});
 	}
 
@@ -89,15 +93,30 @@ export class ThreadReplyComposers {
 		this.dockedReplyComposer?.focus();
 	}
 
+	/** A send still waiting on its uploads keeps them, and the newly answered reply starts with none. */
+	#startBranchReplyImages(): void {
+		if (!this.branchReplyImages.isSending) {
+			this.branchReplyImages.clear();
+			return;
+		}
+		this.#detachedBranchReplyImages.push(this.branchReplyImages);
+		this.branchReplyImages = new ComposerImageUploads();
+	}
+
 	/** Queues the reply, then brings its pending card into view without moving focus. */
 	private async sendReply(
 		bodyMarkdown: string,
 		images: ImageAttachment[],
-		parentReplyId: string | null
+		target: ReplyTarget | null
 	): Promise<void> {
-		const submissionId = this.submissionQueue().submit(bodyMarkdown, images, parentReplyId);
-		// A thread-level reply leaves any open reply to someone, and its draft, in place.
-		if (parentReplyId !== null) this.replyTarget = null;
+		const submissionId = this.submissionQueue().submit(
+			bodyMarkdown,
+			images,
+			target?.parentReplyId ?? null
+		);
+		// Answering someone ends with the send, unless another reply was chosen while it waited. A
+		// thread-level reply leaves any open reply to someone, and its draft, in place.
+		if (target !== null && this.replyTarget === target) this.replyTarget = null;
 		await tick();
 		// Two frames on, once the reply bar has shrunk back to one line and the scroll padding with it.
 		requestAnimationFrame(() =>

@@ -124,10 +124,12 @@
 		const isSubmittedDraftShown = draft === submittedDraft;
 		if (result.kind === 'sent') {
 			if (isSubmittedDraftShown) errorMessage = null;
-			// Send pressed from a keyboard keeps focus; return it to the field. A tap leaves focus where
-			// it was, so a phone keyboard the reader closed stays closed.
-			if (isKeyboardSend && document.activeElement !== bodyField) {
-				if (bodyField?.form?.contains(document.activeElement)) bodyField.focus();
+			// Send pressed from a keyboard keeps focus, or loses it to the page while Send is disabled
+			// for uploads; return it to the field. A tap leaves focus where it was, so a phone keyboard
+			// the reader closed stays closed.
+			const focused = document.activeElement;
+			if (isKeyboardSend && focused !== bodyField) {
+				if (!focused || focused === document.body || form.contains(focused)) bodyField?.focus();
 			}
 			return;
 		}
@@ -167,7 +169,7 @@
 <form
 	data-docked-reply-composer
 	bind:offsetHeight={barHeight}
-	class="group fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2 desktop:sticky desktop:inset-x-auto desktop:bottom-0 desktop:mt-6 desktop:-mb-4 desktop:border-t-0 desktop:bg-background desktop:px-0 desktop:pb-4"
+	class="group fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2 desktop:sticky desktop:inset-x-auto desktop:mt-6 desktop:-mb-4 desktop:border-t-0 desktop:bg-background desktop:px-0 desktop:pb-4"
 	aria-label={fieldLabel}
 	onsubmit={submit}
 	novalidate

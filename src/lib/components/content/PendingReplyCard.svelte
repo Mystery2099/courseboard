@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { ScrollTargetReveal } from '#lib/client/navigation/ScrollTargetReveal.ts';
 	import MarkdownBody from './MarkdownBody.svelte';
 	import type { PendingReply } from '#lib/client/content/ReplySubmissionQueue.svelte.ts';
 
@@ -19,17 +20,20 @@
 	} = $props();
 
 	let card = $state<HTMLElement | null>(null);
+	let failureRow = $state<HTMLElement | null>(null);
 	let previousStatus = untrack(() => pendingReply.status);
 
-	// A failure adds a row of buttons, which could land under the reply bar or dock; while the card
-	// is on screen it is brought clear of them.
+	// A failure adds a row of buttons, which could land under the reply bar or dock. While the card
+	// shows above them, the row is brought clear of them, even when the card is taller than the view.
 	$effect(() => {
 		const status = pendingReply.status;
 		if (status === previousStatus) return;
 		previousStatus = status;
-		if (status !== 'failed' || !card) return;
+		if (status !== 'failed' || !card || !failureRow) return;
 		const bounds = card.getBoundingClientRect();
-		if (bounds.top < innerHeight && bounds.bottom > 0) card.scrollIntoView({ block: 'nearest' });
+		if (bounds.top < ScrollTargetReveal.visibleAreaBottom() && bounds.bottom > 0) {
+			failureRow.scrollIntoView({ block: 'nearest' });
+		}
 	});
 </script>
 
@@ -51,7 +55,7 @@
 	{#if pendingReply.status === 'sending'}
 		<p class="mt-2 text-sm text-on-surface-variant" role="status">{m.pending_reply_sending()}</p>
 	{:else}
-		<div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+		<div bind:this={failureRow} class="mt-2 flex flex-wrap items-center gap-2 text-sm">
 			<p class="text-error" role="alert">
 				{m.pending_reply_not_sent({ reason: pendingReply.errorMessage ?? '' })}
 			</p>
