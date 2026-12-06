@@ -25,7 +25,8 @@ const searcher: ApplicationUser = {
 		username: 'searcher',
 		displayName: 'Searcher',
 		primaryInstitutionId: primaryInstitutionId.toHexString(),
-		isPrimaryInstitutionHidden: false
+		isPrimaryInstitutionHidden: false,
+		showsMediaLinks: false
 	}
 };
 

@@ -70,6 +70,7 @@ erDiagram
         string displayName
         ObjectId primaryInstitutionId FK
         boolean primaryInstitutionHidden
+        boolean mediaLinksShown
         string role
         string state
     }

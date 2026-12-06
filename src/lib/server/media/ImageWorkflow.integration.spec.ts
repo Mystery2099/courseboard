@@ -49,7 +49,8 @@ function createUser(username: string): ApplicationUser {
 			username,
 			displayName: username,
 			primaryInstitutionId: new ObjectId().toHexString(),
-			isPrimaryInstitutionHidden: false
+			isPrimaryInstitutionHidden: false,
+			showsMediaLinks: false
 		}
 	};
 }

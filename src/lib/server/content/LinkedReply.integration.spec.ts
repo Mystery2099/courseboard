@@ -18,7 +18,8 @@ const student: ApplicationUser = {
 		username: 'linked_reply_student',
 		displayName: 'Linked Reply Student',
 		primaryInstitutionId: new ObjectId().toHexString(),
-		isPrimaryInstitutionHidden: false
+		isPrimaryInstitutionHidden: false,
+		showsMediaLinks: false
 	}
 };
 

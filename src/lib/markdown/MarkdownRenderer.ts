@@ -3,6 +3,12 @@ import { USERNAME_SOURCE } from '#lib/contracts/UserProfileContract.ts';
 
 export type MarkdownLink = { address: string; text: string | null };
 
+/** Rendered HTML and the bare link addresses left out of it, in reading order. */
+export interface RenderedMarkdown {
+	html: string;
+	removedLinkAddresses: string[];
+}
+
 /**
  * Turns user-written Markdown into safe HTML, the same way during server rendering and in the
  * browser. Raw HTML is shown as text, links are limited to web, email, and same-site addresses,
@@ -36,10 +42,27 @@ export class MarkdownRenderer {
 		topHeadingLevel: 2 | 3,
 		mentionedUsernames: readonly string[] = []
 	): string {
-		return MarkdownRenderer.parser.render(markdown, {
+		return MarkdownRenderer.render(markdown, topHeadingLevel, mentionedUsernames, new Set()).html;
+	}
+
+	/**
+	 * Like `toHtml`, but a bare link to one of `replaceableLinkAddresses` is left out when it's alone
+	 * on its line in a top-level paragraph, for a preview shown instead.
+	 */
+	static render(
+		markdown: string,
+		topHeadingLevel: 2 | 3,
+		mentionedUsernames: readonly string[],
+		replaceableLinkAddresses: ReadonlySet<string>
+	): RenderedMarkdown {
+		const removedLinkAddresses: string[] = [];
+		const html = MarkdownRenderer.parser.render(markdown, {
 			topHeadingLevel,
-			mentionedUsernames: new Set(mentionedUsernames)
+			mentionedUsernames: new Set(mentionedUsernames),
+			replaceableLinkAddresses,
+			removedLinkAddresses
 		});
+		return { html, removedLinkAddresses };
 	}
 
 	/**
@@ -141,6 +164,25 @@ export class MarkdownRenderer {
 			}
 		});
 
+		parser.core.ruler.push('hide_standalone_links', (state) => {
+			const replaceableAddresses = state.env.replaceableLinkAddresses as
+				ReadonlySet<string> | undefined;
+			const removedAddresses = state.env.removedLinkAddresses as string[] | undefined;
+			if (!replaceableAddresses?.size || !removedAddresses) return;
+			state.tokens.forEach((blockToken, index) => {
+				// Only top-level paragraphs, so a list item or quote is never left empty.
+				const isParagraphText =
+					state.tokens[index - 1]?.type === 'paragraph_open' && blockToken.level === 1;
+				if (blockToken.type !== 'inline' || !blockToken.children || !isParagraphText) return;
+				blockToken.children = MarkdownRenderer.withoutStandaloneLinks(
+					blockToken.children,
+					replaceableAddresses,
+					removedAddresses
+				);
+			});
+			state.tokens = MarkdownRenderer.withoutEmptyParagraphs(state.tokens);
+		});
+
 		parser.renderer.rules.image = (tokens, index) =>
 			parser.utils.escapeHtml(MarkdownRenderer.inlineText(tokens[index].children ?? []));
 
@@ -180,6 +222,73 @@ export class MarkdownRenderer {
 			}
 		});
 		return parser;
+	}
+
+	/**
+	 * Drops each line that holds nothing but a bare link to one of `addresses`, with its line break,
+	 * and adds each dropped address to `removedAddresses`.
+	 */
+	private static withoutStandaloneLinks(
+		inlineTokens: Token[],
+		addresses: ReadonlySet<string>,
+		removedAddresses: string[]
+	): Token[] {
+		const lines: Token[][] = [[]];
+		const lineBreaks: Token[] = [];
+		for (const token of inlineTokens) {
+			if (token.type === 'softbreak' || token.type === 'hardbreak') {
+				lineBreaks.push(token);
+				lines.push([]);
+			} else {
+				lines.at(-1)!.push(token);
+			}
+		}
+		const keptTokens: Token[] = [];
+		let hasKeptLine = false;
+		lines.forEach((line, index) => {
+			const standaloneAddress = MarkdownRenderer.findStandaloneLinkAddress(line, addresses);
+			if (standaloneAddress !== null) {
+				removedAddresses.push(standaloneAddress);
+				return;
+			}
+			if (hasKeptLine) keptTokens.push(lineBreaks[index - 1]);
+			keptTokens.push(...line);
+			hasKeptLine = true;
+		});
+		return keptTokens;
+	}
+
+	/** The address of the bare link that is all `line` holds, when it's one of `addresses`. */
+	private static findStandaloneLinkAddress(
+		line: Token[],
+		addresses: ReadonlySet<string>
+	): string | null {
+		const visibleTokens = line.filter((token) => token.type !== 'text' || token.content.trim());
+		const [opening, ...rest] = visibleTokens;
+		const closing = rest.pop();
+		const address = String(opening?.attrGet('href') ?? '');
+		const isStandalone =
+			opening?.type === 'link_open' &&
+			(opening.markup === 'linkify' || opening.markup === 'autolink') &&
+			addresses.has(address) &&
+			closing?.type === 'link_close' &&
+			rest.every((token) => token.type === 'text');
+		return isStandalone ? address : null;
+	}
+
+	/** Paragraphs whose only line was a hidden link would otherwise leave an empty gap. */
+	private static withoutEmptyParagraphs(tokens: Token[]): Token[] {
+		const keptTokens: Token[] = [];
+		for (let index = 0; index < tokens.length; index++) {
+			const isEmptyParagraph =
+				tokens[index].type === 'paragraph_open' && tokens[index + 1]?.children?.length === 0;
+			if (isEmptyParagraph) {
+				index += 2;
+				continue;
+			}
+			keptTokens.push(tokens[index]);
+		}
+		return keptTokens;
 	}
 
 	/** Whether the `@` at `state.pos` continues a word, an email address, or a path. */

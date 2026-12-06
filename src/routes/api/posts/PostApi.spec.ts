@@ -30,7 +30,8 @@ const onboardedStudent: ApplicationUser = {
 		username: 'student',
 		displayName: 'Student',
 		primaryInstitutionId: '000000000000000000000005',
-		isPrimaryInstitutionHidden: false
+		isPrimaryInstitutionHidden: false,
+		showsMediaLinks: false
 	}
 };
 const courseId = '000000000000000000000002';

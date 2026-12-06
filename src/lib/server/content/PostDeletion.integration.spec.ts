@@ -28,7 +28,8 @@ function createUser(username: string, role: ApplicationUser['role']): Applicatio
 			username,
 			displayName: username,
 			primaryInstitutionId: new ObjectId().toHexString(),
-			isPrimaryInstitutionHidden: false
+			isPrimaryInstitutionHidden: false,
+			showsMediaLinks: false
 		}
 	};
 }

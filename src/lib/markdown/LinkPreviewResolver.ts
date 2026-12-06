@@ -54,12 +54,46 @@ export class LinkPreviewResolver {
 		return [...previewsByMediaUrl.values()];
 	}
 
+	/**
+	 * The bare links among `links` whose image, GIF, or video one of `previews` shows, so the preview
+	 * can stand in for the address. Links with text the author wrote, and YouTube and Spotify links,
+	 * keep their address.
+	 */
+	static findReplaceableLinkAddresses(
+		links: readonly MarkdownLink[],
+		previews: readonly LinkPreview[]
+	): Set<string> {
+		const previewedMediaUrls = new Set(previews.map(LinkPreviewResolver.findMediaUrl));
+		const addresses = new Set<string>();
+		for (const link of links) {
+			if (link.text !== null) continue;
+			const preview = LinkPreviewResolver.resolve(link.address);
+			if (preview?.kind !== 'image' && preview?.kind !== 'video') continue;
+			if (previewedMediaUrls.has(LinkPreviewResolver.findMediaUrl(preview))) {
+				addresses.add(link.address);
+			}
+		}
+		return addresses;
+	}
+
+	/** The distinct `addresses` grouped by the media their previews load, in the order given. */
+	static groupByMediaUrl(addresses: Iterable<string>): Map<string, string[]> {
+		const addressesByMediaUrl = new Map<string, string[]>();
+		for (const address of new Set(addresses)) {
+			const preview = LinkPreviewResolver.resolve(address);
+			if (!preview) continue;
+			const mediaUrl = LinkPreviewResolver.findMediaUrl(preview);
+			addressesByMediaUrl.set(mediaUrl, [...(addressesByMediaUrl.get(mediaUrl) ?? []), address]);
+		}
+		return addressesByMediaUrl;
+	}
+
 	static resolve(linkAddress: string): LinkPreview | null {
 		const media = LinkPreviewResolver.resolveMedia(linkAddress);
 		return media ? { ...media, sourceUrl: new URL(linkAddress).href, linkText: null } : null;
 	}
 
-	private static findMediaUrl(preview: LinkPreview): string {
+	static findMediaUrl(preview: LinkPreview): string {
 		switch (preview.kind) {
 			case 'image':
 				return preview.imageUrl;

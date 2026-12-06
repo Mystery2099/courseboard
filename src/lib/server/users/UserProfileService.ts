@@ -75,7 +75,8 @@ export class UserProfileService {
 				username: request.username,
 				displayName: request.displayName,
 				primaryInstitution: { id: institution._id.toHexString(), name: institution.name },
-				isPrimaryInstitutionHidden: false
+				isPrimaryInstitutionHidden: false,
+				showsMediaLinks: false
 			}
 		};
 	}
@@ -88,7 +89,7 @@ export class UserProfileService {
 
 	/** Returns null until onboarding is complete. */
 	async updateProfile(
-		{ displayName, isPrimaryInstitutionHidden }: UpdateProfileRequest,
+		{ displayName, isPrimaryInstitutionHidden, showsMediaLinks }: UpdateProfileRequest,
 		actor: ApplicationUser | null
 	): Promise<OwnProfileResponse | null> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
@@ -97,14 +98,16 @@ export class UserProfileService {
 			...(displayName !== undefined && { displayName }),
 			...(isPrimaryInstitutionHidden !== undefined && {
 				primaryInstitutionHidden: isPrimaryInstitutionHidden
-			})
+			}),
+			...(showsMediaLinks !== undefined && { mediaLinksShown: showsMediaLinks })
 		});
 		if (!updated) return null;
 		return this.toOwnProfile({
 			...user.profile,
 			displayName: displayName ?? user.profile.displayName,
 			isPrimaryInstitutionHidden:
-				isPrimaryInstitutionHidden ?? user.profile.isPrimaryInstitutionHidden
+				isPrimaryInstitutionHidden ?? user.profile.isPrimaryInstitutionHidden,
+			showsMediaLinks: showsMediaLinks ?? user.profile.showsMediaLinks
 		});
 	}
 
@@ -150,7 +153,8 @@ export class UserProfileService {
 				id: profile.primaryInstitutionId,
 				name: institution?.name ?? 'Unknown institution'
 			},
-			isPrimaryInstitutionHidden: profile.isPrimaryInstitutionHidden
+			isPrimaryInstitutionHidden: profile.isPrimaryInstitutionHidden,
+			showsMediaLinks: profile.showsMediaLinks
 		};
 	}
 }

@@ -6,7 +6,14 @@
 	import type { LinkPreview } from '#lib/markdown/LinkPreviewResolver.ts';
 	import { focusOnMount } from '#lib/client/focus/FocusOnMount.ts';
 
-	let { preview }: { preview: LinkPreview } = $props();
+	let {
+		preview,
+		replacedLinkAddresses = []
+	}: {
+		preview: LinkPreview;
+		/** Addresses the body left out for this preview, shown instead if it fails to load. */
+		replacedLinkAddresses?: readonly string[];
+	} = $props();
 
 	const sourceHost = $derived(new URL(preview.sourceUrl).hostname);
 	let hasFailedToLoad = $state(false);
@@ -48,7 +55,18 @@
 	>
 		{m.link_preview_show_image()}
 	</Button>
-{:else if !hasFailedToLoad}
+{:else if hasFailedToLoad}
+	<!-- External addresses, which resolve() doesn't apply to. -->
+	<!-- eslint-disable svelte/no-navigation-without-resolve -->
+	{#each replacedLinkAddresses as address (address)}
+		<a
+			class="block break-all text-primary underline"
+			href={address}
+			rel="nofollow ugc noopener noreferrer">{address}</a
+		>
+	{/each}
+	<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{:else}
 	<div class="relative w-fit max-w-full overflow-hidden rounded-2xl border bg-surface-container">
 		{#if preview.kind === 'image'}
 			<!-- An external address, which resolve() doesn't apply to. -->

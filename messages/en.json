@@ -22,6 +22,12 @@
 		}
 	],
 	"relative_time_just_now": "just now",
+	"message_time_yesterday": "Yesterday at {time}",
+	"settings_media_links": "Image, GIF, and video links",
+	"settings_media_links_hidden": "Hidden. A link on its own line shows just the image or video.",
+	"settings_media_links_shown": "Shown above the image or video.",
+	"settings_media_links_show": "Show links",
+	"settings_media_links_hide": "Hide links",
 	"history_status_planning": "Planning",
 	"history_status_taking": "Taking",
 	"history_status_took": "Took",

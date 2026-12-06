@@ -15,7 +15,8 @@ const author: OnboardedUser = {
 		username: 'alex_m',
 		displayName: 'Alex M',
 		primaryInstitutionId: '000000000000000000000009',
-		isPrimaryInstitutionHidden: false
+		isPrimaryInstitutionHidden: false,
+		showsMediaLinks: false
 	}
 };
 const sam = { _id: new ObjectId('000000000000000000000002'), username: 'sam' };
