@@ -80,7 +80,7 @@ Publishing a review requires a Taking/Took entry; Planning doesn't qualify. Perm
 
 Authors may edit written feedback, workload, and would-take-again. Course, participation status, and term stay fixed as the publication snapshot. Changing the reviewed course requires deleting and recreating the review. Preserve the snapshot if the history entry is deleted or changed to Planning. Aggregate published, nonremoved reviews for workload, would-take-again percentage, and count. Anonymized reviews from deleted accounts stay in statistics while published. Never aggregate private history or notes.
 
-Use basic Markdown input with formatting help, without a toolbar or preview. Render published formatting safely and disable raw HTML and external images. Defer syntax highlighting, but preserve whitespace and contain horizontal scrolling within code blocks. Keep image attachment controls separate. Preserve account-isolated local drafts per post/reply target, clearing them after successful submission and on logout.
+Use basic Markdown input without a toolbar, preview, or formatting help. Render published formatting safely and disable raw HTML and external images. Defer syntax highlighting, but preserve whitespace and contain horizontal scrolling within code blocks. Keep image attachment controls separate. Preserve account-isolated local drafts per post/reply target, clearing them after successful submission and on logout.
 
 ## Image uploads
 

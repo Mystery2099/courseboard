@@ -39,6 +39,12 @@ export class ThreadReplyComposers {
 				)
 			: null
 	);
+	/** Sends to the reply being answered now, so a send that waits for its uploads keeps its target. */
+	readonly sendToReplyTarget = $derived.by(() => {
+		const parentReplyId = this.replyTarget?.parentReplyId ?? null;
+		return (bodyMarkdown: string, images: ImageAttachment[]) =>
+			this.sendReply(bodyMarkdown, images, parentReplyId);
+	});
 	// Images follow the reply being answered rather than its branch, so images chosen for one reply
 	// are never sent with another.
 	readonly threadReplyImages = new ComposerImageUploads();
@@ -84,7 +90,7 @@ export class ThreadReplyComposers {
 	}
 
 	/** Queues the reply, then brings its pending card into view without moving focus. */
-	async sendReply(
+	private async sendReply(
 		bodyMarkdown: string,
 		images: ImageAttachment[],
 		parentReplyId: string | null

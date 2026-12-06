@@ -231,7 +231,7 @@
 	onReviewSaved={(review) => threadMutations.showUpdatedPost(review)}
 />
 
-<section class="mt-8" aria-labelledby="replies-heading">
+<section class="mt-8 desktop:grow" aria-labelledby="replies-heading">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<h2 id="replies-heading" class="text-lg font-semibold">{formatReplyCount(post.replyCount)}</h2>
 		{#if jumpableAcceptedReplyId}
@@ -343,8 +343,7 @@
 		replyTargetName={replyTarget?.authorName ?? null}
 		draft={composers.branchReplyDraft ?? composers.threadReplyDraft}
 		imageUploads={replyTarget ? composers.branchReplyImages : composers.threadReplyImages}
-		onSubmit={(bodyMarkdown, images) =>
-			composers.sendReply(bodyMarkdown, images, replyTarget?.parentReplyId ?? null)}
+		onSubmit={composers.sendToReplyTarget}
 		onClearReplyTarget={() => composers.clearReplyTarget()}
 		onShowReplyTarget={(moveFocus) =>
 			replyTarget && ReplyElement.reveal(replyTarget.replyId, moveFocus)}

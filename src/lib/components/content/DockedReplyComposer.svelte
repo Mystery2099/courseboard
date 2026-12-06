@@ -5,6 +5,7 @@
 	import ImagePlus from 'lucide-svelte/icons/image-plus';
 	import SendHorizontal from 'lucide-svelte/icons/send-horizontal';
 	import X from 'lucide-svelte/icons/x';
+	import { onDestroy } from 'svelte';
 	import { REPLY_BODY_MAX_LENGTH } from '#lib/contracts/PostContract.ts';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
@@ -35,8 +36,9 @@
 		replyTargetName: string | null;
 		/** The draft for whichever reply the bar is writing, so changing target swaps the text. */
 		draft: ComposerDraft;
-		/** The images for that same reply, shared with the desktop composer writing it. */
+		/** The images for that same reply. */
 		imageUploads: ComposerImageUploads;
+		/** Bound to the target the bar shows, and taken when Send is pressed, so a send keeps it. */
 		onSubmit: (bodyMarkdown: string, images: ImageAttachment[]) => void;
 		onClearReplyTarget: () => void;
 		/** Shows the reply being answered, moving focus to it unless the field should keep it. */
@@ -49,8 +51,8 @@
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 	let barHeight = $state(64);
-	/** Set while a send from this bar waits for its uploads. */
-	let isWaitingForUploads = false;
+	/** The images that sends from this bar are waiting on; each target has its own. */
+	let waitingUploads: ComposerImageUploads[] = [];
 	/** Whether the last Send click came from a pointer; keyboard clicks have no click count. */
 	let wasSendClickedByPointer = false;
 	const fieldLabel = $derived(
@@ -82,16 +84,16 @@
 		fitFieldHeight();
 	});
 
-	// An error about one reply's text doesn't apply once the bar switches to another's, and a reply
-	// this bar sent that is still waiting for its uploads isn't sent to a different target. A send
-	// from the desktop composer, which shares the images, is left alone.
+	// An error about one reply's text doesn't apply once the bar switches to another's. A send still
+	// waiting for its uploads keeps the draft, images, and target it had when Send was pressed.
 	$effect.pre(() => {
 		void draft;
 		errorMessage = null;
-		const uploads = imageUploads;
-		return () => {
-			if (isWaitingForUploads) uploads.cancelWaiting();
-		};
+	});
+
+	// A reply still waiting for its uploads isn't sent once the bar closes.
+	onDestroy(() => {
+		for (const uploads of waitingUploads) uploads.cancelWaiting();
 	});
 
 	// A keyboard opening or the phone turning changes the visible height, and with it the cap.
@@ -109,12 +111,16 @@
 		const form = event.currentTarget as HTMLFormElement;
 		const isKeyboardSend = !wasSendClickedByPointer;
 		wasSendClickedByPointer = false;
-		// A shortcut pressed again during a send is ignored, so it can't clear that send's flag.
-		if (imageUploads.isSending) return;
-		isWaitingForUploads = true;
-		const result = await submitReply(draft, imageUploads, onSubmit).finally(
-			() => (isWaitingForUploads = false)
+		// A shortcut pressed again during a send is ignored, so it can't end that send's wait.
+		const uploads = imageUploads;
+		if (uploads.isSending) return;
+		const submittedDraft = draft;
+		waitingUploads.push(uploads);
+		const result = await submitReply(submittedDraft, uploads, onSubmit).finally(
+			() => (waitingUploads = waitingUploads.filter((waiting) => waiting !== uploads))
 		);
+		// The bar moved on to another reply while this one waited, so its field isn't on screen.
+		if (draft !== submittedDraft) return;
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
 		focusReplySubmissionProblem(result, bodyField, form);
 		if (result.kind !== 'sent') return;
@@ -155,7 +161,7 @@
 ></div>
 <form
 	bind:offsetHeight={barHeight}
-	class="fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2 desktop:sticky desktop:inset-x-auto desktop:bottom-0 desktop:mt-6 desktop:border-t-0 desktop:bg-background desktop:px-0 desktop:pb-4"
+	class="group fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2 desktop:sticky desktop:inset-x-auto desktop:bottom-0 desktop:mt-6 desktop:border-t-0 desktop:bg-background desktop:px-0 desktop:pb-4"
 	aria-label={fieldLabel}
 	onsubmit={submit}
 	novalidate
@@ -195,7 +201,7 @@
 		{/if}
 		<!-- One box holds the images, the field, and its buttons, so it reads as a single message. -->
 		<div
-			class="rounded-3xl border bg-surface-container has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary has-[textarea[aria-invalid=true]]:border-error"
+			class="rounded-3xl border bg-surface-container group-data-dragging-files:outline-2 group-data-dragging-files:outline-offset-2 group-data-dragging-files:outline-primary group-data-dragging-files:outline-dashed has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary has-[textarea[aria-invalid=true]]:border-error"
 		>
 			<div class="max-h-[30vh] overflow-y-auto px-2 has-[fieldset]:pt-2">
 				<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
