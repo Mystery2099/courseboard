@@ -234,13 +234,19 @@
 				>
 			</div>
 		{/if}
-		{#each failedElsewhere as reply (reply.draft)}
+		<!-- One line however many failed, so the notices never crowd out the thread above the bar. -->
+		{#if failedElsewhere.length > 0}
+			{@const [onlyReply] = failedElsewhere}
 			<p class="mb-2 px-2 text-sm text-error" role="alert">
-				{reply.replyTargetName
-					? m.thread_reply_to_someone_not_sent({ name: reply.replyTargetName })
-					: m.thread_reply_to_thread_not_sent()}
+				{#if failedElsewhere.length > 1}
+					{m.thread_replies_not_sent({ count: failedElsewhere.length })}
+				{:else if onlyReply.replyTargetName}
+					{m.thread_reply_to_someone_not_sent({ name: onlyReply.replyTargetName })}
+				{:else}
+					{m.thread_reply_to_thread_not_sent()}
+				{/if}
 			</p>
-		{/each}
+		{/if}
 		{#if errorMessage}
 			<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>
 		{/if}

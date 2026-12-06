@@ -218,6 +218,7 @@
 	"thread_replying_to": "Respondiendo a {name}",
 	"thread_reply_to_someone_not_sent": "Tu respuesta a {name} no se envió porque una imagen no se subió. Elige Responder en su comentario para intentarlo de nuevo.",
 	"thread_reply_to_thread_not_sent": "Tu respuesta al hilo no se envió porque una imagen no se subió. Deja de responder a alguien para intentarlo de nuevo.",
+	"thread_replies_not_sent": "{count} de tus respuestas no se enviaron porque una imagen no se subió. Vuelve a cada una para intentarlo de nuevo.",
 	"thread_stop_replying_to": "Dejar de responder a {name}",
 	"thread_show_reply_target": "Respondiendo a {name}. Mostrar su respuesta",
 	"thread_in_reply_to": "En respuesta a {name}",

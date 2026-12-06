@@ -126,7 +126,7 @@ export class ThreadReplyComposers {
 		}
 	}
 
-	/** Queues the reply, then brings its pending card into view without moving focus. */
+	/** Queues the reply, then shows its pending card if the bar still shows that reply, keeping focus. */
 	private async sendReply(
 		bodyMarkdown: string,
 		images: ImageAttachment[],
@@ -139,7 +139,10 @@ export class ThreadReplyComposers {
 		);
 		// Answering someone ends with the send, unless another reply was chosen while it waited. A
 		// thread-level reply leaves any open reply to someone, and its draft, in place.
-		if (target !== null && this.replyTarget === target) this.replyTarget = null;
+		const isTargetShown = this.replyTarget === target;
+		if (target !== null && isTargetShown) this.replyTarget = null;
+		// A reader who moved on to another reply while this one waited keeps their place.
+		if (!isTargetShown) return;
 		await tick();
 		// Two frames on, once the reply bar has shrunk back to one line and the scroll padding with it.
 		requestAnimationFrame(() =>
