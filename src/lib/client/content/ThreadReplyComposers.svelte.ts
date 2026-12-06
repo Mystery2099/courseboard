@@ -110,12 +110,12 @@ export class ThreadReplyComposers {
 	 */
 	#switchBranchReplyImages(previousBranchId: string | null, nextBranchId: string | null): void {
 		const current = this.branchReplyImages;
-		const isCurrentKept = current.isSending && previousBranchId !== null;
+		const isCurrentKept = current.hasPendingSend && previousBranchId !== null;
 		if (isCurrentKept) this.#sentBranchReplyImages.set(previousBranchId, current);
 		else current.clear();
 		// Sends that went through, or were cleared, have nothing left to return to.
 		for (const [branchId, images] of this.#sentBranchReplyImages) {
-			if (!images.isSending && !images.hasFailures) this.#sentBranchReplyImages.delete(branchId);
+			if (!images.hasPendingSend) this.#sentBranchReplyImages.delete(branchId);
 		}
 		const kept = nextBranchId === null ? undefined : this.#sentBranchReplyImages.get(nextBranchId);
 		if (kept) {

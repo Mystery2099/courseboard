@@ -94,6 +94,11 @@ export class ComposerImageUploads {
 		return this.images.some((image) => image.status === 'failed');
 	}
 
+	/** Whether a send waits on these images, or stopped on a failed upload and can be retried. */
+	get hasPendingSend(): boolean {
+		return this.isSending || (this.wasStoppedByFailure && this.images.length > 0);
+	}
+
 	get showsFailureNotice(): boolean {
 		return this.wasStoppedByFailure && this.hasFailures;
 	}

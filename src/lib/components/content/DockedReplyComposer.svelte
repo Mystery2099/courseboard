@@ -114,6 +114,7 @@
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		const form = event.currentTarget as HTMLFormElement;
+		const sendButton = event.submitter;
 		const isKeyboardSend = !wasSendClickedByPointer;
 		wasSendClickedByPointer = false;
 		// A shortcut pressed again during a send is ignored, so it can't end that send's wait.
@@ -143,7 +144,7 @@
 			// the reader closed stays closed, and a reader who moved to another draft keeps their place.
 			const focused = document.activeElement;
 			if (isKeyboardSend && wasDraftKept && focused !== bodyField) {
-				if (!focused || focused === document.body || form.contains(focused)) bodyField?.focus();
+				if (!focused || focused === document.body || focused === sendButton) bodyField?.focus();
 			}
 			return;
 		}
