@@ -107,7 +107,6 @@ it.skipIf(!testMongoDbUri)(
 			const courseId = new ObjectId();
 			await database.collection('courses').insertOne({
 				_id: courseId,
-				spaceId: new ObjectId(),
 				institutionId: new ObjectId(),
 				normalizedCode: 'CISY8503'
 			});

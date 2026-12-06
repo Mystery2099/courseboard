@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ObjectId } from 'mongodb';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { ApplicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
@@ -14,19 +13,19 @@ const student: ApplicationUser = {
 };
 const courseId = '000000000000000000000003';
 
-function createService(storedUser: ApplicationUser | null, spaceId: ObjectId | null) {
+function createService(storedUser: ApplicationUser | null, courseExists: boolean) {
 	const users = new ApplicationUserRepository();
 	const courses = new CourseRepository();
 	vi.spyOn(users, 'findByClerkUserId').mockResolvedValue(storedUser);
-	const findSpaceId = vi.spyOn(courses, 'findSpaceId').mockResolvedValue(spaceId);
-	return { service: new CourseSubscriptionService(users, courses), findSpaceId };
+	const findCourse = vi.spyOn(courses, 'exists').mockResolvedValue(courseExists);
+	return { service: new CourseSubscriptionService(users, courses), findCourse };
 }
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('course subscription service', () => {
 	it('allows an admitted account to hear an existing course', async () => {
-		const { service } = createService(student, new ObjectId());
+		const { service } = createService(student, true);
 
 		expect(await service.authorize('student', { courseId })).toEqual({ kind: 'allowed', courseId });
 	});
@@ -40,14 +39,14 @@ describe('course subscription service', () => {
 			request: { courseId }
 		}
 	])('refuses $scenario before looking up the course', async ({ user, request }) => {
-		const { service, findSpaceId } = createService(user, new ObjectId());
+		const { service, findCourse } = createService(user, true);
 
 		expect(await service.authorize('student', request)).toMatchObject({ kind: 'refused' });
-		expect(findSpaceId).not.toHaveBeenCalled();
+		expect(findCourse).not.toHaveBeenCalled();
 	});
 
 	it('refuses a course that does not exist', async () => {
-		const { service } = createService(student, null);
+		const { service } = createService(student, false);
 
 		expect(await service.authorize('student', { courseId })).toEqual({
 			kind: 'refused',

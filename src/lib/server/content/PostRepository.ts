@@ -1,5 +1,6 @@
 import type { ClientSession, Collection, Filter, ObjectId } from 'mongodb';
 import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
+import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { ContentAuthorLookup } from './ContentAuthorLookup.ts';
 import {
@@ -32,9 +33,20 @@ export class PostRepository {
 	async ensureIndexes(): Promise<void> {
 		// Serves a course view ordered by activity. With `kind` as an `$in`, MongoDB merges the sorted
 		// runs of each kind, so the overview uses it too.
-		await this.collection().createIndex({ spaceId: 1, kind: 1, lastActivityAt: -1, _id: -1 });
+		await this.collection().createIndex({ courseId: 1, kind: 1, lastActivityAt: -1, _id: -1 });
 		// Newest and Unanswered order by creation; without this they sort every post of the kind.
-		await this.collection().createIndex({ spaceId: 1, kind: 1, createdAt: -1, _id: -1 });
+		await this.collection().createIndex({ courseId: 1, kind: 1, createdAt: -1, _id: -1 });
+		// The same two on `spaceId`, from before spaces were removed.
+		for (const replacedIndexName of [
+			'spaceId_1_kind_1_lastActivityAt_-1__id_-1',
+			'spaceId_1_kind_1_createdAt_-1__id_-1'
+		]) {
+			await this.collection()
+				.dropIndex(replacedIndexName)
+				.catch((cause: unknown) => {
+					if (!MongoErrorClassifier.isIndexNotFoundError(cause)) throw cause;
+				});
+		}
 		await this.collection().createIndex(
 			{ title: 'text', bodyMarkdown: 'text' },
 			{ name: 'post_text', weights: { title: 3, bodyMarkdown: 1 } }
@@ -93,11 +105,11 @@ export class PostRepository {
 		await this.collection().insertOne(post, { session });
 	}
 
-	/** One page of a space's posts, newest first by the chosen date, without their bodies. */
+	/** One page of a course's posts, newest first by the chosen date, without their bodies. */
 	async findPage(criteria: PostPageCriteria, limit: number): Promise<PostSummary[]> {
 		const { orderedBy, after } = criteria;
 		const filter: Filter<PostDocument> = {
-			spaceId: criteria.spaceId,
+			courseId: criteria.courseId,
 			kind: { $in: [...criteria.kinds] },
 			...VISIBLE_POST_FILTER,
 			...(criteria.onlyWithoutReplies && { replyCount: 0 }),

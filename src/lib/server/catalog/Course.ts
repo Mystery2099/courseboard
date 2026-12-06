@@ -14,8 +14,6 @@ export interface CourseDocument {
 	normalizedCode: string;
 	title: string;
 	description: string;
-	/** The canonical discussion space, created in the same transaction as the course. */
-	spaceId: ObjectId;
 	createdAt: Date;
 }
 

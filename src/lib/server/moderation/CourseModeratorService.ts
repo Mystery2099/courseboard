@@ -47,18 +47,17 @@ export class CourseModeratorService {
 	): Promise<ModeratorAssignmentResult> {
 		const administrator = AccessPolicy.requireAdministrator(actor);
 		const courseId = new ObjectId(request.courseId);
-		const [spaceId, userId] = await Promise.all([
-			this.courses.findSpaceId(courseId),
+		const [courseExists, userId] = await Promise.all([
+			this.courses.exists(courseId),
 			this.users.findIdByUsername(request.username)
 		]);
-		if (!spaceId) return { kind: 'course-not-found' };
+		if (!courseExists) return { kind: 'course-not-found' };
 		if (!userId) return { kind: 'user-not-found' };
 
 		await DatabaseIndexInitializer.ensureIndexes();
 		const assignmentId = await this.assignments.insertIfAbsent({
 			userId,
 			courseId,
-			spaceId,
 			assignedBy: new ObjectId(administrator.id),
 			assignedAt: new Date()
 		});

@@ -2,7 +2,6 @@ import { invitationRepository } from '#lib/server/admission/InvitationRepository
 import { courseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { institutionRepository } from '#lib/server/catalog/InstitutionRepository.ts';
 import { membershipRepository } from '#lib/server/catalog/MembershipRepository.ts';
-import { spaceRepository } from '#lib/server/catalog/SpaceRepository.ts';
 import { authorActivityRepository } from '#lib/server/content/AuthorActivityRepository.ts';
 import { postRepository } from '#lib/server/content/PostRepository.ts';
 import { reactionRepository } from '#lib/server/content/ReactionRepository.ts';
@@ -20,7 +19,7 @@ const RETRY_DELAY_MILLISECONDS = 30_000;
 
 /**
  * Creates the indexes that enforce identities (Clerk user IDs, invitation token hashes, institution
- * names, course codes per institution, one space per course, one membership per user and space,
+ * names, course codes per institution, one membership per user and course,
  * one reply per submission, one of each emoji per person and target, one review per author and
  * course, one moderator assignment per user and course) and support current queries.
  * `createIndex` is idempotent, so this runs on every start.
@@ -60,7 +59,6 @@ export class DatabaseIndexInitializer {
 			invitationRepository.ensureIndexes(),
 			institutionRepository.ensureIndexes(),
 			courseRepository.ensureIndexes(),
-			spaceRepository.ensureIndexes(),
 			membershipRepository.ensureIndexes(),
 			academicHistoryRepository.ensureIndexes(),
 			postRepository.ensureIndexes(),

@@ -22,11 +22,10 @@ const student: ApplicationUser = {
 	}
 };
 
-function createPost(courseId: ObjectId, spaceId: ObjectId): PostDocument {
+function createPost(courseId: ObjectId): PostDocument {
 	const createdAt = new Date('2026-11-01T10:00:00Z');
 	return {
 		_id: new ObjectId(),
-		spaceId,
 		courseId,
 		kind: 'discussion',
 		authorId: new ObjectId(student.id),
@@ -72,9 +71,8 @@ it.skipIf(!testMongoDbUri)(
 				displayName: student.profile?.displayName
 			});
 			const courseId = new ObjectId();
-			const spaceId = new ObjectId();
-			const thread = createPost(courseId, spaceId);
-			const otherThread = createPost(courseId, spaceId);
+			const thread = createPost(courseId);
+			const otherThread = createPost(courseId);
 			await database.collection<PostDocument>('posts').insertMany([thread, otherThread]);
 
 			// Three pages of top-level replies, then one nested under the last, far past the first page.

@@ -22,7 +22,6 @@ const administrator: ApplicationUser = {
 	role: 'administrator'
 };
 const courseId = new ObjectId('000000000000000000000003');
-const spaceId = new ObjectId('000000000000000000000004');
 const moderatorId = new ObjectId('000000000000000000000005');
 const assignmentId = new ObjectId('000000000000000000000006');
 
@@ -31,7 +30,7 @@ function createService() {
 	const courses = new CourseRepository();
 	const users = new ApplicationUserRepository();
 	vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
-	vi.spyOn(courses, 'findSpaceId').mockResolvedValue(spaceId);
+	vi.spyOn(courses, 'exists').mockResolvedValue(true);
 	vi.spyOn(users, 'findIdByUsername').mockResolvedValue(moderatorId);
 	const insertIfAbsent = vi.spyOn(assignments, 'insertIfAbsent').mockResolvedValue(assignmentId);
 	vi.spyOn(assignments, 'findSummaryById').mockResolvedValue({
@@ -81,7 +80,6 @@ describe('course moderator service', () => {
 			expect.objectContaining({
 				userId: moderatorId,
 				courseId,
-				spaceId,
 				assignedBy: new ObjectId(administrator.id)
 			})
 		);
@@ -99,7 +97,7 @@ describe('course moderator service', () => {
 		expect(await service.assignModerator(input, administrator)).toEqual({
 			kind: 'user-not-found'
 		});
-		vi.mocked(courses.findSpaceId).mockResolvedValueOnce(null);
+		vi.mocked(courses.exists).mockResolvedValueOnce(false);
 		expect(await service.assignModerator(input, administrator)).toEqual({
 			kind: 'course-not-found'
 		});

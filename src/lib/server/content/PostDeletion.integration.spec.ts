@@ -35,7 +35,7 @@ function createUser(username: string, role: ApplicationUser['role']): Applicatio
 
 function insertReview(
 	database: Db,
-	course: { courseId: ObjectId; spaceId: ObjectId },
+	course: { courseId: ObjectId },
 	author: ApplicationUser
 ): Promise<unknown> {
 	const now = new Date();
@@ -78,12 +78,11 @@ it.skipIf(!testMongoDbUri)(
 			const administrator = createUser('platform_admin', 'administrator');
 			const author = createUser('sam_r', 'member');
 			const reader = createUser('ana_l', 'member');
-			const course = { courseId: new ObjectId(), spaceId: new ObjectId() };
+			const course = { courseId: new ObjectId() };
 			const courseIdText = course.courseId.toHexString();
 			await database.collection('courses').insertOne({
 				_id: course.courseId,
 				code: 'CISY 8503',
-				spaceId: course.spaceId,
 				institutionId: new ObjectId()
 			});
 			await database.collection('users').insertMany(

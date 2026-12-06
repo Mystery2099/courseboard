@@ -21,7 +21,7 @@ export class CourseNavigationService {
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return false;
 		const id = new ObjectId(parsedCourseId.data);
-		if (!(await this.courses.findSpaceId(id))) return false;
+		if (!(await this.courses.exists(id))) return false;
 		await this.users.updateLastVisitedCourse(new ObjectId(user.id), id);
 		return true;
 	}
@@ -31,8 +31,7 @@ export class CourseNavigationService {
 		const user = AccessPolicy.requireAdmittedUser(actor);
 		const courseId = await this.users.findLastVisitedCourseId(new ObjectId(user.id));
 		if (!courseId) return null;
-		const spaceId = await this.courses.findSpaceId(courseId);
-		return spaceId ? courseId.toHexString() : null;
+		return (await this.courses.exists(courseId)) ? courseId.toHexString() : null;
 	}
 }
 

@@ -51,7 +51,7 @@ export class ReviewService {
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return null;
 		const id = new ObjectId(parsedCourseId.data);
-		if (!(await this.courses.findSpaceId(id))) return null;
+		if (!(await this.courses.exists(id))) return null;
 		const userId = new ObjectId(user.id);
 		const [statistics, ownReview, attempts] = await Promise.all([
 			this.reviews.getStatistics(id),
@@ -79,8 +79,7 @@ export class ReviewService {
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return { kind: 'course-not-found' };
 		const id = new ObjectId(parsedCourseId.data);
-		const spaceId = await this.courses.findSpaceId(id);
-		if (!spaceId) return { kind: 'course-not-found' };
+		if (!(await this.courses.exists(id))) return { kind: 'course-not-found' };
 		const authorId = new ObjectId(author.id);
 		if (await this.reviews.findByAuthor(id, authorId)) return { kind: 'review-exists' };
 		const attempt = await this.histories.findReviewAttempt(
@@ -102,7 +101,6 @@ export class ReviewService {
 		const now = new Date();
 		const post: PostDocument = {
 			_id: new ObjectId(),
-			spaceId,
 			courseId: id,
 			kind: 'review',
 			authorId,

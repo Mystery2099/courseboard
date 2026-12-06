@@ -29,16 +29,11 @@ export class CourseFollowingService {
 		actor: ApplicationUser | null
 	): Promise<FollowingStateResponse | null> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
-		const course = await this.findCourseSpace(courseId);
-		if (!course) return null;
-		// The unique (userId, spaceId) index is what keeps concurrent follows from duplicating.
+		const id = await this.findExistingCourseId(courseId);
+		if (!id) return null;
+		// The unique (userId, courseId) index is what keeps concurrent follows from duplicating.
 		await DatabaseIndexInitializer.ensureIndexes();
-		await this.memberships.insertIfAbsent(
-			new ObjectId(user.id),
-			course.spaceId,
-			course.courseId,
-			new Date()
-		);
+		await this.memberships.insertIfAbsent(new ObjectId(user.id), id, new Date());
 		return { isFollowed: true };
 	}
 
@@ -48,9 +43,9 @@ export class CourseFollowingService {
 		actor: ApplicationUser | null
 	): Promise<FollowingStateResponse | null> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
-		const course = await this.findCourseSpace(courseId);
-		if (!course) return null;
-		await this.memberships.delete(new ObjectId(user.id), course.spaceId);
+		const id = await this.findExistingCourseId(courseId);
+		if (!id) return null;
+		await this.memberships.delete(new ObjectId(user.id), id);
 		return { isFollowed: false };
 	}
 
@@ -70,14 +65,11 @@ export class CourseFollowingService {
 		};
 	}
 
-	private async findCourseSpace(
-		courseId: string
-	): Promise<{ courseId: ObjectId; spaceId: ObjectId } | null> {
+	private async findExistingCourseId(courseId: string): Promise<ObjectId | null> {
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return null;
 		const id = new ObjectId(parsedCourseId.data);
-		const spaceId = await this.courses.findSpaceId(id);
-		return spaceId ? { courseId: id, spaceId } : null;
+		return (await this.courses.exists(id)) ? id : null;
 	}
 }
 

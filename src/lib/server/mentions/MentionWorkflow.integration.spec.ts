@@ -46,7 +46,6 @@ it.skipIf(!testMongoDbUri)(
 			await database.collection('courses').insertOne({
 				_id: courseId,
 				code: 'CISY 2253',
-				spaceId: new ObjectId(),
 				institutionId: new ObjectId()
 			});
 			await database.collection('users').insertMany(

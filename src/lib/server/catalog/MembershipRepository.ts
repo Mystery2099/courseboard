@@ -1,4 +1,5 @@
 import type { ClientSession, Collection, ObjectId } from 'mongodb';
+import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { COURSES_COLLECTION_NAME } from './Course.ts';
 import { INSTITUTIONS_COLLECTION_NAME } from './Institution.ts';
@@ -20,47 +21,50 @@ export class MembershipRepository {
 
 	async ensureIndexes(): Promise<void> {
 		await this.collection().createIndexes([
-			{ key: { userId: 1, spaceId: 1 }, unique: true },
+			{ key: { userId: 1, courseId: 1 }, unique: true },
 			{ key: { userId: 1, followedAt: -1 } }
 		]);
+		// Replaced by the index above when spaces were removed. It is dropped only once the new one
+		// exists, so uniqueness never lapses, and it has to go: memberships no longer have a
+		// `spaceId`, so it would treat every new one as a duplicate of the user's first.
+		await this.collection()
+			.dropIndex('userId_1_spaceId_1')
+			.catch((cause: unknown) => {
+				if (!MongoErrorClassifier.isIndexNotFoundError(cause)) throw cause;
+			});
 	}
 
-	/** Idempotent: following a space twice keeps the original `followedAt`. */
-	async insertIfAbsent(
-		userId: ObjectId,
-		spaceId: ObjectId,
-		courseId: ObjectId,
-		followedAt: Date
-	): Promise<void> {
+	/** Idempotent: following a course twice keeps the original `followedAt`. */
+	async insertIfAbsent(userId: ObjectId, courseId: ObjectId, followedAt: Date): Promise<void> {
 		await this.collection().updateOne(
-			{ userId, spaceId },
-			{ $setOnInsert: { userId, spaceId, courseId, followedAt } },
+			{ userId, courseId },
+			{ $setOnInsert: { userId, courseId, followedAt } },
 			{ upsert: true }
 		);
 	}
 
-	async delete(userId: ObjectId, spaceId: ObjectId): Promise<void> {
-		await this.collection().deleteOne({ userId, spaceId });
+	async delete(userId: ObjectId, courseId: ObjectId): Promise<void> {
+		await this.collection().deleteOne({ userId, courseId });
 	}
 
 	async deleteAllOf(userId: ObjectId, session: ClientSession): Promise<void> {
 		await this.collection().deleteMany({ userId }, { session });
 	}
 
-	async exists(userId: ObjectId, spaceId: ObjectId): Promise<boolean> {
+	async exists(userId: ObjectId, courseId: ObjectId): Promise<boolean> {
 		const membership = await this.collection().findOne(
-			{ userId, spaceId },
+			{ userId, courseId },
 			{ projection: { _id: 1 } }
 		);
 		return membership !== null;
 	}
 
-	/** Which of `spaceIds` the user follows. */
-	async findFollowedSpaceIds(userId: ObjectId, spaceIds: ObjectId[]): Promise<Set<string>> {
+	/** Which of `courseIds` the user follows. */
+	async findFollowedCourseIds(userId: ObjectId, courseIds: ObjectId[]): Promise<Set<string>> {
 		const memberships = await this.collection()
-			.find({ userId, spaceId: { $in: spaceIds } }, { projection: { _id: 0, spaceId: 1 } })
+			.find({ userId, courseId: { $in: courseIds } }, { projection: { _id: 0, courseId: 1 } })
 			.toArray();
-		return new Set(memberships.map((membership) => membership.spaceId.toHexString()));
+		return new Set(memberships.map((membership) => membership.courseId.toHexString()));
 	}
 
 	/** The user's followed courses, most recently followed first, joined with course and school. */
