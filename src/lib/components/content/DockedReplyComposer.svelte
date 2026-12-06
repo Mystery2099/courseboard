@@ -226,9 +226,10 @@
 		<p class="sr-only" aria-live="polite">
 			{replyTargetName ? m.thread_replying_to({ name: replyTargetName }) : ''}
 		</p>
-		<!-- Never taller than the space above a keyboard, so the chip and buttons stay on screen. The
-			mention list sits outside it, and the padding leaves room for the box's outlines. -->
-		<div class="-m-1 max-h-[calc(100dvh-var(--keyboard-inset,0px)-1.5rem)] overflow-y-auto p-1">
+		<!-- Never taller than the space above a keyboard less one mention suggestion, so the chip,
+			buttons, and that suggestion stay on screen. The mention list sits outside it, and the padding
+			leaves room for the box's outlines. -->
+		<div class="-m-1 max-h-[calc(100dvh-var(--keyboard-inset,0px)-4.5rem)] overflow-y-auto p-1">
 			{#if replyTargetName}
 				<div class="mb-1 flex items-center gap-2 text-sm text-on-surface-variant">
 					<button

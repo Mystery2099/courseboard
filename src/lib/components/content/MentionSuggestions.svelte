@@ -36,9 +36,12 @@
 	const isOpen = $derived(suggestions.length > 0);
 	const highlightedIndex = $derived(Math.min(activeIndex, suggestions.length - 1));
 	const optionId = (index: number) => `${listId}-option-${index}`;
-	/** Above the reply bar, the list fits in the space left over, so every option can be reached. */
+	/**
+	 * Above the reply bar, the list fits in the space left over, so every option can be reached. The
+	 * bar always leaves room for one option.
+	 */
 	const maximumHeightAbove =
-		'min(16rem, calc(100dvh - var(--keyboard-inset, 0px) - var(--docked-reply-composer-height, 0px)))';
+		'max(3rem, min(16rem, calc(100dvh - var(--keyboard-inset, 0px) - var(--docked-reply-composer-height, 0px))))';
 
 	// Waits for a pause in typing before asking the server.
 	$effect(() => {
