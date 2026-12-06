@@ -39,8 +39,11 @@
 		draft: ComposerDraft;
 		/** The images for that same reply. */
 		imageUploads: ComposerImageUploads;
-		/** Bound to the target the bar shows, and taken when Send is pressed, so a send keeps it. */
-		onSubmit: (bodyMarkdown: string, images: ImageAttachment[]) => void;
+		/**
+		 * Bound to the target the bar shows, and taken when Send is pressed, so a send keeps it.
+		 * Returns whether the bar still showed that target when the reply went out.
+		 */
+		onSubmit: (bodyMarkdown: string, images: ImageAttachment[]) => boolean;
 		onClearReplyTarget: () => void;
 		/** Shows the reply being answered, moving focus to it unless the field should keep it. */
 		onShowReplyTarget: (moveFocus: boolean) => void;
@@ -141,12 +144,11 @@
 		const submittedTargetName = replyTargetName;
 		const sendToSubmittedTarget = onSubmit;
 		waitingUploads.push(uploads);
-		// Whether the reader stayed on this draft until it went out, before the send itself moves the
+		// Whether the reader stayed on this reply until it went out, before the send itself moves the
 		// bar back to the thread's draft.
-		let wasDraftKept = false;
+		let wasReplyKept = false;
 		const send = (bodyMarkdown: string, images: ImageAttachment[]) => {
-			wasDraftKept = draft === submittedDraft;
-			sendToSubmittedTarget(bodyMarkdown, images);
+			wasReplyKept = sendToSubmittedTarget(bodyMarkdown, images);
 		};
 		const result = await submitReply(submittedDraft, uploads, send).finally(
 			() => (waitingUploads = waitingUploads.filter((waiting) => waiting !== uploads))
@@ -160,7 +162,7 @@
 			// for uploads; return it to the field. A tap leaves focus where it was, so a phone keyboard
 			// the reader closed stays closed, and a reader who moved to another draft keeps their place.
 			const focused = document.activeElement;
-			if (isKeyboardSend && wasDraftKept && focused !== bodyField) {
+			if (isKeyboardSend && wasReplyKept && focused !== bodyField) {
 				if (!focused || focused === document.body || focused === sendButton) bodyField?.focus();
 			}
 			return;
@@ -224,89 +226,95 @@
 		<p class="sr-only" aria-live="polite">
 			{replyTargetName ? m.thread_replying_to({ name: replyTargetName }) : ''}
 		</p>
-		{#if replyTargetName}
-			<div class="mb-1 flex items-center gap-2 text-sm text-on-surface-variant">
-				<button
-					type="button"
-					class="flex min-h-11 min-w-0 items-center gap-2 rounded-full state-layer-primary ps-2 pe-3"
-					aria-label={m.thread_show_reply_target({ name: replyTargetName })}
-					onmousedown={keepFieldFocused}
-					onclick={showReplyTarget}
-				>
-					<CornerUpLeft size={16} aria-hidden="true" class="shrink-0" />
-					<span class="min-w-0 truncate">{m.thread_replying_to({ name: replyTargetName })}</span>
-				</button>
-				<Button
-					variant="ghost"
-					size="icon"
-					class="ms-auto"
-					aria-label={m.thread_stop_replying_to({ name: replyTargetName })}
-					onmousedown={keepFieldFocused}
-					onclick={clearReplyTarget}><X size={18} /></Button
-				>
-			</div>
-		{/if}
-		<!-- One notice however many failed, kept short (one line above a keyboard), so it never crowds
+		<!-- Never taller than the space above a keyboard, so the chip and buttons stay on screen. The
+			mention list sits outside it, and the padding leaves room for the box's outlines. -->
+		<div class="-m-1 max-h-[calc(100dvh-var(--keyboard-inset,0px)-1.5rem)] overflow-y-auto p-1">
+			{#if replyTargetName}
+				<div class="mb-1 flex items-center gap-2 text-sm text-on-surface-variant">
+					<button
+						type="button"
+						class="flex min-h-11 min-w-0 items-center gap-2 rounded-full state-layer-primary ps-2 pe-3"
+						aria-label={m.thread_show_reply_target({ name: replyTargetName })}
+						onmousedown={keepFieldFocused}
+						onclick={showReplyTarget}
+					>
+						<CornerUpLeft size={16} aria-hidden="true" class="shrink-0" />
+						<span class="min-w-0 truncate">{m.thread_replying_to({ name: replyTargetName })}</span>
+					</button>
+					<Button
+						variant="ghost"
+						size="icon"
+						class="ms-auto"
+						aria-label={m.thread_stop_replying_to({ name: replyTargetName })}
+						onmousedown={keepFieldFocused}
+						onclick={clearReplyTarget}><X size={18} /></Button
+					>
+				</div>
+			{/if}
+			<!-- One notice however many failed, kept short (one line above a keyboard), so it never crowds
 			out the thread or the chip. -->
-		{#if failedElsewhere.length > 0}
-			{@const [onlyReply] = failedElsewhere}
-			<p
-				class="mb-2 max-h-12 overflow-y-auto px-2 text-sm text-error group-data-keyboard-open:max-h-5"
-				role="alert"
-			>
-				{#if failedElsewhere.length > 1}
-					{m.thread_replies_not_sent({ names: failedElsewhereNames })}
-				{:else if onlyReply.replyTargetName}
-					{m.thread_reply_to_someone_not_sent({ name: onlyReply.replyTargetName })}
-				{:else}
-					{m.thread_reply_to_thread_not_sent()}
-				{/if}
-			</p>
-		{/if}
-		{#if errorMessage}
-			<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>
-		{/if}
-		<!-- One box holds the images, the field, and its buttons, so it reads as a single message. -->
-		<div
-			class="rounded-3xl border bg-surface-container group-data-dragging-files:outline-2 group-data-dragging-files:outline-offset-2 group-data-dragging-files:outline-primary group-data-dragging-files:outline-dashed has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary has-[textarea[aria-invalid=true]]:border-error"
-		>
+			{#if failedElsewhere.length > 0}
+				{@const [onlyReply] = failedElsewhere}
+				<p
+					class="mb-2 max-h-12 overflow-y-auto px-2 text-sm text-error group-data-keyboard-open:max-h-5"
+					role="alert"
+				>
+					{#if failedElsewhere.length > 1}
+						{m.thread_replies_not_sent({ names: failedElsewhereNames })}
+					{:else if onlyReply.replyTargetName}
+						{m.thread_reply_to_someone_not_sent({ name: onlyReply.replyTargetName })}
+					{:else}
+						{m.thread_reply_to_thread_not_sent()}
+					{/if}
+				</p>
+			{/if}
+			{#if errorMessage}
+				<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>
+			{/if}
+			<!-- One box holds the images, the field, and its buttons, so it reads as a single message. -->
 			<div
-				class="max-h-[calc((100dvh-var(--keyboard-inset,0px))*0.3)] overflow-y-auto px-2 has-[fieldset]:pt-2"
+				class="rounded-3xl border bg-surface-container group-data-dragging-files:outline-2 group-data-dragging-files:outline-offset-2 group-data-dragging-files:outline-primary group-data-dragging-files:outline-dashed has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary has-[textarea[aria-invalid=true]]:border-error"
 			>
-				<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
-			</div>
-			<div class="flex items-end gap-1 p-1">
-				<Button
-					variant="ghost"
-					size="icon"
-					aria-label={m.composer_add_image()}
-					disabled={!imageUploads.canAddMore}
-					onmousedown={keepFieldFocused}
-					onclick={() => imagePicker?.chooseFiles()}><ImagePlus size={22} /></Button
+				<div
+					class="max-h-[calc((100dvh-var(--keyboard-inset,0px))*0.3)] overflow-y-auto px-2 has-[fieldset]:pt-2"
 				>
-				<label for={fieldId} class="sr-only">{fieldLabel}</label>
-				<textarea
-					{@attach formatMarkdownOnShortcut}
-					id={fieldId}
-					bind:this={bodyField}
-					bind:value={draft.bodyMarkdown}
-					rows="1"
-					placeholder={m.thread_reply_placeholder()}
-					class="min-h-11 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-base shadow-none outline-none focus:ring-0"
-					maxlength={REPLY_BODY_MAX_LENGTH}
-					aria-invalid={errorMessage ? 'true' : undefined}
-					aria-describedby={errorMessage ? errorId : undefined}></textarea>
-				<Button
-					variant="ghost"
-					size="icon"
-					type="submit"
-					class="text-primary"
-					disabled={imageUploads.isSending}
-					aria-label={imageUploads.isSending ? m.composer_image_uploading() : m.thread_send_reply()}
-					onmousedown={keepFieldFocused}
-					onclick={(event) => (wasSendClickedByPointer = event.detail > 0)}
-					><SendHorizontal size={22} /></Button
-				>
+					<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
+				</div>
+				<div class="flex items-end gap-1 p-1">
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label={m.composer_add_image()}
+						disabled={!imageUploads.canAddMore}
+						onmousedown={keepFieldFocused}
+						onclick={() => imagePicker?.chooseFiles()}><ImagePlus size={22} /></Button
+					>
+					<label for={fieldId} class="sr-only">{fieldLabel}</label>
+					<textarea
+						{@attach formatMarkdownOnShortcut}
+						id={fieldId}
+						bind:this={bodyField}
+						bind:value={draft.bodyMarkdown}
+						rows="1"
+						placeholder={m.thread_reply_placeholder()}
+						class="min-h-11 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-base shadow-none outline-none focus:ring-0"
+						maxlength={REPLY_BODY_MAX_LENGTH}
+						aria-invalid={errorMessage ? 'true' : undefined}
+						aria-describedby={errorMessage ? errorId : undefined}></textarea>
+					<Button
+						variant="ghost"
+						size="icon"
+						type="submit"
+						class="text-primary"
+						disabled={imageUploads.isSending}
+						aria-label={imageUploads.isSending
+							? m.composer_image_uploading()
+							: m.thread_send_reply()}
+						onmousedown={keepFieldFocused}
+						onclick={(event) => (wasSendClickedByPointer = event.detail > 0)}
+						><SendHorizontal size={22} /></Button
+					>
+				</div>
 			</div>
 		</div>
 	</div>

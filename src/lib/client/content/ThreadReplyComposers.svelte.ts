@@ -126,12 +126,15 @@ export class ThreadReplyComposers {
 		}
 	}
 
-	/** Queues the reply, then shows its pending card if the bar still shows that reply, keeping focus. */
-	private async sendReply(
+	/**
+	 * Queues the reply, then shows its pending card if the bar still shows that reply, keeping focus.
+	 * Returns whether it did, so the bar knows the reader stayed on this reply.
+	 */
+	private sendReply(
 		bodyMarkdown: string,
 		images: ImageAttachment[],
 		target: ReplyTarget | null
-	): Promise<void> {
+	): boolean {
 		const submissionId = this.submissionQueue().submit(
 			bodyMarkdown,
 			images,
@@ -143,7 +146,11 @@ export class ThreadReplyComposers {
 		const isTargetShown = (this.replyTarget?.replyId ?? null) === (target?.replyId ?? null);
 		if (target !== null && isTargetShown) this.replyTarget = null;
 		// A reader who moved on to another reply while this one waited keeps their place.
-		if (!isTargetShown) return;
+		if (isTargetShown) void this.#revealPendingReply(submissionId);
+		return isTargetShown;
+	}
+
+	async #revealPendingReply(submissionId: string): Promise<void> {
 		await tick();
 		// Two frames on, once the reply bar has shrunk back to one line and the scroll padding with it.
 		requestAnimationFrame(() =>
