@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import CornerUpLeft from 'lucide-svelte/icons/corner-up-left';
 	import ImagePlus from 'lucide-svelte/icons/image-plus';
 	import SendHorizontal from 'lucide-svelte/icons/send-horizontal';
@@ -54,6 +55,11 @@
 	>([]);
 	/** Retried, removed, or cleared for another account, a failed upload no longer needs its notice. */
 	const failedElsewhere = $derived(unsentElsewhere.filter((reply) => reply.uploads.hasFailures));
+	const failedElsewhereNames = $derived(
+		new Intl.ListFormat(getLocale()).format(
+			failedElsewhere.map((reply) => reply.replyTargetName ?? m.thread_the_thread())
+		)
+	);
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 	let barHeight = $state(64);
@@ -239,7 +245,7 @@
 			{@const [onlyReply] = failedElsewhere}
 			<p class="mb-2 px-2 text-sm text-error" role="alert">
 				{#if failedElsewhere.length > 1}
-					{m.thread_replies_not_sent({ count: failedElsewhere.length })}
+					{m.thread_replies_not_sent({ names: failedElsewhereNames })}
 				{:else if onlyReply.replyTargetName}
 					{m.thread_reply_to_someone_not_sent({ name: onlyReply.replyTargetName })}
 				{:else}
@@ -254,7 +260,9 @@
 		<div
 			class="rounded-3xl border bg-surface-container group-data-dragging-files:outline-2 group-data-dragging-files:outline-offset-2 group-data-dragging-files:outline-primary group-data-dragging-files:outline-dashed has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary has-[textarea[aria-invalid=true]]:border-error"
 		>
-			<div class="max-h-[30vh] overflow-y-auto px-2 has-[fieldset]:pt-2">
+			<div
+				class="max-h-[calc((100dvh-var(--keyboard-inset,0px))*0.3)] overflow-y-auto px-2 has-[fieldset]:pt-2"
+			>
 				<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
 			</div>
 			<div class="flex items-end gap-1 p-1">
