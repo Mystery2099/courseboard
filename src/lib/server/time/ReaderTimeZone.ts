@@ -7,15 +7,18 @@ export class ReaderTimeZone {
 
 	static read(cookies: Cookies): string {
 		const timeZone = cookies.get(TIME_ZONE_COOKIE_NAME);
-		return timeZone && ReaderTimeZone.isSupported(timeZone) ? timeZone : ReaderTimeZone.FALLBACK;
+		return (timeZone && ReaderTimeZone.canonicalize(timeZone)) ?? ReaderTimeZone.FALLBACK;
 	}
 
-	private static isSupported(timeZone: string): boolean {
+	/**
+	 * The zone's canonical name, or null for one `Intl` doesn't know. Zone names match in any case,
+	 * so this keeps each zone to one spelling, and formatters cached per zone to a fixed set.
+	 */
+	private static canonicalize(timeZone: string): string | null {
 		try {
-			new Intl.DateTimeFormat('en', { timeZone });
-			return true;
+			return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions().timeZone;
 		} catch {
-			return false;
+			return null;
 		}
 	}
 }

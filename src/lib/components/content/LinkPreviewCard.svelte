@@ -60,7 +60,7 @@
 	<!-- eslint-disable svelte/no-navigation-without-resolve -->
 	{#each replacedLinkAddresses as address (address)}
 		<a
-			class="break-all text-primary underline"
+			class="block break-all text-primary underline"
 			href={address}
 			rel="nofollow ugc noopener noreferrer">{address}</a
 		>

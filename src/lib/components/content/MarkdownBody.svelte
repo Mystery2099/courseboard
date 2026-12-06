@@ -34,9 +34,9 @@
 		)
 	);
 	// A preview that fails to load gives back the addresses it stood in for, unless the body still
-	// shows that address elsewhere.
+	// shows that address elsewhere as a bare link.
 	const replacedAddressesByMediaUrl = $derived.by(() => {
-		const shownAddresses = links.map((link) => link.address);
+		const shownAddresses = links.filter((link) => link.text === null).map((link) => link.address);
 		for (const removedAddress of rendered.removedLinkAddresses) {
 			shownAddresses.splice(shownAddresses.indexOf(removedAddress), 1);
 		}
