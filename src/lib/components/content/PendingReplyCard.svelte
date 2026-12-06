@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import MarkdownBody from './MarkdownBody.svelte';
@@ -16,9 +17,27 @@
 		onRetryWithoutImages: () => void;
 		onDiscard: () => void;
 	} = $props();
+
+	let card = $state<HTMLElement | null>(null);
+	let previousStatus = untrack(() => pendingReply.status);
+
+	// A failure adds a row of buttons, which could land under the reply bar or dock; while the card
+	// is on screen it is brought clear of them.
+	$effect(() => {
+		const status = pendingReply.status;
+		if (status === previousStatus) return;
+		previousStatus = status;
+		if (status !== 'failed' || !card) return;
+		const bounds = card.getBoundingClientRect();
+		if (bounds.top < innerHeight && bounds.bottom > 0) card.scrollIntoView({ block: 'nearest' });
+	});
 </script>
 
-<div id="pending-reply-{pendingReply.submissionId}" class="rounded-2xl border border-dashed p-3">
+<div
+	bind:this={card}
+	id="pending-reply-{pendingReply.submissionId}"
+	class="rounded-2xl border border-dashed p-3"
+>
 	<MarkdownBody
 		class="text-on-surface-variant"
 		markdown={pendingReply.bodyMarkdown}

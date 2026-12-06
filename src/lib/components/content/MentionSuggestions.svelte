@@ -36,6 +36,9 @@
 	const isOpen = $derived(suggestions.length > 0);
 	const highlightedIndex = $derived(Math.min(activeIndex, suggestions.length - 1));
 	const optionId = (index: number) => `${listId}-option-${index}`;
+	/** Above the reply bar, the list fits in the space left over, so every option can be reached. */
+	const maximumHeightAbove =
+		'min(16rem, calc(100dvh - var(--keyboard-inset, 0px) - var(--docked-reply-composer-height, 0px)))';
 
 	// Waits for a pause in typing before asking the server.
 	$effect(() => {
@@ -135,6 +138,7 @@
 			'absolute inset-x-0 z-50 max-h-64 overflow-y-auto rounded-2xl border bg-surface py-1 shadow-floating',
 			placement === 'above' ? 'bottom-full mb-1' : 'top-full mt-1'
 		]}
+		style:max-height={placement === 'above' ? maximumHeightAbove : undefined}
 	>
 		{#each suggestions as person, index (person.username)}
 			<!-- The field keeps focus and handles the keyboard; a pointer picks directly. -->
