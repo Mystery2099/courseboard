@@ -48,10 +48,8 @@
 	const fieldId = $props.id();
 	const errorId = `${fieldId}-error`;
 	let errorMessage = $state<string | null>(null);
-	/** A reply the bar moved on from whose image then failed to upload, until the bar shows it again. */
-	let unsentElsewhere = $state<{ draft: ComposerDraft; replyTargetName: string | null } | null>(
-		null
-	);
+	/** Replies the bar moved on from whose images then failed to upload, until it shows each again. */
+	let unsentElsewhere = $state<{ draft: ComposerDraft; replyTargetName: string | null }[]>([]);
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 	let barHeight = $state(64);
@@ -93,7 +91,10 @@
 	$effect.pre(() => {
 		void draft;
 		errorMessage = null;
-		if (untrack(() => unsentElsewhere?.draft) === draft) unsentElsewhere = null;
+		const unsent = untrack(() => unsentElsewhere);
+		if (unsent.some((reply) => reply.draft === draft)) {
+			unsentElsewhere = unsent.filter((reply) => reply.draft !== draft);
+		}
 	});
 
 	// A reply still waiting for its uploads isn't sent once the bar closes.
@@ -151,7 +152,10 @@
 		if (!isSubmittedDraftShown) {
 			// Its images, failure notice and Retry wait with its draft, so say where to find them.
 			if (uploads.hasFailures) {
-				unsentElsewhere = { draft: submittedDraft, replyTargetName: submittedTargetName };
+				unsentElsewhere = [
+					...unsentElsewhere.filter((reply) => reply.draft !== submittedDraft),
+					{ draft: submittedDraft, replyTargetName: submittedTargetName }
+				];
 			}
 			return;
 		}
@@ -226,13 +230,13 @@
 				>
 			</div>
 		{/if}
-		{#if unsentElsewhere}
+		{#each unsentElsewhere as reply (reply.draft)}
 			<p class="mb-2 px-2 text-sm text-error" role="alert">
-				{unsentElsewhere.replyTargetName
-					? m.thread_reply_to_someone_not_sent({ name: unsentElsewhere.replyTargetName })
+				{reply.replyTargetName
+					? m.thread_reply_to_someone_not_sent({ name: reply.replyTargetName })
 					: m.thread_reply_to_thread_not_sent()}
 			</p>
-		{/if}
+		{/each}
 		{#if errorMessage}
 			<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>
 		{/if}
