@@ -47,7 +47,12 @@ class CourseSpaceRemovalMigration {
 		for (const collectionName of COLLECTIONS_WITH_SPACE_ID.filter((name) => name !== 'courses')) {
 			const orphanCount = await this.database
 				.collection(collectionName)
-				.countDocuments({ spaceId: { $exists: true }, courseId: { $not: { $type: 'objectId' } } });
+				// The aggregation `$type` checks the field itself; the query `$type` also matches an array
+				// holding an ObjectId.
+				.countDocuments({
+					spaceId: { $exists: true },
+					$expr: { $ne: [{ $type: '$courseId' }, 'objectId'] }
+				});
 			if (orphanCount > 0) {
 				throw new Error(
 					`${orphanCount} ${collectionName} documents have a spaceId but no course id; nothing was changed.`
