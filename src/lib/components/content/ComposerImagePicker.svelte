@@ -17,7 +17,7 @@
 		compact = false
 	}: {
 		uploads: ComposerImageUploads;
-		/** For the phone reply bar: only the chosen images, since the bar has its own Add button. */
+		/** For the reply bar: only the chosen images, since the bar has its own Add button. */
 		compact?: boolean;
 	} = $props();
 

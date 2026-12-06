@@ -224,6 +224,11 @@
 		/* Desktop has no dock; a thread's reply bar sticks to the bottom of the page instead. */
 		@variant desktop {
 			--bottom-bar-clearance: var(--docked-reply-composer-height, 0px);
+
+			/* With focus in the bar nothing needs clearing, and the padding would make focusing it scroll the thread. */
+			&:has([data-docked-reply-composer]:focus-within) {
+				scroll-padding-bottom: 0;
+			}
 		}
 	}
 
