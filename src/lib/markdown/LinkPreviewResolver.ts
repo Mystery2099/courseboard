@@ -9,6 +9,12 @@ type LinkPreviewMedia =
 /** `linkText` is what the author wrote for the link, or null for a bare address. */
 export type LinkPreview = LinkPreviewMedia & { sourceUrl: string; linkText: string | null };
 
+/** Bare image and video links whose preview can stand in for the address, and those previews' media. */
+export interface MediaLinkReplacement {
+	linkAddresses: ReadonlySet<string>;
+	mediaUrls: ReadonlySet<string>;
+}
+
 /**
  * Recognizes links that can be previewed from the address alone, with no request to the linked
  * site: direct image and video files, YouTube videos, Giphy GIFs, and Spotify items. Only HTTPS
@@ -54,12 +60,35 @@ export class LinkPreviewResolver {
 		return [...previewsByMediaUrl.values()];
 	}
 
+	/**
+	 * The bare links among `links` that point at an image or video one of `previews` shows. Links
+	 * with text the author wrote, and YouTube and Spotify links, keep their address.
+	 */
+	static findMediaLinkReplacement(
+		links: readonly MarkdownLink[],
+		previews: readonly LinkPreview[]
+	): MediaLinkReplacement {
+		const previewedMediaUrls = new Set(previews.map(LinkPreviewResolver.findMediaUrl));
+		const linkAddresses = new Set<string>();
+		const mediaUrls = new Set<string>();
+		for (const link of links) {
+			if (link.text !== null) continue;
+			const preview = LinkPreviewResolver.resolve(link.address);
+			if (preview?.kind !== 'image' && preview?.kind !== 'video') continue;
+			const mediaUrl = LinkPreviewResolver.findMediaUrl(preview);
+			if (!previewedMediaUrls.has(mediaUrl)) continue;
+			linkAddresses.add(link.address);
+			mediaUrls.add(mediaUrl);
+		}
+		return { linkAddresses, mediaUrls };
+	}
+
 	static resolve(linkAddress: string): LinkPreview | null {
 		const media = LinkPreviewResolver.resolveMedia(linkAddress);
 		return media ? { ...media, sourceUrl: new URL(linkAddress).href, linkText: null } : null;
 	}
 
-	private static findMediaUrl(preview: LinkPreview): string {
+	static findMediaUrl(preview: LinkPreview): string {
 		switch (preview.kind) {
 			case 'image':
 				return preview.imageUrl;

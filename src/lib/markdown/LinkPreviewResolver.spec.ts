@@ -114,4 +114,20 @@ describe('Link preview resolver', () => {
 			linkText: 'Intro'
 		});
 	});
+
+	it('lets image and video previews stand in for bare links, but not players or written links', () => {
+		const links = [
+			{ address: 'https://giphy.com/gifs/cat-abc123', text: null },
+			{ address: 'https://example.com/photo.png', text: 'my photo' },
+			{ address: 'https://youtu.be/dQw4w9WgXcQ', text: null }
+		];
+
+		const replacement = LinkPreviewResolver.findMediaLinkReplacement(
+			links,
+			LinkPreviewResolver.resolveAll(links)
+		);
+
+		expect([...replacement.linkAddresses]).toEqual(['https://giphy.com/gifs/cat-abc123']);
+		expect([...replacement.mediaUrls]).toEqual(['https://media.giphy.com/media/abc123/giphy.gif']);
+	});
 });

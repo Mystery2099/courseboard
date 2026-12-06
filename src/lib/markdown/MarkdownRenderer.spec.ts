@@ -178,4 +178,16 @@ describe('Markdown renderer', () => {
 		expect(html).toContain(' or @unknown_person');
 		expect(MarkdownRenderer.toHtml('Ask @alex_m', 3)).toBe('<p>Ask @alex_m</p>\n');
 	});
+
+	it('leaves out a hidden bare link only when it stands alone on its line', () => {
+		const gif = 'https://media.example.com/cat.gif';
+		const hidden = new Set([gif]);
+
+		expect(MarkdownRenderer.toHtml(gif, 2, [], hidden)).toBe('');
+		expect(MarkdownRenderer.toHtml(`look at this\n${gif}`, 2, [], hidden)).toBe(
+			'<p>look at this</p>\n'
+		);
+		expect(MarkdownRenderer.toHtml(`look at ${gif} lol`, 2, [], hidden)).toContain(`href="${gif}"`);
+		expect(MarkdownRenderer.toHtml(`[a cat](${gif})`, 2, [], hidden)).toContain('a cat</a>');
+	});
 });

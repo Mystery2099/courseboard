@@ -25,7 +25,8 @@ const profile = {
 	username: 'alex_m',
 	displayName: 'Alex M',
 	primaryInstitutionId: '000000000000000000000009',
-	isPrimaryInstitutionHidden: false
+	isPrimaryInstitutionHidden: false,
+	showsMediaLinks: false
 };
 const asker: ApplicationUser = {
 	id: '000000000000000000000001',

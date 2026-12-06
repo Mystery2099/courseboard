@@ -59,7 +59,8 @@ describe('user profile service', () => {
 				username: 'alex_m',
 				displayName: 'Alex Morgan',
 				primaryInstitution: { id: institutionId.toHexString(), name: 'Alfred State College' },
-				isPrimaryInstitutionHidden: false
+				isPrimaryInstitutionHidden: false,
+				showsMediaLinks: false
 			}
 		});
 		expect(createProfile).toHaveBeenCalledWith(
@@ -121,7 +122,8 @@ describe('user profile service', () => {
 				username: 'alex_m',
 				displayName: 'Alex',
 				primaryInstitutionId: institutionId.toHexString(),
-				isPrimaryInstitutionHidden: false
+				isPrimaryInstitutionHidden: false,
+				showsMediaLinks: false
 			}
 		};
 
@@ -213,7 +215,8 @@ describe('user profile service', () => {
 				username: 'alex_m',
 				displayName: 'Alex',
 				primaryInstitutionId: institutionId.toHexString(),
-				isPrimaryInstitutionHidden: false
+				isPrimaryInstitutionHidden: false,
+				showsMediaLinks: false
 			}
 		};
 
