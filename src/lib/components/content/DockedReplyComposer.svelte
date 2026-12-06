@@ -246,10 +246,14 @@
 				>
 			</div>
 		{/if}
-		<!-- One notice however many failed, kept short, so it never crowds out the thread or the chip. -->
+		<!-- One notice however many failed, kept short (one line above a keyboard), so it never crowds
+			out the thread or the chip. -->
 		{#if failedElsewhere.length > 0}
 			{@const [onlyReply] = failedElsewhere}
-			<p class="mb-2 max-h-12 overflow-y-auto px-2 text-sm text-error" role="alert">
+			<p
+				class="mb-2 max-h-12 overflow-y-auto px-2 text-sm text-error group-data-keyboard-open:max-h-5"
+				role="alert"
+			>
 				{#if failedElsewhere.length > 1}
 					{m.thread_replies_not_sent({ names: failedElsewhereNames })}
 				{:else if onlyReply.replyTargetName}

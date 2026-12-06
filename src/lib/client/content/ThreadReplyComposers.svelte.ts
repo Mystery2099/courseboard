@@ -139,7 +139,8 @@ export class ThreadReplyComposers {
 		);
 		// Answering someone ends with the send, unless another reply was chosen while it waited. A
 		// thread-level reply leaves any open reply to someone, and its draft, in place.
-		const isTargetShown = this.replyTarget === target;
+		// Choosing Reply again on the same comment while it waited still counts as the same reply.
+		const isTargetShown = (this.replyTarget?.replyId ?? null) === (target?.replyId ?? null);
 		if (target !== null && isTargetShown) this.replyTarget = null;
 		// A reader who moved on to another reply while this one waited keeps their place.
 		if (!isTargetShown) return;
