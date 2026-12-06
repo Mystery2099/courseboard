@@ -34,6 +34,7 @@ export interface PublicProfileRecord {
 export interface ProfileChanges {
 	displayName?: string;
 	primaryInstitutionHidden?: boolean;
+	mediaLinksShown?: boolean;
 }
 
 export type ProfileCreationOutcome = 'created' | 'already-onboarded' | 'username-unavailable';
@@ -47,7 +48,8 @@ export class ApplicationUserRepository {
 		username: 1,
 		displayName: 1,
 		primaryInstitutionId: 1,
-		primaryInstitutionHidden: 1
+		primaryInstitutionHidden: 1,
+		mediaLinksShown: 1
 	} as const;
 
 	private collection(): Collection<ApplicationUserDocument> {
@@ -161,6 +163,7 @@ export class ApplicationUserRepository {
 					displayName: '',
 					primaryInstitutionId: '',
 					primaryInstitutionHidden: '',
+					mediaLinksShown: '',
 					onboardedAt: '',
 					lastVisitedCourseId: '',
 					deletionRequestedAt: ''
@@ -293,6 +296,7 @@ export class ApplicationUserRepository {
 			| 'displayName'
 			| 'primaryInstitutionId'
 			| 'primaryInstitutionHidden'
+			| 'mediaLinksShown'
 		>
 	): ApplicationUser {
 		const { username, displayName, primaryInstitutionId } = document;
@@ -307,7 +311,8 @@ export class ApplicationUserRepository {
 							username,
 							displayName,
 							primaryInstitutionId: primaryInstitutionId.toHexString(),
-							isPrimaryInstitutionHidden: document.primaryInstitutionHidden === true
+							isPrimaryInstitutionHidden: document.primaryInstitutionHidden === true,
+							showsMediaLinks: document.mediaLinksShown === true
 						}
 					: null
 		};

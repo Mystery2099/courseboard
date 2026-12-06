@@ -178,4 +178,15 @@ describe('Markdown renderer', () => {
 		expect(html).toContain(' or @unknown_person');
 		expect(MarkdownRenderer.toHtml('Ask @alex_m', 3)).toBe('<p>Ask @alex_m</p>\n');
 	});
+
+	it('leaves out a replaceable bare link only when it stands alone in a top-level paragraph', () => {
+		const gif = 'https://media.example.com/cat.gif';
+		const render = (markdown: string) => MarkdownRenderer.render(markdown, 2, [], new Set([gif]));
+
+		expect(render(gif)).toEqual({ html: '', removedLinkAddresses: [gif] });
+		expect(render(`look at this\n${gif}`).html).toBe('<p>look at this</p>\n');
+		expect(render(`look at ${gif} lol`)).toMatchObject({ removedLinkAddresses: [] });
+		expect(render(`[a cat](${gif})`).html).toContain('a cat</a>');
+		expect(render(`- ${gif}`).html).toContain(`href="${gif}"`);
+	});
 });

@@ -33,6 +33,7 @@
 	}
 	let isSaving = $state(false);
 	let isSavingInstitutionVisibility = $state(false);
+	let isSavingMediaLinkVisibility = $state(false);
 
 	// Email, password, and photo are Clerk's; its account manager opens over the page. Its own Delete
 	// account is hidden, since only Delete account below also deletes the account's data here.
@@ -227,6 +228,50 @@
 			</li>
 		</ul>
 		<p class="mt-2 px-1 text-sm text-on-surface-variant">{m.profile_language_explanation()}</p>
+		<ul class="mt-4 overflow-hidden rounded-card border bg-surface">
+			<li class="px-4 py-3">
+				<form
+					method="POST"
+					action="?/updateMediaLinkVisibility"
+					class="flex min-h-10 items-center justify-between gap-4"
+					use:enhance={() => {
+						isSavingMediaLinkVisibility = true;
+						return async ({ update }) => {
+							await update({ reset: false });
+							isSavingMediaLinkVisibility = false;
+						};
+					}}
+				>
+					<div class="min-w-0">
+						<p class="font-semibold">{m.settings_media_links()}</p>
+						<p class="text-sm text-on-surface-variant">
+							{data.profile.showsMediaLinks
+								? m.settings_media_links_shown()
+								: m.settings_media_links_hidden()}
+						</p>
+					</div>
+					<Button
+						variant="outlined"
+						size="compact"
+						class="shrink-0"
+						type="submit"
+						name="showsMediaLinks"
+						value={data.profile.showsMediaLinks ? 'false' : 'true'}
+						disabled={isSavingMediaLinkVisibility}
+						>{data.profile.showsMediaLinks
+							? m.settings_media_links_hide()
+							: m.settings_media_links_show()}</Button
+					>
+				</form>
+				{#if form?.mediaLinkVisibilityError}
+					<p class="mt-2 text-sm text-error" role="alert">
+						{describeErrorCode(form.mediaLinkVisibilityError)}
+					</p>
+				{:else if form?.mediaLinkVisibilitySaved}
+					<p class="mt-2 text-sm text-on-surface-variant" role="status">{m.common_saved()}</p>
+				{/if}
+			</li>
+		</ul>
 		<ul class="mt-4 overflow-hidden rounded-card border bg-surface">
 			<li>
 				<button type="button" class={ROW_BUTTON} onclick={keyboardShortcutsDialog.open}>

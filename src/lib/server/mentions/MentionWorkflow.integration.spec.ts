@@ -20,7 +20,8 @@ function createUser(username: string, status: AccountStatus = 'active'): Applica
 			username,
 			displayName: username,
 			primaryInstitutionId: new ObjectId().toHexString(),
-			isPrimaryInstitutionHidden: false
+			isPrimaryInstitutionHidden: false,
+			showsMediaLinks: false
 		}
 	};
 }

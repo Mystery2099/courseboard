@@ -26,6 +26,8 @@ export interface ApplicationUserDocument {
 	primaryInstitutionId?: ObjectId;
 	/** Absent means shown. The school still sets the user's own discovery default either way. */
 	primaryInstitutionHidden?: boolean;
+	/** Absent means hidden: a bare image, GIF, or video link on its own line shows only its preview. */
+	mediaLinksShown?: boolean;
 	onboardedAt?: Date;
 	/** The course page opened most recently, resumed after sign-in. Absent until the first visit. */
 	lastVisitedCourseId?: ObjectId;
@@ -39,6 +41,7 @@ export interface ApplicationUserProfile {
 	displayName: string;
 	primaryInstitutionId: string;
 	isPrimaryInstitutionHidden: boolean;
+	showsMediaLinks: boolean;
 }
 
 /** The fields request handling needs about the current user. */

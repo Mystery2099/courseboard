@@ -8,6 +8,8 @@
 	import FloatingDock from '#lib/components/FloatingDock.svelte';
 	import MentionNotice from '#lib/components/MentionNotice.svelte';
 	import { PhoneDock, setPhoneDock } from '#lib/client/navigation/PhoneDock.svelte.ts';
+	import { setMessageDisplayPreferences } from '#lib/client/content/MessageDisplayPreferences.ts';
+	import { BrowserTimeZone } from '#lib/client/time/BrowserTimeZone.ts';
 	import SpaceRail from '#lib/components/SpaceRail.svelte';
 	import { findCourseChannel } from '#lib/client/navigation/CourseChannel.ts';
 	import { HotkeysProvider } from '@tanstack/svelte-hotkeys';
@@ -42,6 +44,22 @@
 			: page.params.postId !== undefined && page.data.post?.isLocked === false
 	);
 	const isAdministrator = $derived(data.currentUser?.role === 'administrator');
+
+	// The layout's data isn't reloaded on navigation, so once the page is interactive, times shown
+	// later start in the browser's time zone instead of the one the server first rendered.
+	let browserTimeZone = $state<string | null>(null);
+	setMessageDisplayPreferences({
+		get showsMediaLinks() {
+			return data.messageDisplay.showsMediaLinks;
+		},
+		get renderedTimeZone() {
+			return browserTimeZone ?? data.messageDisplay.renderedTimeZone;
+		}
+	});
+	onMount(() => {
+		BrowserTimeZone.reportIfChanged(data.messageDisplay.renderedTimeZone);
+		browserTimeZone = BrowserTimeZone.current();
+	});
 
 	const clerkContext = useClerkContext();
 	const isSignedIn = $derived(clerkContext.isLoaded && clerkContext.session != null);

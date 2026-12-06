@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
-	import { formatAuthorName, formatRelativeTime } from '#lib/client/content/PostPresentation.ts';
+	import { formatAuthorName } from '#lib/client/content/PostPresentation.ts';
 	import type { PostAuthorResponse } from '#lib/contracts/PostContract.ts';
+	import MessageTime from './MessageTime.svelte';
 
 	let { author, createdAt }: { author: PostAuthorResponse | null; createdAt: string } = $props();
 </script>
@@ -24,7 +25,5 @@
 			{formatAuthorName(author)}
 		</span>
 	{/if}
-	<span class="text-on-surface-variant">
-		· <time datetime={createdAt}>{formatRelativeTime(createdAt)}</time>
-	</span>
+	<span class="text-xs text-on-surface-variant"><MessageTime isoDate={createdAt} /></span>
 </div>

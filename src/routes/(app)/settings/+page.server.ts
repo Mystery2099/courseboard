@@ -23,7 +23,8 @@ function applySavedProfile(user: ApplicationUser, saved: OwnProfileResponse): vo
 	user.profile = {
 		...user.profile,
 		displayName: saved.displayName,
-		isPrimaryInstitutionHidden: saved.isPrimaryInstitutionHidden
+		isPrimaryInstitutionHidden: saved.isPrimaryInstitutionHidden,
+		showsMediaLinks: saved.showsMediaLinks
 	};
 }
 
@@ -65,5 +66,21 @@ export const actions: Actions = {
 		if (!profile) return fail(409, { institutionVisibilityError: ONBOARDING_REQUIRED });
 		applySavedProfile(user, profile);
 		return { institutionVisibilitySaved: true };
+	},
+	updateMediaLinkVisibility: async ({ locals, request }) => {
+		const user = AccessGuard.requireAdmittedUser(locals);
+		const submitted = z
+			.enum(['true', 'false'])
+			.safeParse((await FormActionBody.read(request)).get('showsMediaLinks'));
+		if (!submitted.success) {
+			return fail(400, { mediaLinkVisibilityError: INVALID_INPUT });
+		}
+		const profile = await userProfileService.updateProfile(
+			{ showsMediaLinks: submitted.data === 'true' },
+			user
+		);
+		if (!profile) return fail(409, { mediaLinkVisibilityError: ONBOARDING_REQUIRED });
+		applySavedProfile(user, profile);
+		return { mediaLinkVisibilitySaved: true };
 	}
 };

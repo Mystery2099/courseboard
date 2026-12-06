@@ -17,7 +17,8 @@ const student: ApplicationUser = {
 		username: 'alex_m',
 		displayName: 'Alex M',
 		primaryInstitutionId: '000000000000000000000009',
-		isPrimaryInstitutionHidden: false
+		isPrimaryInstitutionHidden: false,
+		showsMediaLinks: false
 	}
 };
 const courseId = new ObjectId('000000000000000000000003');

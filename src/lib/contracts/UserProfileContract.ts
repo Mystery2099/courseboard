@@ -35,11 +35,11 @@ export type CompleteOnboardingRequest = z.output<typeof completeOnboardingSchema
 export const updateProfileSchema = z
 	.object({
 		displayName: displayNameSchema.optional(),
-		isPrimaryInstitutionHidden: z.boolean().optional()
+		isPrimaryInstitutionHidden: z.boolean().optional(),
+		showsMediaLinks: z.boolean().optional()
 	})
 	.refine(
-		(changes) =>
-			changes.displayName !== undefined || changes.isPrimaryInstitutionHidden !== undefined,
+		(changes) => Object.values(changes).some((change) => change !== undefined),
 		'profile-change-required' satisfies ValidationErrorCode
 	);
 
@@ -51,6 +51,8 @@ export interface OwnProfileResponse {
 	primaryInstitution: { id: string; name: string };
 	/** Hidden from other users' views of the profile; the user still sees and uses it. */
 	isPrimaryInstitutionHidden: boolean;
+	/** Whether a bare image, GIF, or video link alone on its line still shows its address above the preview. */
+	showsMediaLinks: boolean;
 }
 
 export type OnboardingResult =
