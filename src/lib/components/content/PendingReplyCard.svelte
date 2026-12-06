@@ -24,14 +24,16 @@
 	let previousStatus = untrack(() => pendingReply.status);
 
 	// A failure adds a row of buttons, which could land under the reply bar or dock. While the card
-	// shows above them, the row is brought clear of them, even when the card is taller than the view.
+	// shows above them and the row is on screen, the row is brought clear of them, even when the card
+	// is taller than the view. A row further down is left alone, so a reader elsewhere keeps their place.
 	$effect(() => {
 		const status = pendingReply.status;
 		if (status === previousStatus) return;
 		previousStatus = status;
 		if (status !== 'failed' || !card || !failureRow) return;
 		const bounds = card.getBoundingClientRect();
-		if (bounds.top < ScrollTargetReveal.visibleAreaBottom() && bounds.bottom > 0) {
+		const isRowOnScreen = failureRow.getBoundingClientRect().top < window.innerHeight;
+		if (bounds.top < ScrollTargetReveal.visibleAreaBottom() && bounds.bottom > 0 && isRowOnScreen) {
 			failureRow.scrollIntoView({ block: 'nearest' });
 		}
 	});

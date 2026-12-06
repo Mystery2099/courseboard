@@ -53,7 +53,13 @@
 	let unsentElsewhere = $state<
 		{ draft: ComposerDraft; uploads: ComposerImageUploads; replyTargetName: string | null }[]
 	>([]);
-	/** Retried, removed, or cleared for another account, a failed upload no longer needs its notice. */
+	// A reply sent after all, or whose images were cleared, as an account change does, is forgotten.
+	$effect.pre(() => {
+		if (unsentElsewhere.some((reply) => !reply.uploads.hasPendingSend)) {
+			unsentElsewhere = unsentElsewhere.filter((reply) => reply.uploads.hasPendingSend);
+		}
+	});
+	/** A failed upload retried while its reply waits elsewhere needs no notice. */
 	const failedElsewhere = $derived(unsentElsewhere.filter((reply) => reply.uploads.hasFailures));
 	const failedElsewhereNames = $derived(
 		new Intl.ListFormat(getLocale()).format(
@@ -240,10 +246,10 @@
 				>
 			</div>
 		{/if}
-		<!-- One line however many failed, so the notices never crowd out the thread above the bar. -->
+		<!-- One notice however many failed, kept short, so it never crowds out the thread or the chip. -->
 		{#if failedElsewhere.length > 0}
 			{@const [onlyReply] = failedElsewhere}
-			<p class="mb-2 px-2 text-sm text-error" role="alert">
+			<p class="mb-2 max-h-12 overflow-y-auto px-2 text-sm text-error" role="alert">
 				{#if failedElsewhere.length > 1}
 					{m.thread_replies_not_sent({ names: failedElsewhereNames })}
 				{:else if onlyReply.replyTargetName}
