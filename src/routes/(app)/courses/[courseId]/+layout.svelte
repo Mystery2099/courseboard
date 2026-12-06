@@ -368,7 +368,7 @@
 			<main
 				class={[
 					'mx-auto max-w-3xl px-4 py-4 wide:mx-0 wide:min-w-0 wide:flex-1 wide:px-0',
-					isReadingThread && 'desktop:flex desktop:min-h-dvh desktop:flex-col desktop:pb-0'
+					isReadingThread && 'desktop:flex desktop:min-h-dvh desktop:flex-col'
 				]}
 			>
 				{@render children()}
