@@ -221,8 +221,9 @@
 			var(--latest-reply-jump-clearance, 0px)
 		);
 
+		/* Desktop has no dock; a thread's reply bar sticks to the bottom of the page instead. */
 		@variant desktop {
-			--bottom-bar-clearance: 0px;
+			--bottom-bar-clearance: var(--docked-reply-composer-height, 0px);
 		}
 	}
 

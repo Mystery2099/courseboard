@@ -15,21 +15,20 @@ export interface ReplyTarget {
 	authorName: string;
 }
 
-/** The composer components a thread shows; each only needs to take focus. */
+/** The composer component a thread shows; it only needs to take focus. */
 export interface FocusableComposer {
 	focus(): void;
 }
 
 /**
- * The thread's reply composers: the desktop composers for the thread and for a branch, and the
- * phone's docked bar, which writes whichever of the two is open. Tracks the reply being answered,
- * shares each draft and its images between the composers writing it, and sends replies. Create it
- * while a component initializes, since it runs effects there.
+ * The thread's docked reply bar, which writes either a reply to the thread or, while a reply is
+ * being answered, a reply in that reply's branch. Tracks the reply being answered, keeps each
+ * draft and its images, and sends replies. Create it while a component initializes, since it runs
+ * effects there.
  */
 export class ThreadReplyComposers {
 	replyTarget = $state<ReplyTarget | null>(null);
 
-	// Shared by the phone bar and the desktop composer for the same target, so they show the same text.
 	readonly threadReplyDraft = $derived.by(() =>
 		this.accountLocalData.composerDrafts.open(ComposerDraftTarget.threadReply(this.postId))
 	);
@@ -40,14 +39,12 @@ export class ThreadReplyComposers {
 				)
 			: null
 	);
-	// Images are shared the same way, but follow the reply being answered rather than its branch,
-	// so images chosen for one reply are never sent with another.
+	// Images follow the reply being answered rather than its branch, so images chosen for one reply
+	// are never sent with another.
 	readonly threadReplyImages = new ComposerImageUploads();
 	readonly branchReplyImages = new ComposerImageUploads();
 
 	dockedReplyComposer = $state<FocusableComposer | null>(null);
-	threadReplyComposer = $state<FocusableComposer | null>(null);
-	branchReplyComposer = $state<FocusableComposer | null>(null);
 
 	#branchReplyImagesTargetId: string | null = null;
 
@@ -81,14 +78,9 @@ export class ThreadReplyComposers {
 		this.replyTarget = null;
 	}
 
-	/**
-	 * Phones answer in the docked composer, focused during the tap so the keyboard opens. On desktop
-	 * it is hidden, so focusing it does nothing, and the branch's composer takes focus once mounted.
-	 */
-	async focusReplyField(): Promise<void> {
+	/** Focused during the tap, so a phone's keyboard opens. */
+	focusReplyField(): void {
 		this.dockedReplyComposer?.focus();
-		await tick();
-		this.branchReplyComposer?.focus();
 	}
 
 	/** Queues the reply, then brings its pending card into view without moving focus. */

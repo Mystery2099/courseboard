@@ -50,7 +50,7 @@ export class ThreadReplyActions {
 				label: m.common_reply(),
 				icon: ReplyIcon,
 				run: () => this.composers.setReplyTarget(reply),
-				moveFocus: () => void this.composers.focusReplyField()
+				moveFocus: () => this.composers.focusReplyField()
 			});
 		}
 		actions.push({

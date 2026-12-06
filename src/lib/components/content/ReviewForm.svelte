@@ -27,7 +27,6 @@
 		type ReviewAttemptResponse,
 		type UpdateReviewRequest
 	} from '#lib/contracts/ReviewContract.ts';
-	import MarkdownFormattingHelp from './MarkdownFormattingHelp.svelte';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
 
@@ -280,8 +279,7 @@
 						bind:value={() => field.state.value, (value) => field.handleChange(value)}
 						maxlength={POST_BODY_MAX_LENGTH}
 						aria-invalid={error ? 'true' : undefined}
-						aria-describedby={error ? 'review-body-help review-body-error' : 'review-body-help'}
-					></textarea>
+						aria-describedby={error ? 'review-body-error' : undefined}></textarea>
 					{#if error}
 						<span id="review-body-error" class="text-sm text-error" role="alert">
 							{error}
@@ -290,7 +288,6 @@
 				</label>
 			{/snippet}
 		</form.Field>
-		<MarkdownFormattingHelp id="review-body-help" />
 		{#if !editedReview && selectedAttempt}
 			<form.Field name="disclosureAcknowledged">
 				{#snippet children(field)}

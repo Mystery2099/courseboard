@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import EditorDialog from '#lib/components/EditorDialog.svelte';
-	import MarkdownFormattingHelp from './MarkdownFormattingHelp.svelte';
 	import MentionSuggestions from './MentionSuggestions.svelte';
 	import ComposerImagePicker from './ComposerImagePicker.svelte';
 	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
@@ -199,9 +198,8 @@
 					bind:value={draft.bodyMarkdown}
 					maxlength={POST_BODY_MAX_LENGTH}
 					aria-invalid={fieldErrors.bodyMarkdown ? 'true' : undefined}
-					aria-describedby={fieldErrors.bodyMarkdown
-						? `${formId}-body-help ${formId}-body-error`
-						: `${formId}-body-help`}></textarea>
+					aria-describedby={fieldErrors.bodyMarkdown ? `${formId}-body-error` : undefined}
+				></textarea>
 				{#if fieldErrors.bodyMarkdown}
 					<span id="{formId}-body-error" class="text-sm text-error" role="alert"
 						>{fieldErrors.bodyMarkdown}</span
@@ -210,7 +208,6 @@
 			</label>
 			<MentionSuggestions field={bodyField} />
 		</div>
-		<MarkdownFormattingHelp id="{formId}-body-help" allowsMentions />
 		<ComposerImagePicker uploads={imageUploads} />
 		{#if publishError}
 			<p class="text-sm text-error" role="alert">

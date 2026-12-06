@@ -36,7 +36,6 @@
 	import { ReplyElement } from '#lib/client/content/ReplyElement.ts';
 	import PendingReplyCard from './PendingReplyCard.svelte';
 	import ReplyCard from './ReplyCard.svelte';
-	import ReplyComposer from './ReplyComposer.svelte';
 	import ReplyActionSheet from './ReplyActionSheet.svelte';
 	import DockedReplyComposer from './DockedReplyComposer.svelte';
 	import ThreadPostHeader from './ThreadPostHeader.svelte';
@@ -282,22 +281,6 @@
 							onDiscard={() => submissionQueue.discard(pendingReply.submissionId)}
 						/>
 					{/each}
-					{#if replyTarget?.parentReplyId === branch.reply.id && composers.branchReplyDraft && acceptsReplies}
-						<div class="hidden desktop:block">
-							<!-- Answering another reply starts fresh, so a waiting send stays with its reply. -->
-							{#key replyTarget.replyId}
-								<ReplyComposer
-									bind:this={composers.branchReplyComposer}
-									label={m.thread_reply_to({ name: replyTarget.authorName })}
-									draft={composers.branchReplyDraft}
-									imageUploads={composers.branchReplyImages}
-									onSubmit={(bodyMarkdown, images) =>
-										composers.sendReply(bodyMarkdown, images, branch.reply.id)}
-									onCancel={() => composers.clearReplyTarget()}
-								/>
-							{/key}
-						</div>
-					{/if}
 				</div>
 			</li>
 		{/each}
@@ -351,19 +334,6 @@
 		>
 			{m.thread_locked_notice()}
 		</p>
-	{:else}
-		<div
-			bind:this={composerSwapFocus.threadReplyComposerContainer}
-			class="mt-6 hidden desktop:block"
-		>
-			<ReplyComposer
-				bind:this={composers.threadReplyComposer}
-				label={m.thread_your_reply()}
-				draft={composers.threadReplyDraft}
-				imageUploads={composers.threadReplyImages}
-				onSubmit={(bodyMarkdown, images) => composers.sendReply(bodyMarkdown, images, null)}
-			/>
-		</div>
 	{/if}
 </section>
 

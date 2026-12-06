@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import ArrowUp from 'lucide-svelte/icons/arrow-up';
-	import CaseSensitive from 'lucide-svelte/icons/case-sensitive';
 	import CornerUpLeft from 'lucide-svelte/icons/corner-up-left';
 	import ImagePlus from 'lucide-svelte/icons/image-plus';
+	import SendHorizontal from 'lucide-svelte/icons/send-horizontal';
 	import X from 'lucide-svelte/icons/x';
 	import { REPLY_BODY_MAX_LENGTH } from '#lib/contracts/PostContract.ts';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
@@ -45,10 +44,8 @@
 	} = $props();
 
 	const fieldId = $props.id();
-	const helpId = `${fieldId}-help`;
 	const errorId = `${fieldId}-error`;
 	let errorMessage = $state<string | null>(null);
-	let isFormattingHelpOpen = $state(false);
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 	let barHeight = $state(64);
@@ -147,76 +144,63 @@
 </script>
 
 <!--
-	Phones only: pinned to the bottom in place of the dock, as in messaging apps. The spacer keeps the
-	end of the thread scrollable above the bar as the bar grows.
+	Pinned to the bottom, as in messaging apps, so a reply can be written from anywhere in the thread.
+	Phones fix it to the screen in place of the dock, with a spacer that keeps the end of the thread
+	scrollable above it. From desktop up it sticks to the bottom of the thread's column instead.
 -->
-<div class="desktop:hidden">
-	<div
-		aria-hidden="true"
-		class="mt-6"
-		style:height="calc({barHeight}px + var(--keyboard-inset, 0px))"
-	></div>
-	<form
-		bind:offsetHeight={barHeight}
-		class="fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2"
-		aria-label={fieldLabel}
-		onsubmit={submit}
-		novalidate
-		{@attach submitFormOnShortcut}
-		{@attach stayAboveOnScreenKeyboard}
-		{@attach acceptPastedAndDroppedImages(imageUploads)}
-	>
-		<div class="relative mx-auto max-w-3xl">
-			<MentionSuggestions field={bodyField} placement="above" />
-			<p class="sr-only" aria-live="polite">
-				{replyTargetName ? m.thread_replying_to({ name: replyTargetName }) : ''}
-			</p>
-			{#if replyTargetName}
-				<div class="mb-1 flex items-center gap-2 text-sm text-on-surface-variant">
-					<button
-						type="button"
-						class="flex min-h-11 min-w-0 items-center gap-2 rounded-full state-layer-primary ps-2 pe-3"
-						aria-label={m.thread_show_reply_target({ name: replyTargetName })}
-						onmousedown={keepFieldFocused}
-						onclick={showReplyTarget}
-					>
-						<CornerUpLeft size={16} aria-hidden="true" class="shrink-0" />
-						<span class="min-w-0 truncate">{m.thread_replying_to({ name: replyTargetName })}</span>
-					</button>
-					<Button
-						variant="ghost"
-						size="icon"
-						class="ms-auto"
-						aria-label={m.thread_stop_replying_to({ name: replyTargetName })}
-						onmousedown={keepFieldFocused}
-						onclick={clearReplyTarget}><X size={18} /></Button
-					>
-				</div>
-			{/if}
-			<p
-				id={helpId}
-				hidden={!isFormattingHelpOpen}
-				class="mb-2 px-2 text-sm text-on-surface-variant"
-			>
-				{m.markdown_formatting_help_with_mentions()}
-			</p>
-			{#if errorMessage}
-				<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>
-			{/if}
-			<div class="max-h-[30vh] overflow-y-auto has-[fieldset]:mb-2">
-				<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
-			</div>
-			<div class="flex items-end gap-1">
+<div
+	aria-hidden="true"
+	class="mt-6 desktop:hidden"
+	style:height="calc({barHeight}px + var(--keyboard-inset, 0px))"
+></div>
+<form
+	bind:offsetHeight={barHeight}
+	class="fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2 desktop:sticky desktop:inset-x-auto desktop:bottom-0 desktop:mt-6 desktop:border-t-0 desktop:bg-background desktop:px-0 desktop:pb-4"
+	aria-label={fieldLabel}
+	onsubmit={submit}
+	novalidate
+	{@attach submitFormOnShortcut}
+	{@attach stayAboveOnScreenKeyboard}
+	{@attach acceptPastedAndDroppedImages(imageUploads)}
+>
+	<div class="relative mx-auto max-w-3xl">
+		<MentionSuggestions field={bodyField} placement="above" />
+		<p class="sr-only" aria-live="polite">
+			{replyTargetName ? m.thread_replying_to({ name: replyTargetName }) : ''}
+		</p>
+		{#if replyTargetName}
+			<div class="mb-1 flex items-center gap-2 text-sm text-on-surface-variant">
+				<button
+					type="button"
+					class="flex min-h-11 min-w-0 items-center gap-2 rounded-full state-layer-primary ps-2 pe-3"
+					aria-label={m.thread_show_reply_target({ name: replyTargetName })}
+					onmousedown={keepFieldFocused}
+					onclick={showReplyTarget}
+				>
+					<CornerUpLeft size={16} aria-hidden="true" class="shrink-0" />
+					<span class="min-w-0 truncate">{m.thread_replying_to({ name: replyTargetName })}</span>
+				</button>
 				<Button
 					variant="ghost"
 					size="icon"
-					aria-label={m.markdown_formatting_help_toggle()}
-					aria-expanded={isFormattingHelpOpen}
-					aria-controls={helpId}
+					class="ms-auto"
+					aria-label={m.thread_stop_replying_to({ name: replyTargetName })}
 					onmousedown={keepFieldFocused}
-					onclick={() => (isFormattingHelpOpen = !isFormattingHelpOpen)}
-					><CaseSensitive size={22} /></Button
+					onclick={clearReplyTarget}><X size={18} /></Button
 				>
+			</div>
+		{/if}
+		{#if errorMessage}
+			<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>
+		{/if}
+		<!-- One box holds the images, the field, and its buttons, so it reads as a single message. -->
+		<div
+			class="rounded-3xl border bg-surface-container has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary has-[textarea[aria-invalid=true]]:border-error"
+		>
+			<div class="max-h-[30vh] overflow-y-auto px-2 has-[fieldset]:pt-2">
+				<ComposerImagePicker bind:this={imagePicker} uploads={imageUploads} compact />
+			</div>
+			<div class="flex items-end gap-1 p-1">
 				<Button
 					variant="ghost"
 					size="icon"
@@ -233,23 +217,22 @@
 					bind:value={draft.bodyMarkdown}
 					rows="1"
 					placeholder={m.thread_reply_placeholder()}
-					class="min-h-11 flex-1 resize-none rounded-[22px] bg-surface-container px-4 py-2.5 text-base"
+					class="min-h-11 flex-1 resize-none border-0 bg-transparent px-1 py-2.5 text-base shadow-none outline-none focus:ring-0"
 					maxlength={REPLY_BODY_MAX_LENGTH}
 					aria-invalid={errorMessage ? 'true' : undefined}
-					aria-describedby={[isFormattingHelpOpen && helpId, errorMessage && errorId]
-						.filter(Boolean)
-						.join(' ') || undefined}></textarea>
+					aria-describedby={errorMessage ? errorId : undefined}></textarea>
 				<Button
-					variant="filled"
+					variant="ghost"
 					size="icon"
 					type="submit"
+					class="text-primary"
 					disabled={imageUploads.isSending}
 					aria-label={imageUploads.isSending ? m.composer_image_uploading() : m.thread_send_reply()}
 					onmousedown={keepFieldFocused}
 					onclick={(event) => (wasSendClickedByPointer = event.detail > 0)}
-					><ArrowUp size={22} /></Button
+					><SendHorizontal size={22} /></Button
 				>
 			</div>
 		</div>
-	</form>
-</div>
+	</div>
+</form>
