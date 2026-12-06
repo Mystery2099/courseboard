@@ -52,6 +52,14 @@ export interface ReplyBranch {
 	nestedReplies: ReplyResponse[];
 }
 
+export function replyIdsOf(replies: ReplyResponse[]): Set<string> {
+	return new Set(replies.map((reply) => reply.id));
+}
+
+export function indexRepliesById(replies: ReplyResponse[]): Map<string, ReplyResponse> {
+	return new Map(replies.map((reply) => [reply.id, reply]));
+}
+
 /**
  * Groups a reply list into top-level replies with their nested replies. Parents are collected
  * first: replies are ordered by ObjectId, and ids written by different server processes within one

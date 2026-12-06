@@ -15,6 +15,7 @@
 	import MarkdownBody from './MarkdownBody.svelte';
 	import ReactionBar from './ReactionBar.svelte';
 	import ReplyActionMenuButton from './ReplyActionMenuButton.svelte';
+	import { ReplyElement } from '#lib/client/content/ReplyElement.ts';
 
 	/** Shown as their own buttons on the card too, not only in the menu. */
 	const INLINE_ACTION_IDS = new Set(['reply', 'accept-answer']);
@@ -55,7 +56,7 @@
 
 <!-- A long press stands in for selecting text on phones, and Copy text covers that. -->
 <article
-	id="reply-{reply.id}"
+	id={ReplyElement.elementId(reply.id)}
 	tabindex="-1"
 	class={[
 		'rounded-2xl p-3 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-coarse:[&_a]:[-webkit-touch-callout:default]',
