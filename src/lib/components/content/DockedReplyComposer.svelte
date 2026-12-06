@@ -121,8 +121,16 @@
 		if (uploads.isSending) return;
 		const submittedDraft = draft;
 		const submittedTargetName = replyTargetName;
+		const sendToSubmittedTarget = onSubmit;
 		waitingUploads.push(uploads);
-		const result = await submitReply(submittedDraft, uploads, onSubmit).finally(
+		// Whether the reader stayed on this draft until it went out, before the send itself moves the
+		// bar back to the thread's draft.
+		let wasDraftKept = false;
+		const send = (bodyMarkdown: string, images: ImageAttachment[]) => {
+			wasDraftKept = draft === submittedDraft;
+			sendToSubmittedTarget(bodyMarkdown, images);
+		};
+		const result = await submitReply(submittedDraft, uploads, send).finally(
 			() => (waitingUploads = waitingUploads.filter((waiting) => waiting !== uploads))
 		);
 		// Sending a reply to someone moves the bar back to the thread's draft, so only a reply the bar
@@ -132,9 +140,9 @@
 			if (isSubmittedDraftShown) errorMessage = null;
 			// Send pressed from a keyboard keeps focus, or loses it to the page while Send is disabled
 			// for uploads; return it to the field. A tap leaves focus where it was, so a phone keyboard
-			// the reader closed stays closed.
+			// the reader closed stays closed, and a reader who moved to another draft keeps their place.
 			const focused = document.activeElement;
-			if (isKeyboardSend && focused !== bodyField) {
+			if (isKeyboardSend && wasDraftKept && focused !== bodyField) {
 				if (!focused || focused === document.body || form.contains(focused)) bodyField?.focus();
 			}
 			return;
