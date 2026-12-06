@@ -82,12 +82,12 @@
 </script>
 
 {#if isLatestReplyBelowView || isFocused || loadingJump === 'latest-reply'}
-	<!-- Fixed above the phone's reply bar or dock and the on-screen keyboard, but early in the tab order. -->
+	<!-- Fixed above the reply bar or phone dock and the on-screen keyboard, but early in the tab order. -->
 	<Button
 		bind:ref={button}
 		variant="tonal"
 		size="compact"
-		class="fixed end-4 bottom-[calc(var(--keyboard-inset,0px)+var(--docked-reply-composer-height,calc(7rem+env(safe-area-inset-bottom))))] z-20 shadow-raised desktop:end-8 desktop:bottom-8"
+		class="fixed end-4 bottom-[calc(var(--keyboard-inset,0px)+var(--docked-reply-composer-height,calc(7rem+env(safe-area-inset-bottom))))] z-20 shadow-raised desktop:end-8 desktop:bottom-[max(2rem,calc(var(--bottom-bar-clearance)+1rem))]"
 		aria-disabled={loadingJump !== null}
 		onfocus={() => (isFocused = true)}
 		onblur={() => (isFocused = false)}

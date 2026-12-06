@@ -94,6 +94,11 @@ export class ComposerImageUploads {
 		return this.images.some((image) => image.status === 'failed');
 	}
 
+	/** Whether a send waits on these images, or stopped on a failed upload and can be retried. */
+	get hasPendingSend(): boolean {
+		return this.isSending || (this.wasStoppedByFailure && this.images.length > 0);
+	}
+
 	get showsFailureNotice(): boolean {
 		return this.wasStoppedByFailure && this.hasFailures;
 	}
@@ -144,6 +149,8 @@ export class ComposerImageUploads {
 		if (!this.canRemove(image)) return;
 		this.images = this.images.filter((candidate) => candidate !== image);
 		this.skippedOverLimit = false;
+		// With nothing left of the stopped send, images added next are a new reply's.
+		if (this.images.length === 0) this.wasStoppedByFailure = false;
 		this.notifyRemoval();
 	}
 
@@ -151,6 +158,7 @@ export class ComposerImageUploads {
 		this.cancelWaiting();
 		this.images = [];
 		this.skippedOverLimit = false;
+		this.wasStoppedByFailure = false;
 	}
 
 	/** Checks every description, showing what is wrong, and returns whether all can be sent. */

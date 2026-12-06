@@ -364,7 +364,13 @@
 					<div class="mt-4">{@render courseActions()}</div>
 				</div>
 			</aside>
-			<main class="mx-auto max-w-3xl px-4 py-4 wide:mx-0 wide:min-w-0 wide:flex-1 wide:px-0">
+			<!-- A thread fills the screen's height, so its reply bar rests at the bottom of a short one. -->
+			<main
+				class={[
+					'mx-auto max-w-3xl px-4 py-4 wide:mx-0 wide:min-w-0 wide:flex-1 wide:px-0',
+					isReadingThread && 'desktop:flex desktop:min-h-dvh desktop:flex-col'
+				]}
+			>
 				{@render children()}
 			</main>
 		</div>

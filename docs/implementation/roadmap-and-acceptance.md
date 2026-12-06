@@ -43,7 +43,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 
 ## Stage 3: content safety and realtime
 
-- [x] Implement safe Markdown rendering, formatting help, and account-isolated local drafts without a toolbar or preview. *Rendering and formatting help are built with markdown-it. Drafts are kept in local storage per account for the reply bar, inline replies, and new posts.*
+- [x] Implement safe Markdown rendering and account-isolated local drafts without a toolbar or preview. *Rendering is built with markdown-it. Drafts are kept in local storage per account for the reply bar and new posts. The formatting help line was removed on December 6, 2026.*
 - [x] Implement two-image post attachments, server validation/processing, metadata stripping, authorized delivery, and atomic quota enforcement. *Questions, discussions, and replies; reviews and an admin view of image usage are deferred.*
 - [x] Let administrators assign course moderators who can lock and unlock threads in their assigned courses. *Checked through the page and API, including a refused lock in another course.*
 - [x] Implement removal reasons, restoration, audit records, live removal events, and active socket disconnection on suspension. *Built and checked locally. Reports, removing replies, and a moderator's course-scoped log are [delegated](delegated-work.md).*
