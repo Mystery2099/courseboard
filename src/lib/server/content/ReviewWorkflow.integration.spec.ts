@@ -49,13 +49,11 @@ it.skipIf(!testMongoDbUri)(
 			await database.collection('courses').insertMany([
 				{
 					_id: courseId,
-					spaceId: new ObjectId(),
 					institutionId: new ObjectId(),
 					normalizedCode: 'CISY8503'
 				},
 				{
 					_id: otherCourseId,
-					spaceId: new ObjectId(),
 					institutionId: new ObjectId(),
 					normalizedCode: 'CISY8504'
 				}

@@ -9,13 +9,11 @@ import {
 } from '#lib/contracts/CourseCatalogContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
-import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { formatCourseCode, normalizeCourseCode } from './Course.ts';
 import { courseRepository, type CourseRepository } from './CourseRepository.ts';
 import { institutionRepository, type InstitutionRepository } from './InstitutionRepository.ts';
 import { membershipRepository, type MembershipRepository } from './MembershipRepository.ts';
-import { spaceRepository, type SpaceRepository } from './SpaceRepository.ts';
 
 export interface NewCourse {
 	institutionId: ObjectId;
@@ -29,7 +27,7 @@ export interface CatalogEntryCreation {
 	created: boolean;
 }
 
-/** Institutions, courses, and their canonical spaces. Any admitted user can browse the catalog. */
+/** Institutions and courses. Any admitted user can browse the catalog. */
 export class CourseCatalogService {
 	private static readonly INSTITUTION_LIMIT = 200;
 	private static readonly COURSE_PAGE_SIZE = 25;
@@ -38,7 +36,6 @@ export class CourseCatalogService {
 	constructor(
 		private readonly institutions: InstitutionRepository,
 		private readonly courses: CourseRepository,
-		private readonly spaces: SpaceRepository,
 		private readonly memberships: MembershipRepository
 	) {}
 
@@ -69,9 +66,9 @@ export class CourseCatalogService {
 			pageSize + 1
 		);
 		const page = courses.slice(0, pageSize);
-		const followedSpaceIds = await this.memberships.findFollowedSpaceIds(
+		const followedCourseIds = await this.memberships.findFollowedCourseIds(
 			new ObjectId(user.id),
-			page.map((course) => course.spaceId)
+			page.map((course) => course._id)
 		);
 		return {
 			institution: { id: institution._id.toHexString(), name: institution.name },
@@ -79,7 +76,7 @@ export class CourseCatalogService {
 				id: course._id.toHexString(),
 				code: course.code,
 				title: course.title,
-				isFollowed: followedSpaceIds.has(course.spaceId.toHexString())
+				isFollowed: followedCourseIds.has(course._id.toHexString())
 			})),
 			nextCursor: courses.length > pageSize ? page[page.length - 1].normalizedCode : null
 		};
@@ -98,7 +95,7 @@ export class CourseCatalogService {
 
 		const [institution, isFollowed] = await Promise.all([
 			this.institutions.findById(course.institutionId),
-			this.memberships.exists(new ObjectId(user.id), course.spaceId)
+			this.memberships.exists(new ObjectId(user.id), course._id)
 		]);
 		if (!institution) return null;
 		return {
@@ -136,55 +133,26 @@ export class CourseCatalogService {
 		return this.institutions.insertIfAbsent(name, new Date());
 	}
 
-	/**
-	 * Creates the course and its canonical space in one transaction, so neither exists without the
-	 * other. An existing course with the same code at the institution is left unchanged.
-	 */
+	/** An existing course with the same code at the institution is left unchanged. */
 	async createCourse(
 		newCourse: NewCourse,
 		actor: ApplicationUser | null
 	): Promise<CatalogEntryCreation> {
 		AccessPolicy.requireAdministrator(actor);
-		const normalizedCode = normalizeCourseCode(newCourse.code);
 		await DatabaseIndexInitializer.ensureIndexes();
-		const session = mongoClientProvider.startSession();
-		try {
-			return await session.withTransaction(async () => {
-				const existingCourseId = await this.courses.findIdByCode(
-					newCourse.institutionId,
-					normalizedCode,
-					session
-				);
-				if (existingCourseId) return { id: existingCourseId, created: false };
-
-				const now = new Date();
-				const courseId = new ObjectId();
-				const spaceId = new ObjectId();
-				await this.spaces.insert({ _id: spaceId, courseId, createdAt: now }, session);
-				await this.courses.insert(
-					{
-						_id: courseId,
-						institutionId: newCourse.institutionId,
-						code: formatCourseCode(newCourse.code),
-						normalizedCode,
-						title: newCourse.title.trim(),
-						description: newCourse.description.trim(),
-						spaceId,
-						createdAt: now
-					},
-					session
-				);
-				return { id: courseId, created: true };
-			});
-		} finally {
-			await session.endSession();
-		}
+		return this.courses.insertIfAbsent({
+			institutionId: newCourse.institutionId,
+			code: formatCourseCode(newCourse.code),
+			normalizedCode: normalizeCourseCode(newCourse.code),
+			title: newCourse.title.trim(),
+			description: newCourse.description.trim(),
+			createdAt: new Date()
+		});
 	}
 }
 
 export const courseCatalogService = new CourseCatalogService(
 	institutionRepository,
 	courseRepository,
-	spaceRepository,
 	membershipRepository
 );

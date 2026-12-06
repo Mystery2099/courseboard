@@ -47,8 +47,7 @@ function createService() {
 		normalizedCode: 'CISY8503',
 		title: course.title,
 		institutionId: course.institutionId,
-		description: '',
-		spaceId: new ObjectId('000000000000000000000006')
+		description: ''
 	});
 	vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
 	vi.spyOn(entries, 'countByUser').mockResolvedValue(0);

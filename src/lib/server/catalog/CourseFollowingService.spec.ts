@@ -14,7 +14,6 @@ const student: ApplicationUser = {
 	profile: null
 };
 const courseId = '000000000000000000000002';
-const spaceId = new ObjectId('000000000000000000000003');
 
 function createService() {
 	const courses = new CourseRepository();
@@ -25,16 +24,15 @@ function createService() {
 afterEach(() => vi.restoreAllMocks());
 
 describe('course following service', () => {
-	it('follows the course space for the acting user only', async () => {
+	it('follows the course for the acting user only', async () => {
 		const { service, courses, memberships } = createService();
 		vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
-		vi.spyOn(courses, 'findSpaceId').mockResolvedValue(spaceId);
+		vi.spyOn(courses, 'exists').mockResolvedValue(true);
 		const insert = vi.spyOn(memberships, 'insertIfAbsent').mockResolvedValue();
 
 		expect(await service.followCourse(courseId, student)).toEqual({ isFollowed: true });
 		expect(insert).toHaveBeenCalledWith(
 			new ObjectId(student.id),
-			spaceId,
 			new ObjectId(courseId),
 			expect.any(Date)
 		);
@@ -44,7 +42,7 @@ describe('course following service', () => {
 		'reports an unknown or malformed course without writing: %s',
 		async (unknownCourseId) => {
 			const { service, courses, memberships } = createService();
-			vi.spyOn(courses, 'findSpaceId').mockResolvedValue(null);
+			vi.spyOn(courses, 'exists').mockResolvedValue(false);
 			const insert = vi.spyOn(memberships, 'insertIfAbsent');
 
 			expect(await service.followCourse(unknownCourseId, student)).toBeNull();
@@ -56,13 +54,13 @@ describe('course following service', () => {
 		'rejects accounts without active admission before accessing persistence: %j',
 		async (actor) => {
 			const { service, courses, memberships } = createService();
-			const findSpaceId = vi.spyOn(courses, 'findSpaceId');
+			const findCourse = vi.spyOn(courses, 'exists');
 			const findFollowedCourses = vi.spyOn(memberships, 'findFollowedCourses');
 
 			await expect(service.followCourse(courseId, actor)).rejects.toThrow();
 			await expect(service.unfollowCourse(courseId, actor)).rejects.toThrow();
 			await expect(service.listFollowedCourses(actor)).rejects.toThrow();
-			expect(findSpaceId).not.toHaveBeenCalled();
+			expect(findCourse).not.toHaveBeenCalled();
 			expect(findFollowedCourses).not.toHaveBeenCalled();
 		}
 	);

@@ -35,8 +35,7 @@ export class CourseSubscriptionService {
 			throw error;
 		}
 		const { courseId } = parsedRequest.data;
-		const spaceId = await this.courses.findSpaceId(new ObjectId(courseId));
-		return spaceId
+		return (await this.courses.exists(new ObjectId(courseId)))
 			? { kind: 'allowed', courseId }
 			: { kind: 'refused', reason: 'course-not-found' };
 	}

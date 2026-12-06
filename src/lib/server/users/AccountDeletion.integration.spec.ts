@@ -59,14 +59,13 @@ it.skipIf(!testMongoDbUri)(
 			const author = createUser('sam_r', 'member');
 			const reader = createUser('ana_l', 'member');
 			const authorId = new ObjectId(author.id);
-			const course = { courseId: new ObjectId(), spaceId: new ObjectId() };
+			const course = { courseId: new ObjectId() };
 			const courseIdText = course.courseId.toHexString();
 			const invitationId = new ObjectId();
 			const now = new Date();
 			await database.collection('courses').insertOne({
 				_id: course.courseId,
 				code: 'CISY 8503',
-				spaceId: course.spaceId,
 				institutionId: new ObjectId()
 			});
 			await database.collection('users').insertMany(

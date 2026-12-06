@@ -44,7 +44,7 @@ it.skipIf(!testMongoDbUri)(
 			const courseId = new ObjectId();
 			await database
 				.collection('courses')
-				.insertOne({ _id: courseId, spaceId: new ObjectId(), institutionId: new ObjectId() });
+				.insertOne({ _id: courseId, institutionId: new ObjectId() });
 			await database.collection('users').insertMany(
 				[firstUser, secondUser].map((user) => ({
 					_id: new ObjectId(user.id),

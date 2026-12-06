@@ -46,22 +46,21 @@ Candidate model from the [MongoDB model](mongodb-model.md). `ACADEMIC_HISTORY` i
 ```mermaid
 erDiagram
     INSTITUTIONS ||--o{ COURSES : offers
-    COURSES ||--|| SPACES : "has one canonical"
     USERS }o--|| INSTITUTIONS : "primary institution"
     USERS ||--o{ ACADEMIC_HISTORY : records
     COURSES ||--o{ ACADEMIC_HISTORY : "recorded for"
     USERS ||--o{ MEMBERSHIPS : follows
-    SPACES ||--o{ MEMBERSHIPS : "followed through"
-    SPACES ||--o{ POSTS : contains
+    COURSES ||--o{ MEMBERSHIPS : "followed through"
+    COURSES ||--o{ POSTS : contains
     USERS ||--o{ POSTS : authors
     POSTS ||--o{ REPLIES : has
     REPLIES |o--o{ REPLIES : "one level of nesting"
     POSTS ||--o{ IMAGES : "up to two"
     REPLIES ||--o{ IMAGES : "up to two"
     USERS ||--o{ REPORTS : files
-    SPACES ||--o{ REPORTS : "scoped to"
+    COURSES ||--o{ REPORTS : "scoped to"
     USERS ||--o{ MODERATOR_ASSIGNMENTS : holds
-    SPACES ||--o{ MODERATOR_ASSIGNMENTS : "moderated by"
+    COURSES ||--o{ MODERATOR_ASSIGNMENTS : "moderated by"
     USERS ||--o| INVITATIONS : redeems
 
     USERS {
@@ -92,7 +91,6 @@ erDiagram
     }
     POSTS {
         ObjectId _id PK
-        ObjectId spaceId FK
         ObjectId courseId FK
         ObjectId authorId FK
         string kind "question, discussion, review"
@@ -123,7 +121,7 @@ erDiagram
     }
 ```
 
-Collections not drawn: `institutions`, `spaces`, `memberships`, `reports`, and `moderatorAssignments` are small and shown only as relationships. `moderationActions` (audit log) and `profanityTerms` don't relate to content by key.
+Collections not drawn: `institutions`, `memberships`, `reports`, and `moderatorAssignments` are small and shown only as relationships. `moderationActions` (audit log) and `profanityTerms` don't relate to content by key.
 
 ## Every request passes the same checks
 
@@ -135,7 +133,7 @@ flowchart TD
     session{"Valid Clerk session?"}
     profile{"Admitted application user<br/>linked by clerkUserId?"}
     suspended{"Suspended?"}
-    permission{"Allowed for this resource?<br/>owner, space moderator, or admin"}
+    permission{"Allowed for this resource?<br/>owner, course moderator, or admin"}
     projection["Query with a narrow projection<br/>that returns only permitted fields"]
     signIn["Redirect to sign-in<br/>or 401"]
     invite["Show the invitation screen"]

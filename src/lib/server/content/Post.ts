@@ -21,13 +21,11 @@ export const READABLE_POST_FILTER: Filter<PostDocument> = {
 };
 
 /**
- * A question, discussion, or review in a course space. Replies live in their own collection, because a
+ * A question, discussion, or review in a course. Replies live in their own collection, because a
  * thread's replies are unbounded and paged; the post keeps only their count and the accepted one.
  */
 export interface PostDocument {
 	_id: ObjectId;
-	spaceId: ObjectId;
-	/** Copied from the space, so links and course queries don't need a join. */
 	courseId: ObjectId;
 	kind: PostKind;
 	authorId: ObjectId;
@@ -113,7 +111,7 @@ export interface PostPagePosition {
 }
 
 export interface PostPageCriteria {
-	spaceId: ObjectId;
+	courseId: ObjectId;
 	kinds: readonly PostKind[];
 	orderedBy: PostOrderField;
 	onlyWithoutReplies: boolean;

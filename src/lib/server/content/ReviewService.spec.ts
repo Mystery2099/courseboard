@@ -25,7 +25,6 @@ const author: ApplicationUser = {
 	}
 };
 const courseId = new ObjectId('000000000000000000000002');
-const spaceId = new ObjectId('000000000000000000000003');
 const entryId = new ObjectId('000000000000000000000004');
 const postId = new ObjectId('000000000000000000000005');
 const attempt = {
@@ -63,7 +62,7 @@ function createService() {
 	const assignments = new ModeratorAssignmentRepository();
 	vi.spyOn(assignments, 'isAssigned').mockResolvedValue(false);
 	vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
-	vi.spyOn(courses, 'findSpaceId').mockResolvedValue(spaceId);
+	vi.spyOn(courses, 'exists').mockResolvedValue(true);
 	vi.spyOn(reviews, 'findByAuthor').mockResolvedValue(null);
 	vi.spyOn(histories, 'findReviewAttempt').mockResolvedValue(attempt);
 	vi.spyOn(posts, 'insert').mockResolvedValue();
@@ -298,7 +297,7 @@ describe('review service', () => {
 				profile: null
 			})
 		).rejects.toMatchObject({ code: 'onboarding-required' });
-		vi.spyOn(courses, 'findSpaceId').mockResolvedValue(null);
+		vi.spyOn(courses, 'exists').mockResolvedValue(false);
 		expect(
 			await service.createReview(courseId.toHexString(), createReviewSchema.parse(request), author)
 		).toEqual({

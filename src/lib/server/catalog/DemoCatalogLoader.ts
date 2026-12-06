@@ -5,8 +5,8 @@ import { courseCatalogService, type CourseCatalogService } from './CourseCatalog
 import { DEMO_CATALOG } from './DemoCatalogData.ts';
 
 /**
- * Loads the fictional demo catalog through the regular catalog service, so seeded courses get their
- * spaces exactly like any other course. Safe to repeat: existing entries are left unchanged. It is
+ * Loads the fictional demo catalog through the regular catalog service, so seeded courses are created
+ * exactly like any other course. Safe to repeat: existing entries are left unchanged. It is
  * an administrator action rather than a script because the hosting plan offers no shell.
  */
 export class DemoCatalogLoader {

@@ -38,7 +38,6 @@ const otherStudent: ApplicationUser = { ...asker, id: '000000000000000000000002'
 const administrator: ApplicationUser = { ...otherStudent, role: 'administrator' };
 const moderator: ApplicationUser = { ...asker, id: '000000000000000000000007' };
 const courseId = new ObjectId('000000000000000000000003');
-const spaceId = new ObjectId('000000000000000000000004');
 const postId = new ObjectId('000000000000000000000005');
 const replyId = new ObjectId('000000000000000000000006');
 const question: PostDetail = {
@@ -83,7 +82,7 @@ function createService(storedPost: PostDetail | null = question) {
 	const replies = new ReplyRepository();
 	const reviews = new ReviewRepository();
 	const courses = new CourseRepository();
-	vi.spyOn(courses, 'findSpaceId').mockResolvedValue(spaceId);
+	vi.spyOn(courses, 'exists').mockResolvedValue(true);
 	vi.spyOn(posts, 'findById').mockResolvedValue(storedPost);
 	vi.spyOn(posts, 'findReadableById').mockResolvedValue(storedPost);
 	const assignments = new ModeratorAssignmentRepository();
@@ -138,7 +137,6 @@ describe('post service', () => {
 		expect(result.kind).toBe('created');
 		expect(insert).toHaveBeenCalledWith(
 			expect.objectContaining({
-				spaceId,
 				courseId,
 				authorId: new ObjectId(asker.id),
 				title: 'Which lab comes first?',
@@ -188,7 +186,7 @@ describe('post service', () => {
 
 		expect(findPage).toHaveBeenCalledWith(
 			{
-				spaceId,
+				courseId,
 				kinds: ['question'],
 				orderedBy: 'createdAt',
 				onlyWithoutReplies: true,

@@ -76,7 +76,7 @@ export class PostService {
 	): Promise<PostListResponse | null> {
 		AccessPolicy.requireAdmittedUser(actor);
 		const { kind, filter, workload, wouldTakeAgain, after } = query;
-		const course = await this.findCourseSpace(courseId);
+		const course = await this.findCourse(courseId);
 		if (!course) return null;
 		if (kind === 'review') {
 			// The schema allows `unanswered` only with questions.
@@ -94,7 +94,7 @@ export class PostService {
 		const pageSize = PostService.PAGE_SIZE;
 		const posts = await this.posts.findPage(
 			{
-				spaceId: course.spaceId,
+				courseId: course.courseId,
 				kinds: kind ? [kind] : POST_KINDS,
 				orderedBy,
 				onlyWithoutReplies: filter === 'unanswered',
@@ -119,7 +119,7 @@ export class PostService {
 		actor: ApplicationUser | null
 	): Promise<PostCreationResult> {
 		const author = AccessPolicy.requireOnboardedUser(actor);
-		const course = await this.findCourseSpace(courseId);
+		const course = await this.findCourse(courseId);
 		if (!course) return { kind: 'course-not-found' };
 		// Read before the insert, so a failed lookup can't fail a saved post and invite a duplicate retry.
 		const authorCanModerate = await this.moderation.canModerate(author, course.courseId);
@@ -128,7 +128,6 @@ export class PostService {
 		const now = new Date();
 		const post: PostDocument = {
 			_id: new ObjectId(),
-			spaceId: course.spaceId,
 			courseId: course.courseId,
 			kind: request.kind,
 			authorId: new ObjectId(author.id),
@@ -423,14 +422,11 @@ export class PostService {
 		return parsedPostId.success ? this.posts.findById(new ObjectId(parsedPostId.data)) : null;
 	}
 
-	private async findCourseSpace(
-		courseId: string
-	): Promise<{ courseId: ObjectId; spaceId: ObjectId } | null> {
+	private async findCourse(courseId: string): Promise<{ courseId: ObjectId } | null> {
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return null;
 		const courseObjectId = new ObjectId(parsedCourseId.data);
-		const spaceId = await this.courses.findSpaceId(courseObjectId);
-		return spaceId ? { courseId: courseObjectId, spaceId } : null;
+		return (await this.courses.exists(courseObjectId)) ? { courseId: courseObjectId } : null;
 	}
 
 	private static toPagePosition(cursor: string): PostPagePosition {

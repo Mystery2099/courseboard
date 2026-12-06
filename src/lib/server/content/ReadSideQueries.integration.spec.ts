@@ -64,7 +64,6 @@ it.skipIf(!testMongoDbUri)(
 			const owner = createUser('profile_owner');
 			const otherStudent = createUser('other_student');
 			const courseId = new ObjectId();
-			const spaceId = new ObjectId();
 			await database.collection('users').insertMany(
 				[owner, otherStudent].map((user) => ({
 					_id: new ObjectId(user.id),
@@ -75,7 +74,7 @@ it.skipIf(!testMongoDbUri)(
 			);
 			await database
 				.collection('courses')
-				.insertOne({ _id: courseId, spaceId, code: 'CISY 8503', normalizedCode: 'CISY8503' });
+				.insertOne({ _id: courseId, code: 'CISY 8503', normalizedCode: 'CISY8503' });
 
 			// Reviews share timestamps in pairs so the id tie-breaker is exercised too.
 			const start = Date.UTC(2026, 10, 1);
@@ -83,7 +82,6 @@ it.skipIf(!testMongoDbUri)(
 				const createdAt = new Date(start + Math.floor(index / 2) * 60_000);
 				return {
 					_id: new ObjectId(),
-					spaceId,
 					courseId,
 					kind: 'review',
 					authorId: new ObjectId(),
