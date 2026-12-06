@@ -49,7 +49,11 @@
 	const errorId = `${fieldId}-error`;
 	let errorMessage = $state<string | null>(null);
 	/** Replies the bar moved on from whose images then failed to upload, until it shows each again. */
-	let unsentElsewhere = $state<{ draft: ComposerDraft; replyTargetName: string | null }[]>([]);
+	let unsentElsewhere = $state<
+		{ draft: ComposerDraft; uploads: ComposerImageUploads; replyTargetName: string | null }[]
+	>([]);
+	/** Retried, removed, or cleared for another account, a failed upload no longer needs its notice. */
+	const failedElsewhere = $derived(unsentElsewhere.filter((reply) => reply.uploads.hasFailures));
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 	let barHeight = $state(64);
@@ -154,7 +158,7 @@
 			if (uploads.hasFailures) {
 				unsentElsewhere = [
 					...unsentElsewhere.filter((reply) => reply.draft !== submittedDraft),
-					{ draft: submittedDraft, replyTargetName: submittedTargetName }
+					{ draft: submittedDraft, uploads, replyTargetName: submittedTargetName }
 				];
 			}
 			return;
@@ -230,7 +234,7 @@
 				>
 			</div>
 		{/if}
-		{#each unsentElsewhere as reply (reply.draft)}
+		{#each failedElsewhere as reply (reply.draft)}
 			<p class="mb-2 px-2 text-sm text-error" role="alert">
 				{reply.replyTargetName
 					? m.thread_reply_to_someone_not_sent({ name: reply.replyTargetName })
