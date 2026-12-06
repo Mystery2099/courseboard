@@ -4,6 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LinkPreview } from '#lib/markdown/LinkPreviewResolver.ts';
+	import { focusOnMount } from '#lib/client/focus/FocusOnMount.ts';
 
 	let { preview }: { preview: LinkPreview } = $props();
 
@@ -14,10 +15,6 @@
 	let hasBeenShownAgain = $state(false);
 	let hasThumbnailFailedToLoad = $state(false);
 	let isYoutubePlayerOpen = $state(false);
-
-	function focusOnMount(element: HTMLElement) {
-		element.focus();
-	}
 
 	/**
 	 * Calls `onFailure` when the media fails, including before hydration: the server-rendered inline
@@ -41,7 +38,7 @@
 
 {#if isHiddenByReader}
 	<Button
-		{@attach focusOnMount}
+		{@attach focusOnMount()}
 		variant="text"
 		size="compact"
 		onclick={() => {
@@ -74,9 +71,7 @@
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			<button
-				{@attach (element) => {
-					if (hasBeenShownAgain) element.focus();
-				}}
+				{@attach focusOnMount(hasBeenShownAgain)}
 				type="button"
 				class="absolute top-2 right-2 flex size-9 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
 				aria-label={m.link_preview_hide_image()}
@@ -100,7 +95,7 @@
 			<div class="aspect-video min-h-50 w-120 max-w-full">
 				{#if isYoutubePlayerOpen}
 					<iframe
-						{@attach focusOnMount}
+						{@attach focusOnMount()}
 						class="size-full"
 						src={preview.playerUrl}
 						title={preview.linkText ?? m.link_preview_youtube_player()}

@@ -5,6 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { mentionQueryKeys } from '#lib/client/content/MentionApiClient.ts';
+	import { ReplyElement } from '#lib/client/content/ReplyElement.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
 	import { getRealtimeConnectionAccessor } from '#lib/client/realtime/RealtimeConnectionContext.ts';
 	import type { MentionCreatedEvent } from '#lib/contracts/RealtimeContract.ts';
@@ -41,7 +42,7 @@
 				href="{resolve(THREAD_ROUTE_IDS[latestMention.postKind], {
 					courseId: latestMention.courseId,
 					postId: latestMention.postId
-				})}{latestMention.replyId ? `#reply-${latestMention.replyId}` : ''}"
+				})}{latestMention.replyId ? `#${ReplyElement.elementId(latestMention.replyId)}` : ''}"
 				class="min-h-11 content-center rounded-full px-3 text-sm font-semibold underline underline-offset-2"
 				onclick={() => (latestMention = null)}>{m.mention_notice_open()}</a
 			>

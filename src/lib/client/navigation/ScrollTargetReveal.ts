@@ -1,3 +1,5 @@
+import { VisibleViewport } from './VisibleViewport.ts';
+
 /** Matches the fade in `layout.css`. */
 const HIGHLIGHT_DURATION_MS = 2000;
 const HIGHLIGHT_ATTRIBUTE = 'data-scroll-highlight';
@@ -19,10 +21,9 @@ export class ScrollTargetReveal {
 	 */
 	static reveal(element: HTMLElement, { moveFocus }: { moveFocus: boolean }): void {
 		if (moveFocus) element.focus({ preventScroll: true });
-		const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
 		// A tall element is shown from its start, rather than centered with its start cut off.
 		element.scrollIntoView({
-			block: element.offsetHeight > visibleHeight / 2 ? 'start' : 'center',
+			block: element.offsetHeight > VisibleViewport.height() / 2 ? 'start' : 'center',
 			behavior: ScrollTargetReveal.scrollBehavior()
 		});
 		ScrollTargetReveal.highlight(element);

@@ -5,10 +5,9 @@
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
 	import type { ComposerDraft } from '#lib/client/content/ComposerDrafts.svelte.ts';
-	import { submitReply } from '#lib/client/content/ReplySubmission.ts';
+	import { focusReplySubmissionProblem, submitReply } from '#lib/client/content/ReplySubmission.ts';
 	import type { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
-	import { focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
 	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 	import ImagePlus from 'lucide-svelte/icons/image-plus';
 	import ComposerImagePicker from './ComposerImagePicker.svelte';
@@ -62,8 +61,7 @@
 			() => (isWaitingForUploads = false)
 		);
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
-		if (result.kind === 'invalid-body') bodyField?.focus();
-		if (result.kind === 'invalid-images') void focusFirstInvalidField(form);
+		focusReplySubmissionProblem(result, bodyField, form);
 	}
 </script>
 

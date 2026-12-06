@@ -7,6 +7,7 @@
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { PostApiClient } from '#lib/client/content/PostApiClient.ts';
 	import type { PostKind } from '#lib/contracts/PostContract.ts';
+	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
 
 	let {
 		postId,
@@ -46,12 +47,7 @@
 		class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
 		aria-disabled={deleteMutation.isPending}>{m.removed_post_delete()}</AlertDialog.Trigger
 	>
-	<AlertDialog.Content
-		onOpenAutoFocus={(event) => {
-			event.preventDefault();
-			keepButton?.focus();
-		}}
-	>
+	<AlertDialog.Content onOpenAutoFocus={focusWhenDialogOpens(() => keepButton)}>
 		<AlertDialog.Header>
 			<AlertDialog.Title
 				>{kind === 'review'

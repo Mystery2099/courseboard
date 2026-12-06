@@ -15,6 +15,7 @@
 		formatReplyCount
 	} from '#lib/client/content/PostPresentation.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
+	import { ReplyElement } from '#lib/client/content/ReplyElement.ts';
 	import {
 		PROFILE_ACTIVITY_TYPES,
 		type ProfileActivityPageResponse,
@@ -124,7 +125,7 @@
 								href="{resolve(THREAD_ROUTE_IDS[reply.postKind], {
 									courseId: reply.course.id,
 									postId: reply.postId
-								})}#reply-{reply.id}"
+								})}#{ReplyElement.elementId(reply.id)}"
 								class="block list-row px-4 py-3 [--state-base:var(--surface)]"
 							>
 								<span class="block text-sm text-on-surface-variant">

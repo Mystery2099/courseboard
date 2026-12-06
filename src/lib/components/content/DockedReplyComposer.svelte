@@ -11,11 +11,11 @@
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
 	import { stayAboveOnScreenKeyboard } from '#lib/client/navigation/OnScreenKeyboardInset.ts';
 	import { getPhoneDock } from '#lib/client/navigation/PhoneDock.svelte.ts';
+	import { VisibleViewport } from '#lib/client/navigation/VisibleViewport.ts';
 	import type { ComposerDraft } from '#lib/client/content/ComposerDrafts.svelte.ts';
-	import { submitReply } from '#lib/client/content/ReplySubmission.ts';
+	import { focusReplySubmissionProblem, submitReply } from '#lib/client/content/ReplySubmission.ts';
 	import type { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
 	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
-	import { focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
 	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 	import ComposerImagePicker from './ComposerImagePicker.svelte';
 	import MentionSuggestions from './MentionSuggestions.svelte';
@@ -71,10 +71,9 @@
 	/** Grows with each line typed, like a messaging app, until it scrolls inside its own frame. */
 	function fitFieldHeight() {
 		if (!bodyField) return;
-		const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
 		const maximumHeight = Math.min(
 			MAXIMUM_FIELD_HEIGHT_PX,
-			visibleHeight * MAXIMUM_FIELD_HEIGHT_SHARE
+			VisibleViewport.height() * MAXIMUM_FIELD_HEIGHT_SHARE
 		);
 		bodyField.style.height = 'auto';
 		bodyField.style.height = `${Math.min(bodyField.scrollHeight, maximumHeight)}px`;
@@ -99,12 +98,7 @@
 	});
 
 	// A keyboard opening or the phone turning changes the visible height, and with it the cap.
-	$effect(() => {
-		const viewport = window.visualViewport;
-		if (!viewport) return;
-		viewport.addEventListener('resize', fitFieldHeight, { passive: true });
-		return () => viewport.removeEventListener('resize', fitFieldHeight);
-	});
+	$effect(() => VisibleViewport.onResize(fitFieldHeight));
 
 	// Scrolling stops short of the bar, whatever its height, instead of the dock's.
 	$effect(() => {
@@ -125,8 +119,7 @@
 			() => (isWaitingForUploads = false)
 		);
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
-		if (result.kind === 'invalid-body') bodyField?.focus();
-		if (result.kind === 'invalid-images') void focusFirstInvalidField(form);
+		focusReplySubmissionProblem(result, bodyField, form);
 		if (result.kind !== 'sent') return;
 		// Send pressed from a keyboard keeps focus; return it to the field. A tap leaves focus where
 		// it was, so a phone keyboard the reader closed stays closed.
