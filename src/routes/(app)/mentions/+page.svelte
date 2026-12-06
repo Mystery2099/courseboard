@@ -6,6 +6,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { MentionApiClient, mentionQueryKeys } from '#lib/client/content/MentionApiClient.ts';
 	import { formatAuthorName, formatRelativeTime } from '#lib/client/content/PostPresentation.ts';
+	import { ReplyElement } from '#lib/client/content/ReplyElement.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
 	import type { PageProps } from './$types';
 
@@ -57,7 +58,7 @@
 						href="{resolve(THREAD_ROUTE_IDS[mention.postKind], {
 							courseId: mention.courseId,
 							postId: mention.postId
-						})}{mention.replyId ? `#reply-${mention.replyId}` : ''}"
+						})}{mention.replyId ? `#${ReplyElement.elementId(mention.replyId)}` : ''}"
 						class="block list-row px-4 py-3 [--state-base:var(--surface)]"
 					>
 						<span class="flex flex-wrap items-center gap-2 text-sm text-on-surface-variant">

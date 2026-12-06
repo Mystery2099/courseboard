@@ -30,6 +30,7 @@
 		type UpdateHistoryEntryRequest
 	} from '#lib/contracts/AcademicHistoryContract.ts';
 	import CoursePicker from './CoursePicker.svelte';
+	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
 
 	let {
 		editedEntry,
@@ -343,12 +344,7 @@
 				<AlertDialog.Trigger type="button" class={buttonVariants({ variant: 'destructive-text' })}
 					>{m.history_form_delete_entry()}</AlertDialog.Trigger
 				>
-				<AlertDialog.Content
-					onOpenAutoFocus={(event) => {
-						event.preventDefault();
-						keepEntryButton?.focus();
-					}}
-				>
+				<AlertDialog.Content onOpenAutoFocus={focusWhenDialogOpens(() => keepEntryButton)}>
 					<AlertDialog.Header>
 						<AlertDialog.Title>{m.history_form_delete_confirm()}</AlertDialog.Title>
 					</AlertDialog.Header>

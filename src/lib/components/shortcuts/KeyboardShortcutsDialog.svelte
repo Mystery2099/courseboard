@@ -14,6 +14,7 @@
 		KEYBOARD_SHORTCUT_SECTIONS,
 		KEYBOARD_SHORTCUT_SECTION_LABELS
 	} from '#lib/client/hotkeys/KeyboardShortcuts.ts';
+	import { DialogFocusReturn } from '#lib/client/focus/DialogFocusReturn.svelte.ts';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -41,18 +42,7 @@
 	);
 
 	// Opened from the keyboard, there is no trigger for Bits UI to return focus to.
-	let returnFocusTo: HTMLElement | null = null;
-	$effect.pre(() => {
-		if (open && document.activeElement instanceof HTMLElement) {
-			returnFocusTo = document.activeElement;
-		}
-	});
-
-	function restoreFocus(event: Event) {
-		if (!returnFocusTo?.isConnected) return;
-		event.preventDefault();
-		returnFocusTo.focus();
-	}
+	const focusReturn = new DialogFocusReturn(() => open);
 
 	function describeKeys(hotkey: Hotkey): string {
 		return formatForDisplay(hotkey, { useSymbols: false });
@@ -61,7 +51,7 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Content
-		onCloseAutoFocus={restoreFocus}
+		onCloseAutoFocus={focusReturn.restore}
 		class="max-h-[90dvh] overflow-y-auto tablet:max-w-md"
 	>
 		<Dialog.Header class="pr-10">

@@ -7,6 +7,7 @@
 	import { useClerkContext } from 'svelte-clerk';
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { AccountApiClient } from '#lib/client/profile/AccountApiClient.ts';
+	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
 
 	let { rowClass }: { rowClass: string } = $props();
 
@@ -53,10 +54,7 @@
 		</span>
 	</AlertDialog.Trigger>
 	<AlertDialog.Content
-		onOpenAutoFocus={(event) => {
-			event.preventDefault();
-			keepButton?.focus();
-		}}
+		onOpenAutoFocus={focusWhenDialogOpens(() => keepButton)}
 		onCloseAutoFocus={(event) => {
 			if (!isDeletionConfirmed) return;
 			isDeletionConfirmed = false;

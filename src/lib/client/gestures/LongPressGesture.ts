@@ -1,4 +1,5 @@
 import type { Attachment } from 'svelte/attachments';
+import { SecondTouchWatcher } from './SecondTouchWatcher.ts';
 
 const LONG_PRESS_DELAY_MILLISECONDS = 500;
 const MOVEMENT_TOLERANCE_PIXELS = 10;
@@ -19,16 +20,12 @@ export function longPress(onLongPress: (element: HTMLElement) => void): Attachme
 		let startY = 0;
 		let hasFired = false;
 		let firedPressEndedAt = 0;
+		const secondTouchWatcher = new SecondTouchWatcher(cancelPress);
 
 		function cancelPress() {
 			clearTimeout(pressTimer);
 			pressTimer = undefined;
-			document.removeEventListener('pointerdown', cancelOnSecondFinger, true);
-		}
-
-		// A second finger anywhere on the page means a pinch, not a press.
-		function cancelOnSecondFinger(event: PointerEvent) {
-			if (event.pointerType === 'touch' && event.pointerId !== pressPointerId) cancelPress();
+			secondTouchWatcher.stop();
 		}
 
 		function startPress(event: PointerEvent) {
@@ -39,7 +36,7 @@ export function longPress(onLongPress: (element: HTMLElement) => void): Attachme
 			pressPointerId = event.pointerId;
 			startX = event.clientX;
 			startY = event.clientY;
-			document.addEventListener('pointerdown', cancelOnSecondFinger, true);
+			secondTouchWatcher.start(event.pointerId);
 			pressTimer = setTimeout(() => {
 				cancelPress();
 				hasFired = true;

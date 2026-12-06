@@ -6,6 +6,7 @@
 	import { createMutation } from '@tanstack/svelte-query';
 	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { AccountSuspensionApiClient } from '#lib/client/profile/AccountSuspensionApiClient.ts';
+	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
 
 	/** Shown to administrators on a member's profile only. */
 	let {
@@ -51,12 +52,7 @@
 				aria-disabled={suspensionMutation.isPending}
 				>{m.person_suspend_account()}</AlertDialog.Trigger
 			>
-			<AlertDialog.Content
-				onOpenAutoFocus={(event) => {
-					event.preventDefault();
-					cancelButton?.focus();
-				}}
-			>
+			<AlertDialog.Content onOpenAutoFocus={focusWhenDialogOpens(() => cancelButton)}>
 				<AlertDialog.Header>
 					<AlertDialog.Title>{m.person_suspend_confirm({ displayName })}</AlertDialog.Title>
 					<AlertDialog.Description>{m.person_suspend_explanation()}</AlertDialog.Description>

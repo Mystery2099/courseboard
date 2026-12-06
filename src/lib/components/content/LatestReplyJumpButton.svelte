@@ -6,6 +6,7 @@
 	import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
 	import type { ReplyJump } from '#lib/client/content/ReplyJumpNavigator.svelte.ts';
 	import { ScrollTargetReveal } from '#lib/client/navigation/ScrollTargetReveal.ts';
+	import { VisibleViewport } from '#lib/client/navigation/VisibleViewport.ts';
 
 	let {
 		latestReply,
@@ -37,12 +38,9 @@
 				`${window.innerHeight - shownButton.getBoundingClientRect().top + 8}px`
 			);
 		updateClearance();
-		const pageResizeObserver = new ResizeObserver(updateClearance);
-		pageResizeObserver.observe(document.body);
-		window.visualViewport?.addEventListener('resize', updateClearance, { passive: true });
+		const stopLayoutListener = VisibleViewport.onLayoutChange(updateClearance);
 		return () => {
-			pageResizeObserver.disconnect();
-			window.visualViewport?.removeEventListener('resize', updateClearance);
+			stopLayoutListener();
 			root.style.removeProperty('--latest-reply-jump-clearance');
 		};
 	});
@@ -71,17 +69,14 @@
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(updateLatestReplyVisibility);
 		};
-		const pageResizeObserver = new ResizeObserver(scheduleUpdate);
-		pageResizeObserver.observe(document.body);
+		const stopLayoutListener = VisibleViewport.onLayoutChange(scheduleUpdate);
 		window.addEventListener('scroll', scheduleUpdate, { passive: true });
 		window.addEventListener('resize', scheduleUpdate, { passive: true });
-		window.visualViewport?.addEventListener('resize', scheduleUpdate, { passive: true });
 		return () => {
 			cancelAnimationFrame(frame);
-			pageResizeObserver.disconnect();
+			stopLayoutListener();
 			window.removeEventListener('scroll', scheduleUpdate);
 			window.removeEventListener('resize', scheduleUpdate);
-			window.visualViewport?.removeEventListener('resize', scheduleUpdate);
 		};
 	});
 </script>

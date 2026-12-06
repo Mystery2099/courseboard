@@ -23,6 +23,7 @@
 	import ReviewFacts from './ReviewFacts.svelte';
 	import ReviewForm from './ReviewForm.svelte';
 	import ThreadKindBadge from './ThreadKindBadge.svelte';
+	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
 
 	let {
 		post,
@@ -183,10 +184,7 @@
 					<!-- The reasons make it taller than a small phone, so it scrolls within the screen. -->
 					<AlertDialog.Content
 						class="max-h-[calc(100dvh-2rem)] overflow-y-auto"
-						onOpenAutoFocus={(event) => {
-							event.preventDefault();
-							keepPostButton?.focus();
-						}}
+						onOpenAutoFocus={focusWhenDialogOpens(() => keepPostButton)}
 					>
 						<AlertDialog.Header>
 							<AlertDialog.Title>{m.thread_remove_post_confirm()}</AlertDialog.Title>
@@ -250,12 +248,7 @@
 						class={buttonVariants({ variant: 'destructive-text', size: 'compact' })}
 						aria-disabled={isDeletePending}>{m.thread_delete_post()}</AlertDialog.Trigger
 					>
-					<AlertDialog.Content
-						onOpenAutoFocus={(event) => {
-							event.preventDefault();
-							keepOwnPostButton?.focus();
-						}}
-					>
+					<AlertDialog.Content onOpenAutoFocus={focusWhenDialogOpens(() => keepOwnPostButton)}>
 						<AlertDialog.Header>
 							<AlertDialog.Title>{m.thread_delete_post_confirm()}</AlertDialog.Title>
 							<AlertDialog.Description

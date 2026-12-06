@@ -204,6 +204,15 @@ TanStack Table is a possible later addition, only if admin tables actually need 
 
 Superforms was turned down: it is built around SvelteKit form actions, and its SPA mode would mean faking an action result around requests that already go through the API client and TanStack Query. Its errors also arrive as plain strings, after the length limit that `describeValidationIssue` needs has been dropped. Other forms still check their schema by hand; move one over when it gains enough fields to benefit.
 
+## Browser helpers
+
+Browser code that more than one component needs lives once in `src/lib/client/`, named after what it does:
+
+- **Focus:** `focusWhenDialogOpens` opens a confirmation on its safe choice, `DialogFocusReturn` sends focus back to where it was when a dialog opened without a `Dialog.Trigger` closes, and the `focusOnMount` attachment focuses an element as it appears (`src/lib/client/focus/`).
+- **Visible area:** `VisibleViewport` (`src/lib/client/navigation/VisibleViewport.ts`) gives the height the on-screen keyboard and pinch zoom leave, and reports when it or the page's content changes size.
+- **Gestures:** `SecondTouchWatcher` (`src/lib/client/gestures/`) cancels a one-finger long press or swipe when a second finger lands, since that is a pinch.
+- **Reply anchors:** links to a reply use `ReplyElement.elementId`, the same id `ReplyCard` gives the reply.
+
 ## Keyboard shortcuts
 
 TanStack Hotkeys (`@tanstack/svelte-hotkeys`, pinned while it's in beta) handles every shortcut. `src/lib/client/hotkeys/KeyboardShortcuts.ts` declares them all with `defineAppHotkeys`: the default keys, a translated label, and the section of the shortcuts dialog. The app layout passes them to `HotkeysProvider`, and the dialog lists them from `getAppHotkeyList()`, so a new shortcut shows up there without any other change.

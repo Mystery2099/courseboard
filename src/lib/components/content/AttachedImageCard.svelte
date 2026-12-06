@@ -4,6 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { LIGHTBOX_IMAGE_LINK_CLASS } from '#lib/client/content/ImageLightbox.ts';
+	import { focusOnMount } from '#lib/client/focus/FocusOnMount.ts';
 	import { imageEndpoints, type AttachedImageResponse } from '#lib/contracts/ImageContract.ts';
 
 	let { image }: { image: AttachedImageResponse } = $props();
@@ -11,16 +12,12 @@
 	const contentPath = $derived(resolve(imageEndpoints.getImage.path, { imageId: image.id }));
 	let isHiddenByReader = $state(false);
 	let hasBeenShownAgain = $state(false);
-
-	function focusOnMount(element: HTMLElement) {
-		element.focus();
-	}
 </script>
 
 <!-- Shown like a link preview of an image, so uploads and linked images read the same. -->
 {#if isHiddenByReader}
 	<Button
-		{@attach focusOnMount}
+		{@attach focusOnMount()}
 		variant="text"
 		size="compact"
 		onclick={() => {
@@ -50,9 +47,7 @@
 			<span class="sr-only">{m.thread_image_view_full_size()}</span>
 		</a>
 		<button
-			{@attach (element: HTMLElement) => {
-				if (hasBeenShownAgain) element.focus();
-			}}
+			{@attach focusOnMount(hasBeenShownAgain)}
 			type="button"
 			class="absolute top-2 right-2 flex size-9 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
 			aria-label={m.link_preview_hide_image()}

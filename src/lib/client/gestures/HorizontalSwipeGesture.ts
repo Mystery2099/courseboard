@@ -1,4 +1,5 @@
 import type { Attachment } from 'svelte/attachments';
+import { SecondTouchWatcher } from './SecondTouchWatcher.ts';
 
 const MINIMUM_SWIPE_DISTANCE_PIXELS = 44;
 /** How much longer the sideways travel must be than the vertical travel. */
@@ -29,15 +30,11 @@ export function horizontalSwipe(
 		let startX = 0;
 		let startY = 0;
 		let swipeEndedAt: number | null = null;
+		const secondTouchWatcher = new SecondTouchWatcher(stopTracking);
 
 		function stopTracking() {
 			swipePointerId = null;
-			document.removeEventListener('pointerdown', cancelOnSecondFinger, true);
-		}
-
-		// A second finger anywhere on the page means a pinch, not a swipe.
-		function cancelOnSecondFinger(event: PointerEvent) {
-			if (event.pointerType === 'touch' && event.pointerId !== swipePointerId) stopTracking();
+			secondTouchWatcher.stop();
 		}
 
 		function startSwipe(event: PointerEvent) {
@@ -46,7 +43,7 @@ export function horizontalSwipe(
 			swipePointerId = event.pointerId;
 			startX = event.clientX;
 			startY = event.clientY;
-			document.addEventListener('pointerdown', cancelOnSecondFinger, true);
+			secondTouchWatcher.start(event.pointerId);
 		}
 
 		function cancelSwipe(event: PointerEvent) {
