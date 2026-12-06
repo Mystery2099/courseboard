@@ -5,6 +5,8 @@ import { m } from '#lib/paraglide/messages.js';
  * time, and otherwise the short date and time. Days follow the given time zone, or the browser's.
  */
 export class MessageTimeFormatter {
+	private static readonly instances = new Map<string, MessageTimeFormatter>();
+
 	private readonly timeFormat: Intl.DateTimeFormat;
 	private readonly dateTimeFormat: Intl.DateTimeFormat;
 	private readonly fullDateTimeFormat: Intl.DateTimeFormat;
@@ -28,6 +30,17 @@ export class MessageTimeFormatter {
 			month: '2-digit',
 			day: '2-digit'
 		});
+	}
+
+	/** Shared per locale and time zone, since a thread shows many times and each format is costly. */
+	static of(locale: string, timeZone?: string): MessageTimeFormatter {
+		const key = `${locale}|${timeZone ?? ''}`;
+		let formatter = MessageTimeFormatter.instances.get(key);
+		if (!formatter) {
+			formatter = new MessageTimeFormatter(locale, timeZone);
+			MessageTimeFormatter.instances.set(key, formatter);
+		}
+		return formatter;
 	}
 
 	format(isoDate: string, now = Date.now()): string {

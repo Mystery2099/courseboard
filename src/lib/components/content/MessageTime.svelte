@@ -11,7 +11,7 @@
 	let isHydrated = $state(false);
 	onMount(() => (isHydrated = true));
 	const formatter = $derived(
-		new MessageTimeFormatter(getLocale(), isHydrated ? undefined : preferences.renderedTimeZone)
+		MessageTimeFormatter.of(getLocale(), isHydrated ? undefined : preferences.renderedTimeZone)
 	);
 </script>
 
