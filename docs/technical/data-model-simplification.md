@@ -25,7 +25,9 @@ Existing documents already had `courseId`, so the new code reads them without a 
 
 1. Take an Atlas backup. Going back to an earlier release means restoring it, since that release looks courses up by `spaceId` and leaves posts without one out of course views.
 2. Merge without a Render preview (`[skip preview]` in the pull request title). Previews share the production database, so a preview would swap the indexes and write new-format posts while the old release is still serving.
-3. Once Render shows the new deploy as live, the old instance has shut down, and no older preview is running against the database (one could rebuild the old membership index), run `pnpm db:migrate:remove-course-spaces` with `MONGODB_URI` and `MONGODB_DATABASE_NAME` set.
+3. Wait until Render shows the new deploy as live and the old instance has shut down, and stop any older preview running against the database. While the old instance overlaps the new one, it leaves posts written by the new one out of its course views; that ends when it stops.
+4. Restart the service once. An old process that started after the new one could have rebuilt the `(userId, spaceId)` index, which would refuse a user's second follow; startup drops it again.
+5. Run `pnpm db:migrate:remove-course-spaces` with `MONGODB_URI` and `MONGODB_DATABASE_NAME` set.
 
 The migration stops without changing anything if startup hasn't replaced the membership index yet, or if a post, membership, or assignment has a `spaceId` but no ObjectId `courseId`. It is safe to repeat.
 
