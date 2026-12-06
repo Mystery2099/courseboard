@@ -216,18 +216,27 @@
 				var(--docked-reply-composer-height, calc(7rem + env(safe-area-inset-bottom)))
 		);
 		/* Keeps focused and scrolled-to elements clear of those, and of Jump to latest while it shows. */
-		scroll-padding-bottom: max(
+		--bottom-scroll-padding: max(
 			var(--bottom-bar-clearance),
 			var(--latest-reply-jump-clearance, 0px)
 		);
+		scroll-padding-bottom: var(--bottom-scroll-padding);
 
 		/* Desktop has no dock; a thread's reply bar sticks to the bottom of the page instead. */
 		@variant desktop {
 			--bottom-bar-clearance: var(--docked-reply-composer-height, 0px);
 
-			/* With focus in the bar nothing needs clearing, and the padding would make focusing it scroll the thread. */
+			/*
+				Chromium centers a field's caret when the scroll padding covers it, and the sticky bar always
+				sits there. While focus is in the bar, the clearance moves to everything outside it instead,
+				so focusing the field doesn't scroll the thread but what is scrolled to still clears the bar.
+			*/
 			&:has([data-docked-reply-composer]:focus-within) {
 				scroll-padding-bottom: 0;
+
+				& *:not([data-docked-reply-composer], [data-docked-reply-composer] *) {
+					scroll-margin-bottom: var(--bottom-scroll-padding);
+				}
 			}
 		}
 	}
