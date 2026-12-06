@@ -16,6 +16,7 @@ class CourseSpaceRemovalMigration {
 	constructor(private readonly database: Db) {}
 
 	async run(): Promise<void> {
+		await this.requireReplacedMembershipIndex();
 		await this.requireCourseIdOnEveryDocument();
 		for (const collectionName of COLLECTIONS_WITH_SPACE_ID) {
 			const result = await this.database
@@ -26,15 +27,30 @@ class CourseSpaceRemovalMigration {
 		await this.dropSpaces();
 	}
 
-	/** Without a course id, a document would lose its only link to its course. */
+	/**
+	 * The new release swaps the membership index at startup. Until it has, the old unique
+	 * `(userId, spaceId)` index would reject a user's second membership once `spaceId` is removed.
+	 */
+	private async requireReplacedMembershipIndex(): Promise<void> {
+		const indexNames = (await this.database.collection('memberships').indexes()).map(
+			(index) => index.name
+		);
+		if (!indexNames.includes('userId_1_courseId_1') || indexNames.includes('userId_1_spaceId_1')) {
+			throw new Error(
+				'The membership indexes have not been replaced yet. Deploy the new release, wait for it to start, and try again; nothing was changed.'
+			);
+		}
+	}
+
+	/** Without a usable course id, a document would lose its only link to its course. */
 	private async requireCourseIdOnEveryDocument(): Promise<void> {
 		for (const collectionName of COLLECTIONS_WITH_SPACE_ID.filter((name) => name !== 'courses')) {
 			const orphanCount = await this.database
 				.collection(collectionName)
-				.countDocuments({ spaceId: { $exists: true }, courseId: { $exists: false } });
+				.countDocuments({ spaceId: { $exists: true }, courseId: { $not: { $type: 'objectId' } } });
 			if (orphanCount > 0) {
 				throw new Error(
-					`${orphanCount} ${collectionName} documents have a spaceId but no courseId; nothing was changed.`
+					`${orphanCount} ${collectionName} documents have a spaceId but no course id; nothing was changed.`
 				);
 			}
 		}

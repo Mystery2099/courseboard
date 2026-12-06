@@ -57,7 +57,7 @@ I don't want every imaginable index created 'just in case.' Seed believable fict
 5. **People search:** filter using visible history, never privately recorded courses or hidden-entry counts.
 6. **Review eligibility:** check whether the author has a qualifying Taking/Took entry, regardless of membership.
 7. **Course statistics:** aggregate published reviews, not grades or history records.
-8. **Moderation:** show a moderator only reports for spaces they're permitted to manage.
+8. **Moderation:** show a moderator only reports for courses they're permitted to manage.
 9. **Search:** filter posts and courses by context without including private information in matches or snippets.
 10. **My activity:** my own posts, replies, and reviews across courses, newest first, with Load more. Only the owner can ask for this list.
 11. **Filtered reviews:** a course's reviews with one workload or one would-take-again answer, ordered by activity, date, or workload.
