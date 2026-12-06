@@ -216,6 +216,8 @@
 	"profile_activity_removed": "Removed by a moderator",
 	"thread_reply_to": "Reply to {name}",
 	"thread_replying_to": "Replying to {name}",
+	"thread_reply_to_someone_not_sent": "Your reply to {name} wasn't sent because an image didn't upload. Choose Reply on their comment to try again.",
+	"thread_reply_to_thread_not_sent": "Your reply to the thread wasn't sent because an image didn't upload. Stop replying to someone to try again.",
 	"thread_stop_replying_to": "Stop replying to {name}",
 	"thread_show_reply_target": "Replying to {name}. Show their reply",
 	"thread_in_reply_to": "In reply to {name}",

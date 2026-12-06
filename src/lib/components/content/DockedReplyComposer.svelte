@@ -5,7 +5,7 @@
 	import ImagePlus from 'lucide-svelte/icons/image-plus';
 	import SendHorizontal from 'lucide-svelte/icons/send-horizontal';
 	import X from 'lucide-svelte/icons/x';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { REPLY_BODY_MAX_LENGTH } from '#lib/contracts/PostContract.ts';
 	import { submitFormOnShortcut } from '#lib/client/hotkeys/FormSubmitShortcut.ts';
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
@@ -48,6 +48,10 @@
 	const fieldId = $props.id();
 	const errorId = `${fieldId}-error`;
 	let errorMessage = $state<string | null>(null);
+	/** A reply the bar moved on from whose image then failed to upload, until the bar shows it again. */
+	let unsentElsewhere = $state<{ draft: ComposerDraft; replyTargetName: string | null } | null>(
+		null
+	);
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	let imagePicker = $state<ReturnType<typeof ComposerImagePicker> | null>(null);
 	let barHeight = $state(64);
@@ -89,6 +93,7 @@
 	$effect.pre(() => {
 		void draft;
 		errorMessage = null;
+		if (untrack(() => unsentElsewhere?.draft) === draft) unsentElsewhere = null;
 	});
 
 	// A reply still waiting for its uploads isn't sent once the bar closes.
@@ -115,6 +120,7 @@
 		const uploads = imageUploads;
 		if (uploads.isSending) return;
 		const submittedDraft = draft;
+		const submittedTargetName = replyTargetName;
 		waitingUploads.push(uploads);
 		const result = await submitReply(submittedDraft, uploads, onSubmit).finally(
 			() => (waitingUploads = waitingUploads.filter((waiting) => waiting !== uploads))
@@ -133,7 +139,13 @@
 			}
 			return;
 		}
-		if (!isSubmittedDraftShown) return;
+		if (!isSubmittedDraftShown) {
+			// Its images, failure notice and Retry wait with its draft, so say where to find them.
+			if (uploads.hasFailures) {
+				unsentElsewhere = { draft: submittedDraft, replyTargetName: submittedTargetName };
+			}
+			return;
+		}
 		errorMessage = result.kind === 'invalid-body' ? result.errorMessage : null;
 		focusReplySubmissionProblem(result, bodyField, form);
 	}
@@ -159,7 +171,8 @@
 <!--
 	Pinned to the bottom, as in messaging apps, so a reply can be written from anywhere in the thread.
 	Phones fix it to the screen in place of the dock, with a spacer that keeps the end of the thread
-	scrollable above it. From desktop up it sticks to the bottom of the thread's column instead.
+	scrollable above it. From desktop up it sticks to the bottom of the thread's column instead, over
+	the column's bottom padding, with room below it for an on-screen keyboard to scroll past.
 -->
 <div
 	aria-hidden="true"
@@ -169,7 +182,7 @@
 <form
 	data-docked-reply-composer
 	bind:offsetHeight={barHeight}
-	class="group fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2 desktop:sticky desktop:inset-x-auto desktop:mt-6 desktop:-mb-4 desktop:border-t-0 desktop:bg-background desktop:px-0 desktop:pb-4"
+	class="group fixed inset-x-0 bottom-[var(--keyboard-inset,0px)] z-30 border-t bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-keyboard-open:pb-2 desktop:sticky desktop:inset-x-auto desktop:mt-6 desktop:mb-[calc(var(--keyboard-inset,0px)-1rem)] desktop:border-t-0 desktop:bg-background desktop:px-0 desktop:pb-4"
 	aria-label={fieldLabel}
 	onsubmit={submit}
 	novalidate
@@ -203,6 +216,13 @@
 					onclick={clearReplyTarget}><X size={18} /></Button
 				>
 			</div>
+		{/if}
+		{#if unsentElsewhere}
+			<p class="mb-2 px-2 text-sm text-error" role="alert">
+				{unsentElsewhere.replyTargetName
+					? m.thread_reply_to_someone_not_sent({ name: unsentElsewhere.replyTargetName })
+					: m.thread_reply_to_thread_not_sent()}
+			</p>
 		{/if}
 		{#if errorMessage}
 			<p id={errorId} class="mb-2 px-2 text-sm text-error" role="alert">{errorMessage}</p>

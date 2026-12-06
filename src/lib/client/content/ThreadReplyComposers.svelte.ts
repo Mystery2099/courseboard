@@ -1,4 +1,5 @@
 import { tick, untrack } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import type { AccountLocalData } from '#lib/client/AccountLocalData.ts';
 import { onAccountChange } from '#lib/client/AccountChange.svelte.ts';
 import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
@@ -52,9 +53,12 @@ export class ThreadReplyComposers {
 
 	dockedReplyComposer = $state<FocusableComposer | null>(null);
 
-	#branchReplyImagesTargetId: string | null = null;
-	/** Images a reply to someone still waits on after the bar moved to another reply. */
-	#detachedBranchReplyImages: ComposerImageUploads[] = [];
+	#branchReplyImagesTarget: ReplyTarget | null = null;
+	/**
+	 * By branch, the images of a reply to someone that was sent before the bar moved on: still
+	 * uploading, or failed and waiting for a retry.
+	 */
+	readonly #sentBranchReplyImages = new SvelteMap<string, ComposerImageUploads>();
 
 	constructor(
 		private readonly postId: string,
@@ -65,14 +69,20 @@ export class ThreadReplyComposers {
 		onAccountChange(accountLocalData, () => {
 			this.threadReplyImages.clear();
 			this.branchReplyImages.clear();
-			for (const images of this.#detachedBranchReplyImages) images.clear();
-			this.#detachedBranchReplyImages = [];
+			for (const images of this.#sentBranchReplyImages.values()) images.clear();
+			this.#sentBranchReplyImages.clear();
 		});
 		$effect.pre(() => {
-			const replyId = this.replyTarget?.replyId ?? null;
-			if (replyId === this.#branchReplyImagesTargetId) return;
-			this.#branchReplyImagesTargetId = replyId;
-			untrack(() => this.#startBranchReplyImages());
+			const target = this.replyTarget;
+			const previousTarget = this.#branchReplyImagesTarget;
+			if ((target?.replyId ?? null) === (previousTarget?.replyId ?? null)) return;
+			this.#branchReplyImagesTarget = target;
+			untrack(() =>
+				this.#switchBranchReplyImages(
+					previousTarget?.parentReplyId ?? null,
+					target?.parentReplyId ?? null
+				)
+			);
 		});
 	}
 
@@ -93,14 +103,27 @@ export class ThreadReplyComposers {
 		this.dockedReplyComposer?.focus();
 	}
 
-	/** A send still waiting on its uploads keeps them, and the newly answered reply starts with none. */
-	#startBranchReplyImages(): void {
-		if (!this.branchReplyImages.isSending) {
-			this.branchReplyImages.clear();
-			return;
+	/**
+	 * Images already sent stay with their branch, whose draft the bar shows again for any reply there:
+	 * still uploading, they keep that draft from being sent twice; failed, they keep its Retry. Images
+	 * not yet sent are dropped, so they never go with another reply.
+	 */
+	#switchBranchReplyImages(previousBranchId: string | null, nextBranchId: string | null): void {
+		const current = this.branchReplyImages;
+		const isCurrentKept = current.isSending && previousBranchId !== null;
+		if (isCurrentKept) this.#sentBranchReplyImages.set(previousBranchId, current);
+		else current.clear();
+		// Sends that went through, or were cleared, have nothing left to return to.
+		for (const [branchId, images] of this.#sentBranchReplyImages) {
+			if (!images.isSending && !images.hasFailures) this.#sentBranchReplyImages.delete(branchId);
 		}
-		this.#detachedBranchReplyImages.push(this.branchReplyImages);
-		this.branchReplyImages = new ComposerImageUploads();
+		const kept = nextBranchId === null ? undefined : this.#sentBranchReplyImages.get(nextBranchId);
+		if (kept) {
+			this.#sentBranchReplyImages.delete(nextBranchId!);
+			this.branchReplyImages = kept;
+		} else if (isCurrentKept) {
+			this.branchReplyImages = new ComposerImageUploads();
+		}
 	}
 
 	/** Queues the reply, then brings its pending card into view without moving focus. */
