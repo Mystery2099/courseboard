@@ -7,7 +7,7 @@ export class ReaderTimeZone {
 
 	static read(cookies: Cookies): string {
 		const timeZone = cookies.get(TIME_ZONE_COOKIE_NAME);
-		return (timeZone && ReaderTimeZone.canonicalize(timeZone)) ?? ReaderTimeZone.FALLBACK;
+		return (timeZone ? ReaderTimeZone.canonicalize(timeZone) : null) ?? ReaderTimeZone.FALLBACK;
 	}
 
 	/**
