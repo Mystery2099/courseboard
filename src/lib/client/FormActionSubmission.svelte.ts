@@ -37,9 +37,14 @@ export class FormActionSubmission {
 
 	readonly submit: SubmitFunction = ({ formElement }) => {
 		const submissionNumber = ++this.latestSubmissionNumber;
+		const submittedFrom = FormActionSubmission.currentPageAddress();
 		this.isPending = true;
 		this.failureMessage = null;
 		return async ({ result, update }) => {
+			// Leaving the page abandons the submission, so a late result doesn't navigate back to it.
+			if (FormActionSubmission.currentPageAddress() !== submittedFrom) {
+				this.abandon();
+			}
 			if (submissionNumber !== this.latestSubmissionNumber) {
 				// A newer submission or a closed editor owns the message, but saved data still refreshes.
 				if (result.type === 'success') await invalidateAll();
@@ -60,4 +65,8 @@ export class FormActionSubmission {
 			await this.options.afterResult?.(result, formElement);
 		};
 	};
+
+	private static currentPageAddress(): string {
+		return location.pathname + location.search;
+	}
 }
