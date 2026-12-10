@@ -104,6 +104,8 @@ Admins manage a short profanity list and exception list. Block submissions with 
 
 Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for administrator review and restoration. Assigned-course moderators may inspect retained removed content. Only admins can restore or permanently delete it. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
 
+Limit how fast one person can create things, so a stolen session or a script can't flood the platform: 10 posts an hour (questions, discussions, and reviews together), 60 replies an hour, 30 image uploads an hour, and 10 invitation redemption attempts an hour per account, failed ones included. The limits are well above what a student in a small invitation-only class needs. Edits aren't limited. A refused submission keeps its text and says to try again later. Reports will need a limit once they're built.
+
 Author deletion removes the post body and attachments, preserves a deleted placeholder and replies, and excludes the post from feeds, search, and statistics. Account deletion removes private history and profile data and anonymizes retained content as Deleted user. Remove images attached only to deleted content. Explain retention before confirmation. Retained prose may still contain identifying details.
 
 ## Performance and loading
