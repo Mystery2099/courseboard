@@ -4,7 +4,8 @@
 	import { enhance } from '$app/forms';
 	import Search from 'lucide-svelte/icons/search';
 	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
-	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
+	import { describeErrorCode, focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -16,7 +17,12 @@
 	let primaryInstitutionId = $state('');
 	let username = $state('');
 	let displayName = $state('');
-	let isSubmitting = $state(false);
+	// A refused field gets focus, so its error is read out with it.
+	const onboardingSubmission = new FormActionSubmission({
+		afterResult: (result, form) => {
+			if (result.type === 'failure') void focusFirstInvalidField(form);
+		}
+	});
 
 	$effect(() => {
 		if (!form) return;
@@ -61,13 +67,7 @@
 		method="POST"
 		action="?/completeOnboarding"
 		class="mt-8 flex flex-1 flex-col"
-		use:enhance={() => {
-			isSubmitting = true;
-			return async ({ update }) => {
-				await update({ reset: false });
-				isSubmitting = false;
-			};
-		}}
+		use:enhance={onboardingSubmission.submit}
 	>
 		<input type="hidden" name="primaryInstitutionId" value={primaryInstitutionId} />
 
@@ -191,7 +191,9 @@
 						spellcheck="false"
 						required
 						aria-invalid={form?.errors.username ? 'true' : undefined}
-						aria-describedby="username-help"
+						aria-describedby={form?.errors.username
+							? 'username-error username-help'
+							: 'username-help'}
 						class="min-h-12 w-full border-0 bg-transparent py-3 pl-1 text-base focus:ring-0 focus:outline-none"
 					/>
 				</span>
@@ -200,14 +202,21 @@
 				{m.onboarding_username_help()}
 			</p>
 			{#if form?.errors.username}
-				<p class="mt-1 text-sm text-error" role="alert">
+				<p id="username-error" class="mt-1 text-sm text-error" role="alert">
 					{describeErrorCode(form.errors.username, form.blockedTerm)}
 				</p>
 			{/if}
 
 			<div class="mt-auto pt-8">
-				<Button variant="filled" class="w-full" type="submit" disabled={isSubmitting}
-					>{isSubmitting ? m.common_saving() : m.common_continue()}</Button
+				{#if onboardingSubmission.failureMessage}
+					<p class="mb-3 text-sm text-error" role="alert">{onboardingSubmission.failureMessage}</p>
+				{/if}
+				<Button
+					variant="filled"
+					class="w-full"
+					type="submit"
+					disabled={onboardingSubmission.isPending}
+					>{onboardingSubmission.isPending ? m.common_saving() : m.common_continue()}</Button
 				>
 			</div>
 		{/if}

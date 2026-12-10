@@ -12,9 +12,13 @@
 
 	let { children }: LayoutProps = $props();
 
-	// One client per browser session; SSR gets a fresh client per request.
+	// One client per browser session; SSR gets a fresh client per request. Sends fail at once while
+	// offline instead of waiting unseen for the connection, so the form keeps its text and says so.
 	const queryClient = new QueryClient({
-		defaultOptions: { queries: { enabled: browser, staleTime: 30_000 } }
+		defaultOptions: {
+			queries: { enabled: browser, staleTime: 30_000 },
+			mutations: { networkMode: 'always' }
+		}
 	});
 </script>
 

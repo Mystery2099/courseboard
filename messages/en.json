@@ -574,7 +574,6 @@
 	"settings_deleting_account": "Deleting your account…",
 	"settings_keep_account": "Keep account",
 	"settings_delete_account_failed": "Your account couldn't be deleted. Try again.",
-	"realtime_reconnecting": "Reconnecting…",
 	"connection_offline": "You’re offline. You’re seeing what loaded before {time}. Anything you write stays here until you can send it.",
 	"connection_back_online": "You’re back online.",
 	"connection_reconnecting": "Reconnecting… New posts and replies will show up once you’re connected again.",

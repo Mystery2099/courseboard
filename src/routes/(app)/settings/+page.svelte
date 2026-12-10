@@ -10,6 +10,7 @@
 	import LanguagePicker from '#lib/components/LanguagePicker.svelte';
 	import AccountDeletion from '#lib/components/profile/AccountDeletion.svelte';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { getKeyboardShortcutsDialogOpener } from '#lib/client/hotkeys/KeyboardShortcutsDialogContext.ts';
 	import type { PageProps } from './$types';
 
@@ -31,9 +32,18 @@
 		await tick();
 		editDisplayNameButton?.focus();
 	}
-	let isSaving = $state(false);
-	let isSavingInstitutionVisibility = $state(false);
-	let isSavingMediaLinkVisibility = $state(false);
+	const displayNameSubmission = new FormActionSubmission({
+		afterResult: async (result) => {
+			if (result.type === 'success') {
+				await stopEditingDisplayName();
+			} else {
+				await tick();
+				displayNameInput?.focus();
+			}
+		}
+	});
+	const institutionVisibilitySubmission = new FormActionSubmission();
+	const mediaLinkVisibilitySubmission = new FormActionSubmission();
 
 	// Email, password, and photo are Clerk's; its account manager opens over the page. Its own Delete
 	// account is hidden, since only Delete account below also deletes the account's data here.
@@ -48,6 +58,10 @@
 	}
 
 	const keyboardShortcutsDialog = getKeyboardShortcutsDialogOpener();
+	const displayNameError = $derived(
+		displayNameSubmission.failureMessage ??
+			(form?.displayNameError ? describeErrorCode(form.displayNameError, form.blockedTerm) : null)
+	);
 
 	// Rows sit in a rounded, clipped list, so their focus ring is drawn inside the row.
 	const ROW = 'flex min-h-16 items-center justify-between gap-4 px-4 py-3';
@@ -80,19 +94,7 @@
 						method="POST"
 						action="?/updateDisplayName"
 						class="flex flex-col gap-3 @md:flex-row @md:items-end"
-						use:enhance={() => {
-							isSaving = true;
-							return async ({ result, update }) => {
-								await update({ reset: false });
-								isSaving = false;
-								if (result.type === 'success') {
-									await stopEditingDisplayName();
-								} else {
-									await tick();
-									displayNameInput?.focus();
-								}
-							};
-						}}
+						use:enhance={displayNameSubmission.submit}
 					>
 						<label class="flex min-w-0 flex-1 flex-col gap-1.5">
 							<span class="font-semibold">{m.profile_display_name()}</span>
@@ -103,21 +105,23 @@
 								maxlength="50"
 								autocomplete="name"
 								required
-								aria-invalid={form?.displayNameError ? 'true' : undefined}
-								aria-describedby={form?.displayNameError ? 'display-name-error' : undefined}
+								aria-invalid={displayNameError ? 'true' : undefined}
+								aria-describedby={displayNameError ? 'display-name-error' : undefined}
 								class="min-h-12 w-full rounded-field px-4 text-base"
 							/>
 						</label>
 						<div class="flex gap-2">
-							<Button variant="filled" type="submit" disabled={isSaving}>{m.common_save()}</Button>
+							<Button variant="filled" type="submit" disabled={displayNameSubmission.isPending}
+								>{m.common_save()}</Button
+							>
 							<Button variant="outlined" onclick={stopEditingDisplayName}
 								>{m.common_cancel()}</Button
 							>
 						</div>
 					</form>
-					{#if form?.displayNameError}
+					{#if displayNameError}
 						<p id="display-name-error" class="mt-2 text-sm text-error" role="alert">
-							{describeErrorCode(form.displayNameError, form.blockedTerm)}
+							{displayNameError}
 						</p>
 					{/if}
 				{:else}
@@ -172,13 +176,7 @@
 					method="POST"
 					action="?/updatePrimaryInstitutionVisibility"
 					class="flex min-h-10 items-center justify-between gap-4"
-					use:enhance={() => {
-						isSavingInstitutionVisibility = true;
-						return async ({ update }) => {
-							await update({ reset: false });
-							isSavingInstitutionVisibility = false;
-						};
-					}}
+					use:enhance={institutionVisibilitySubmission.submit}
 				>
 					<div class="min-w-0">
 						<p class="font-semibold">{m.profile_school()}</p>
@@ -196,13 +194,17 @@
 						type="submit"
 						name="isPrimaryInstitutionHidden"
 						value={data.profile.isPrimaryInstitutionHidden ? 'false' : 'true'}
-						disabled={isSavingInstitutionVisibility}
+						disabled={institutionVisibilitySubmission.isPending}
 						>{data.profile.isPrimaryInstitutionHidden
 							? m.profile_school_show()
 							: m.profile_school_hide()}</Button
 					>
 				</form>
-				{#if form?.institutionVisibilityError}
+				{#if institutionVisibilitySubmission.failureMessage}
+					<p class="mt-2 text-sm text-error" role="alert">
+						{institutionVisibilitySubmission.failureMessage}
+					</p>
+				{:else if form?.institutionVisibilityError}
 					<p class="mt-2 text-sm text-error" role="alert">
 						{describeErrorCode(form.institutionVisibilityError)}
 					</p>
@@ -234,13 +236,7 @@
 					method="POST"
 					action="?/updateMediaLinkVisibility"
 					class="flex min-h-10 items-center justify-between gap-4"
-					use:enhance={() => {
-						isSavingMediaLinkVisibility = true;
-						return async ({ update }) => {
-							await update({ reset: false });
-							isSavingMediaLinkVisibility = false;
-						};
-					}}
+					use:enhance={mediaLinkVisibilitySubmission.submit}
 				>
 					<div class="min-w-0">
 						<p class="font-semibold">{m.settings_media_links()}</p>
@@ -257,13 +253,17 @@
 						type="submit"
 						name="showsMediaLinks"
 						value={data.profile.showsMediaLinks ? 'false' : 'true'}
-						disabled={isSavingMediaLinkVisibility}
+						disabled={mediaLinkVisibilitySubmission.isPending}
 						>{data.profile.showsMediaLinks
 							? m.settings_media_links_hide()
 							: m.settings_media_links_show()}</Button
 					>
 				</form>
-				{#if form?.mediaLinkVisibilityError}
+				{#if mediaLinkVisibilitySubmission.failureMessage}
+					<p class="mt-2 text-sm text-error" role="alert">
+						{mediaLinkVisibilitySubmission.failureMessage}
+					</p>
+				{:else if form?.mediaLinkVisibilityError}
 					<p class="mt-2 text-sm text-error" role="alert">
 						{describeErrorCode(form.mediaLinkVisibilityError)}
 					</p>

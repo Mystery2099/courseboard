@@ -574,7 +574,6 @@
 	"settings_deleting_account": "Eliminando tu cuenta…",
 	"settings_keep_account": "Conservar cuenta",
 	"settings_delete_account_failed": "No se pudo eliminar tu cuenta. Inténtalo de nuevo.",
-	"realtime_reconnecting": "Reconectando…",
 	"connection_offline": "Estás sin conexión. Ves lo que se cargó antes de {time}. Lo que escribas se queda aquí hasta que puedas enviarlo.",
 	"connection_back_online": "Vuelves a tener conexión.",
 	"connection_reconnecting": "Reconectando… Las publicaciones y respuestas nuevas aparecerán cuando vuelva la conexión.",
