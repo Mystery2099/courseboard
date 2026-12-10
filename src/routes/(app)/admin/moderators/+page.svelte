@@ -2,12 +2,15 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { CatalogCourseResponse } from '#lib/contracts/CourseCatalogContract.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const adminFormSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
 
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
 
@@ -21,8 +24,16 @@
 
 <h1 class="text-headline font-bold">{m.admin_section_moderators()}</h1>
 <p class="mt-2 text-sm text-on-surface-variant">{m.admin_moderators_explanation()}</p>
+{#if adminFormSubmission.failureMessage}
+	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
+{/if}
 
-<form method="POST" action="?/assign" use:enhance class="mt-6 flex flex-wrap items-end gap-2">
+<form
+	method="POST"
+	action="?/assign"
+	use:enhance={adminFormSubmission.submit}
+	class="mt-6 flex flex-wrap items-end gap-2"
+>
 	<label class="flex min-w-0 flex-col text-sm">
 		{m.admin_moderators_course()}
 		<select name="courseId" required class="mt-1 min-h-11 max-w-full rounded-field px-3 text-base">
@@ -102,7 +113,7 @@
 						{dateFormatter.format(new Date(assignment.assignedAt))}
 					</td>
 					<td class="px-4">
-						<form method="POST" action="?/remove" use:enhance>
+						<form method="POST" action="?/remove" use:enhance={adminFormSubmission.submit}>
 							<input type="hidden" name="assignmentId" value={assignment.id} />
 							<Button
 								type="submit"

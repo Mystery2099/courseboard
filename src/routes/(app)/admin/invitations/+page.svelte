@@ -2,12 +2,15 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { InvitationStatus } from '#lib/contracts/InvitationContract.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const adminFormSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
 
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
 
@@ -25,8 +28,16 @@
 <p class="mt-2 text-sm text-on-surface-variant">
 	{m.admin_invitations_explanation()}
 </p>
+{#if adminFormSubmission.failureMessage}
+	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
+{/if}
 
-<form method="POST" action="?/create" use:enhance class="mt-6 flex flex-wrap items-end gap-2">
+<form
+	method="POST"
+	action="?/create"
+	use:enhance={adminFormSubmission.submit}
+	class="mt-6 flex flex-wrap items-end gap-2"
+>
 	<label class="flex flex-col text-sm">
 		{m.admin_invitations_email_address()}
 		<input
@@ -92,7 +103,7 @@
 				<td>{dateFormatter.format(new Date(invitation.createdAt))}</td>
 				<td>{dateFormatter.format(new Date(invitation.expiresAt))}</td>
 				<td>
-					<form method="POST" action="?/revoke" use:enhance>
+					<form method="POST" action="?/revoke" use:enhance={adminFormSubmission.submit}>
 						<input type="hidden" name="invitationId" value={invitation.id} />
 						<Button type="submit" variant="destructive-text" size="compact"
 							>{m.admin_invitations_revoke()}</Button

@@ -2,6 +2,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { resolve } from '$app/paths';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
@@ -14,6 +15,8 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const adminFormSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
 
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), {
 		dateStyle: 'medium',
@@ -44,6 +47,9 @@
 
 <h1 class="text-headline font-bold">{m.admin_section_moderation_log()}</h1>
 <p class="mt-2 text-sm text-on-surface-variant">{m.admin_moderation_log_explanation()}</p>
+{#if adminFormSubmission.failureMessage}
+	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
+{/if}
 
 {#if form?.restoreError}
 	<p class="mt-4 text-sm text-error" role="alert">{describeErrorCode(form.restoreError)}</p>
@@ -115,7 +121,7 @@
 					>
 					<td class="px-4 py-2">
 						{#if action.post && restorableActionIds.includes(action.id)}
-							<form method="POST" action="?/restore" use:enhance>
+							<form method="POST" action="?/restore" use:enhance={adminFormSubmission.submit}>
 								<input type="hidden" name="postId" value={action.post.id} />
 								<Button
 									type="submit"

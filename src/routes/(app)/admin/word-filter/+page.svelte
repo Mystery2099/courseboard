@@ -2,6 +2,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import {
@@ -11,6 +12,8 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const adminFormSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
 
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
 
@@ -44,6 +47,9 @@
 <p class="mt-2 max-w-prose text-sm text-on-surface-variant">
 	{m.admin_word_filter_explanation()}
 </p>
+{#if adminFormSubmission.failureMessage}
+	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
+{/if}
 {#if form?.removeError}
 	<p class="mt-4 text-sm text-error" role="alert">{describeErrorCode(form.removeError)}</p>
 {/if}
@@ -59,7 +65,12 @@
 	<section aria-labelledby="{section.kind}-terms-heading" class="mt-8">
 		<h2 id="{section.kind}-terms-heading" class="text-lg font-semibold">{section.heading()}</h2>
 		<p id="{section.kind}-terms-hint" class="text-sm text-on-surface-variant">{section.hint()}</p>
-		<form method="POST" action="?/add" use:enhance class="mt-3 flex flex-wrap items-end gap-2">
+		<form
+			method="POST"
+			action="?/add"
+			use:enhance={adminFormSubmission.submit}
+			class="mt-3 flex flex-wrap items-end gap-2"
+		>
 			<input type="hidden" name="kind" value={section.kind} />
 			<label class="flex flex-col text-sm">
 				{m.admin_word_filter_word_label()}
@@ -97,7 +108,7 @@
 					<span class="text-on-surface-variant">
 						{m.admin_word_filter_added_on({ date: dateFormatter.format(new Date(term.createdAt)) })}
 					</span>
-					<form method="POST" action="?/remove" use:enhance>
+					<form method="POST" action="?/remove" use:enhance={adminFormSubmission.submit}>
 						<input type="hidden" name="termId" value={term.id} />
 						<Button
 							type="submit"
