@@ -127,7 +127,14 @@ export class ReplyService {
 		}
 
 		// After the stored-submission check, so retrying a reply that was already stored isn't counted.
-		this.repliesByAuthor.acquireOrThrow(author.id, 'too-many-replies');
+		try {
+			this.repliesByAuthor.acquireOrThrow(author.id, 'too-many-replies');
+		} catch (cause) {
+			// A retry that overlapped its original request may find the reply stored by now.
+			const stored = await this.replies.findBySubmission(authorId, request.submissionId);
+			if (stored) return { kind: 'created', reply: ReplyService.toResponse(stored) };
+			throw cause;
+		}
 		const mentioned = await this.mentions.resolveMentions(request.bodyMarkdown, author);
 		const reply: ReplyDocument = {
 			_id: new ObjectId(),

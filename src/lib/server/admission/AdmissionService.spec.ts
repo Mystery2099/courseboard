@@ -152,7 +152,7 @@ describe('invitation service boundary', () => {
 		const users = new ApplicationUserRepository();
 		const invitations = new InvitationRepository();
 		vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
-		vi.spyOn(mongoClientProvider, 'startSession').mockReturnValue({
+		const startSession = vi.spyOn(mongoClientProvider, 'startSession').mockReturnValue({
 			withTransaction: (callback: () => Promise<unknown>) => callback(),
 			endSession: async () => {}
 		} as unknown as ClientSession);
@@ -170,6 +170,7 @@ describe('invitation service boundary', () => {
 			});
 		}
 		vi.mocked(clerkClient.users.getUser).mockClear();
+		startSession.mockClear();
 		now = 15 * 60 * 1000;
 		const refusal = service.redeemInvitation('c'.repeat(43), 'user_sam');
 		await expect(refusal).rejects.toBeInstanceOf(RateLimitExceededError);
@@ -178,5 +179,6 @@ describe('invitation service boundary', () => {
 			retryAfterSeconds: 45 * 60
 		});
 		expect(clerkClient.users.getUser).not.toHaveBeenCalled();
+		expect(startSession).not.toHaveBeenCalled();
 	});
 });
