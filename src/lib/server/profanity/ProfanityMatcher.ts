@@ -13,7 +13,9 @@ interface CompiledPhrase {
  * into different ones.
  */
 export class ProfanityMatcher {
-	private static readonly EMAIL_ADDRESS_PATTERN = /[^\s@]+@[^\s@]+\.[^\s@]+/u;
+	/** Punctuation other than `.` ends an address, so `a@b.com,word` still reads `word`. */
+	private static readonly EMAIL_ADDRESS_PATTERN =
+		/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
 
 	private readonly blockedTerms: CompiledPhrase[];
 	private readonly allowedPhrases: CompiledPhrase[];

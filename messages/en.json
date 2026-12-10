@@ -363,7 +363,7 @@
 	"admin_moderators_remove_label": "Remove {moderator} from {courseCode}",
 	"admin_moderators_empty": "No moderators yet.",
 	"admin_moderators_truncated": "Only the newest {count} assignments are shown.",
-	"admin_word_filter_explanation": "Titles, posts, reviews, replies, usernames, and display names can't use a blocked word or phrase, in any capitalization, unless it's part of an allowed phrase. Code, email addresses, and web addresses are exempt. Changes apply to new and edited content; nothing already published is rewritten.",
+	"admin_word_filter_explanation": "Titles, posts, reviews, replies, usernames, and display names can't use a blocked word or phrase, in any capitalization, unless it's part of an allowed phrase. Email addresses are exempt everywhere, and code and web addresses in posts, reviews, and replies. Changes apply to new and edited content; nothing already published is rewritten.",
 	"admin_word_filter_blocked_heading": "Blocked words",
 	"admin_word_filter_blocked_hint": "Only whole words match, so a blocked word inside a longer word isn't refused.",
 	"admin_word_filter_allowed_heading": "Allowed phrases",

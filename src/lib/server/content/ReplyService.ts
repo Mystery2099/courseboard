@@ -26,7 +26,7 @@ import { replyCreationRateLimiter } from './ContentCreationRateLimits.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import type { ReplyDocument, ReplyWithAuthor } from './Reply.ts';
 import { replyRepository, type ReplyRepository } from './ReplyRepository.ts';
-import { profanityFilter, type ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
+import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 
 /** Replies to questions and discussions, nested one level at most. */
 export class ReplyService {
@@ -129,6 +129,7 @@ export class ReplyService {
 		}
 
 		await this.wordFilter.requireAllowed({
+			plainTextFields: ProfanityFilter.imageDescriptionFields(request.images),
 			markdownFields: { bodyMarkdown: request.bodyMarkdown }
 		});
 		// After the stored-submission check, so retrying a reply that was already stored isn't counted.

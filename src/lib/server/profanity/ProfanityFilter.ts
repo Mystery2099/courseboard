@@ -46,6 +46,13 @@ export class ProfanityFilter {
 		}
 	}
 
+	/** Each attached image's description, as a field of its own, since screen readers announce it. */
+	static imageDescriptionFields(images: readonly { altText: string }[]): Record<string, string> {
+		return Object.fromEntries(
+			images.map((image, index) => [`images.${index}.altText`, image.altText])
+		);
+	}
+
 	/** Called after every change, so the next check reads the list again. */
 	invalidate(): void {
 		this.cachedMatcher = null;

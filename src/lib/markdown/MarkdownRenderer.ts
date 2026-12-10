@@ -93,7 +93,7 @@ export class MarkdownRenderer {
 	/**
 	 * The prose the word filter reads, as separate runs of text: like `toPlainText`, but without inline
 	 * code or bare web and email addresses either. Each one left out, like each block, ends a run, so
-	 * a phrase is never read across it.
+	 * a phrase is never read across it. An image's description reads as it renders, as plain text.
 	 */
 	static toFilteredProse(markdown: string): string[] {
 		return MarkdownRenderer.parser
@@ -354,7 +354,7 @@ export class MarkdownRenderer {
 			else if (token.type === 'text' || token.type === 'mention')
 				runs[runs.length - 1] += token.content;
 			else if (token.type === 'image')
-				runs.push(...MarkdownRenderer.proseRuns(token.children ?? []), '');
+				runs[runs.length - 1] += MarkdownRenderer.inlineText(token.children ?? []);
 		}
 		return runs;
 	}

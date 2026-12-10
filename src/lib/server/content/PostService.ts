@@ -23,7 +23,7 @@ import { imageService, type ImageService } from '#lib/server/media/ImageService.
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
 import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
-import { profanityFilter, type ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
+import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
 import type { ParsedRemovePostRequest } from '#lib/contracts/ModerationContract.ts';
 import {
@@ -127,7 +127,10 @@ export class PostService {
 		const course = await this.findCourse(courseId);
 		if (!course) return { kind: 'course-not-found' };
 		await this.wordFilter.requireAllowed({
-			plainTextFields: { title: request.title },
+			plainTextFields: {
+				title: request.title,
+				...ProfanityFilter.imageDescriptionFields(request.images)
+			},
 			markdownFields: { bodyMarkdown: request.bodyMarkdown }
 		});
 		this.postsByAuthor.acquireOrThrow(author.id, 'too-many-posts');
