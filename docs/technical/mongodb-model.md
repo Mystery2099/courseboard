@@ -24,9 +24,10 @@ Embedding can be useful when the data is small, bounded, and really owned by one
 | `moderatorAssignments` | `_id`, userId, courseId, assignedBy, assignedAt | Built. Its own collection, because the role in `users` is platform-wide while an assignment covers one course |
 | `moderationActions` | `_id`, kind, actorId, courseId, postId, memberId, reason, note, createdAt | Built. One entry per removal, restoration, lock, unlock, suspension, or reinstatement, written in the same transaction as the change and never edited. Names, titles, and course codes are joined when read, since usernames can't change; a deleted account's actor or member joins to nothing and shows as "Deleted user". A post its author deleted keeps its entries but shows as "Deleted post", since the log keeps no copy of deleted text |
 | `images` | `_id`, uploaderId, postId, replyId, state (`uploading`/`pending`/`attached`/`deleting`), objectKey, byteSize, width, height, createdAt | Built. Records only; the bytes are in a private R2 bucket under `objectKey`. A post or reply copies each image's id, alt text, and dimensions into its own `images`, so a thread renders without reading this collection. Creating a post or reply claims its images in the same transaction. A reply's image also holds the reply's post in `postId`, so removing the post hides every image in its thread. Deleting a post moves its own images to `deleting` in the same transaction and deletes them right after; if that fails, the hourly sweep deletes them once they are a day old. A post's own image loads only while the post is visible, and its replies' images keep loading under a deleted post's placeholder |
+| `profanityTerms` | `_id`, kind (`blocked`/`allowed`), text, createdById, createdAt | Built. The Word filter list, stored lowercase in the matcher's normalized form. At most 500 entries, read whole into one cached matcher, so it needs no query index beyond the unique `(kind, text)` that refuses a repeat |
 | `imageStorageUsage` | `_id` (`r2`), usedBytes | Built. One counter, changed in the same transaction as image records, so a conditional `$inc` enforces the 9.5 GB limit without overshooting |
 
-These are starting points; I don't plan on creating all eleven right away. Invitations and profanity terms will also need small collections.
+These are starting points; I don't plan on creating all eleven right away. Invitations also have a small collection of their own.
 
 ## Indexes worth considering
 
@@ -42,6 +43,7 @@ These are starting points; I don't plan on creating all eleven right away. Invit
 - **Reactions (built):** unique `(postId, replyId, emoji, userId)`, so a person uses each emoji once per target, including under concurrent requests. Its `postId` prefix also serves a thread's counts; the local verification used `IXSCAN`.
 - **Mentions (built):** `(mentions.userId, createdAt, _id)` on both `posts` and `replies`, so the Mentions list reads each side as an index range, newest first; the local verification used `IXSCAN` on the replies side.
 - **Moderator assignments (built):** unique `(courseId, userId)`, so a user is assigned to a course once, and the permission check behind locking and `canLock` reads only that index; the local verification used `IXSCAN`. The admin list sorts the whole small collection by `assignedAt` and joins courses, schools, and usernames with `$lookup`.
+- **Profanity terms (built):** unique `(kind, text)`, so a word is listed once as blocked and once at most as allowed.
 - **Moderation actions (built):** `(createdAt, _id)` descending for the log, newest first.
 - **Reports:** `(courseId, state, createdAt)` for moderation queues.
 - **Search:** text indexes on courses (`title`, `code`, `description`) and posts (`title`, `bodyMarkdown`), a `normalizedCode` index for code lookup across schools, and the history indexes above for people filtering. Atlas Search stays deferred.
