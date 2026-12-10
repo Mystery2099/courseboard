@@ -1,6 +1,6 @@
 # Academic course platform
 
-**Status:** Confirmed assignment scope, November 5, 2026. Professor Enke approved the proposal on November 4, 2026, expects WebSockets, and treats Markdown support as a given. Implementation remains unverified. The [decision register](../planning/decision-register.md) records the reasoning and the remaining open questions.
+**Status:** Confirmed assignment scope, November 5, 2026. Professor Enke approved the proposal on November 4, 2026, expects WebSockets, and treats Markdown support as a given. Updated December 10, 2026 to describe the built app; anything not built yet says so. The [verification log](../implementation/verification-log.md) records what has been checked, and the [decision register](../planning/decision-register.md) records the reasoning and the remaining open questions.
 
 ## Access and accounts
 
@@ -14,7 +14,7 @@ Onboarding requires username, display name, and primary institution. History and
 
 ## Courses and navigation
 
-Admins manage institutions and courses. Demo data centers on Alfred State College, alongside fictional schools; people and posts stay fictional. Each course belongs to an institution and automatically gets one canonical discussion space. Course codes alone are not globally unique. Defer student course creation, course requests, and catalog imports.
+Admins manage institutions and courses. Demo data centers on Alfred State College, alongside fictional schools; people and posts stay fictional. Each course belongs to an institution and is its own discussion space, with no separate record to create. Course codes alone are not globally unique. Defer student course creation, course requests, and catalog imports.
 
 Each course has Overview, Questions, Reviews, and Discussion. Overview combines activity from the other views and has no separate post type. Defer configurable channels and general communities.
 
@@ -59,16 +59,15 @@ Don't expose the number of hidden history entries, hint at private courses anywh
 | Ask, discuss, and reply | Yes; no need to follow the course | Yes | Yes |
 | Write a review | Requires a Taking/Took entry | Same | Same |
 | Edit/delete own posts | Yes, except editing moderator-removed content | Same | Same |
-| Report posts and replies | Yes | Yes | Yes |
-| Handle reports, remove content, lock discussions | No | Only assigned courses | Across the platform |
+| Remove content, lock discussions | No | Only assigned courses | Across the platform |
 | Inspect removed content | No | Only assigned courses | Yes |
-| Restore or permanently delete removed content | No | No | Yes |
+| Restore removed content | No | Only assigned courses, through the API | Yes, from the moderation log |
 | Assign moderators, manage invitations | No | No | Yes |
 | Manage the course catalog and profanity list | No | No | Yes |
 | Suspend users | No | No | Yes |
 | Read another user's private history or notes | No | No | No |
 
-Course spaces have no owner. Being a moderator in one course doesn't confer permissions anywhere else. Whoever runs the database can still see stored data; these rules are about what the app allows.
+Courses have no owner. Being a moderator in one course doesn't confer permissions anywhere else. Whoever runs the database can still see stored data; these rules are about what the app allows.
 
 Check sessions, admission, suspension, and permissions on every page, API, image request, and socket subscription. Users must not be able to forge the owner, author, role, or visibility of a record through request data. Use **narrow database projections** that return only fields the current user may read, rather than returning everything and hoping the Svelte component hides the sensitive parts.
 
@@ -80,7 +79,7 @@ Publishing a review requires a Taking/Took entry; Planning doesn't qualify. Perm
 
 Authors may edit written feedback, workload, and would-take-again. Course, participation status, and term stay fixed as the publication snapshot. Changing the reviewed course requires deleting and recreating the review. Preserve the snapshot if the history entry is deleted or changed to Planning. Aggregate published, nonremoved reviews for workload, would-take-again percentage, and count. Anonymized reviews from deleted accounts stay in statistics while published. Never aggregate private history or notes.
 
-Use basic Markdown input without a toolbar, preview, or formatting help. Render published formatting safely and disable raw HTML and external images. Defer syntax highlighting, but preserve whitespace and contain horizontal scrolling within code blocks. Attach images with their own control rather than Markdown image syntax; in the reply bar, Add image sits inside the message box beside Send. Preserve account-isolated local drafts per post/reply target, clearing them after successful submission and on logout.
+Use basic Markdown input without a toolbar, preview, or formatting help. Render published formatting safely and disable raw HTML and Markdown image syntax. Below a body, up to four HTTPS links to image or video files, GIFs, YouTube videos, or Spotify items show a preview built from the address alone; the linked site serves the preview, so it sees the reader's IP address, and readers can hide any image preview. Defer syntax highlighting, but preserve whitespace and contain horizontal scrolling within code blocks. Attach images with their own control rather than Markdown image syntax; in the reply bar, Add image sits inside the message box beside Send. Preserve account-isolated local drafts per post/reply target, clearing them after successful submission and on logout.
 
 ## Image uploads
 
@@ -98,13 +97,13 @@ Persist writes through authenticated HTTP requests before publishing small Socke
 
 ## Moderation and deletion
 
-Users report posts and replies with a reason and optional explanation. Course moderators handle course-scoped queues and can lock discussions, preventing new replies. Admins manage catalog, invitations, roles, and platform moderation. Suspension denies requests and disconnects sockets while preserving records.
+Course moderators can lock discussions, preventing new replies, and remove posts with a reason. Reports, and removing individual replies, are [delegated](../implementation/delegated-work.md): a student who sees a problem tells a moderator or me directly. Admins manage catalog, invitations, roles, and platform moderation. Suspension denies requests and disconnects sockets while preserving records.
 
-Admins manage a short profanity list and exception list. Block submissions with clear validation feedback and preserve drafts. Match whole words case-insensitively in titles, prose, usernames, and display names. Exempt fenced/inline code, private notes, email addresses, and passwords. Code remains reportable. Changes apply to future submissions and edits, without rewriting existing content.
+Admins manage a short profanity list and exception list. Block submissions with clear validation feedback and preserve drafts. Match whole words case-insensitively in titles, prose, usernames, and display names. Exempt fenced/inline code, web and email addresses, private notes, and passwords. Changes apply to future submissions and edits, without rewriting existing content.
 
-Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for administrator review and restoration. Assigned-course moderators may inspect retained removed content. Only admins can restore or permanently delete it. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
+Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for review and restoration. Assigned-course moderators and admins may inspect and restore it; permanent deletion of removed content is deferred. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
 
-Limit how fast one person can create things, so a stolen session or a script can't flood the platform: 10 posts an hour (questions, discussions, and reviews together), 60 replies an hour, 30 image uploads an hour, and 10 invitation redemption attempts an hour per account, failed ones included. The limits are well above what a student in a small invitation-only class needs. Edits aren't limited. A refused submission keeps its text and says to try again later. Reports will need a limit once they're built.
+Limit how fast one person can create things, so a stolen session or a script can't flood the platform: 10 posts an hour (questions, discussions, and reviews together), 60 replies an hour, 30 image uploads an hour, and 10 invitation redemption attempts an hour per account, failed ones included. The limits are well above what a student in a small invitation-only class needs. Edits aren't limited. A refused submission keeps its text and says to try again later. Reports will need a limit if they're built.
 
 Author deletion removes the post body and attachments, preserves a deleted placeholder and replies, and excludes the post from feeds, search, and statistics. Account deletion removes private history and profile data and anonymizes retained content as Deleted user. Remove images attached only to deleted content. Explain retention before confirmation. Retained prose may still contain identifying details.
 

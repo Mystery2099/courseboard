@@ -1,6 +1,6 @@
 # Security and data recovery plan
 
-**Last reviewed:** November 8, 2026
+**Last reviewed:** December 10, 2026
 
 The syllabus lists a security and data recovery plan as a course objective, and the [self-review questions](../course/lab-self-review-questions.md) ask whether the app follows industry security practices and is secure enough for its users. This is where I answer both. The privacy and permission rules themselves are in the [product spec](../product/product-spec.md#privacy-and-permissions); this file covers how the app protects them and how I'd recover if something went wrong.
 
@@ -14,20 +14,20 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 
 | Risk | How the app handles it | Status |
 | --- | --- | --- |
-| Broken access control | Every page, endpoint, form action, image request, and socket subscription checks the session, admission, suspension, and role on the server through shared access code. Identity and roles never come from request data. Administrators can't read private history | Done for invitations; planned for each feature as it's built |
+| Broken access control | Every page, endpoint, form action, image request, and socket subscription checks the session, admission, suspension, and role on the server through shared access code. Identity and roles never come from request data. Administrators can't read private history | Done; separate-account checks on the deployed site are still open in the [verification log](../implementation/verification-log.md#not-verified-yet) |
 | Cryptographic failures | Render and Atlas enforce TLS. Invitation tokens are 32 random bytes, and only their SHA-256 hash is stored. Clerk handles passwords and sessions | Done |
-| Injection | Zod validates every request, so MongoDB operators can't sneak in through objects where strings are expected. Queries are built with the driver, never from strings. Markdown renders without raw HTML, and a Content Security Policy limits scripts | Validation done for invitations; CSP done; Markdown done, with attack strings covered by `MarkdownRenderer.spec.ts` |
-| Insecure design | Privacy rules are enforced through narrow database projections, not hidden in the UI. History, following, and content are separate records. Invitations require a matching verified email, so a forwarded link can't grant access | Designed; verified with separate-account tests in Stage 4 |
+| Injection | Zod validates every request, so MongoDB operators can't sneak in through objects where strings are expected. Queries are built with the driver, never from strings. Markdown renders without raw HTML, and a Content Security Policy limits scripts | Done, with Markdown attack strings covered by `MarkdownRenderer.spec.ts` |
+| Insecure design | Privacy rules are enforced through narrow database projections, not hidden in the UI. History, following, and content are separate records. Invitations require a matching verified email, so a forwarded link can't grant access | Done; the separate-account pass on the deployed site is still open |
 | Security misconfiguration | Secrets live in Render's dashboard and a local `.env` that git ignores. API writes require JSON and reject other origins, and API responses aren't cached. SvelteKit's built-in CSP support adds nonces to its scripts, and the response hook sets `X-Content-Type-Options`, `Referrer-Policy`, frame restrictions, `Permissions-Policy`, and HSTS | Done |
 | Vulnerable and outdated components | CI runs `pnpm audit` on production dependencies and fails on high-severity advisories. The lockfile pins exact versions | Done |
-| Identification and authentication failures | Clerk handles sign-up, required email verification, sessions, and brute-force protection on sign-in. Suspension denies requests and disconnects sockets. MFA is deferred because Clerk charges for it in production | Clerk done; suspension planned |
+| Identification and authentication failures | Clerk handles sign-up, required email verification, sessions, and brute-force protection on sign-in. Suspension denies requests and disconnects sockets. MFA is deferred because Clerk charges for it in production. Sockets verify the Clerk session token only in the handshake, and neither sockets nor `withClerkHandler` pin `authorizedParties`; one Clerk application serves only this app, and a socket only carries the IDs of changed items, never their text | Done |
 | Software and data integrity failures | Render only deploys `master` after CI passes. Uploaded images are typed from their bytes, then decoded and re-encoded by Sharp, which strips metadata, rather than stored as uploaded | Done |
 | Logging and monitoring failures | Moderation actions record the actor, target, reason, and time. Render keeps application logs, and `/api/health` reports database reachability | Done |
-| Server-side request forgery | The server never fetches URLs supplied by users, and Markdown can't embed external images | Done by design |
+| Server-side request forgery | The server never fetches URLs supplied by users. Link previews load linked HTTPS images and videos in the reader's browser, which lets the linked host see the reader's IP address; readers can hide a preview, and the [architecture](architecture.md#hosting-and-security) explains the tradeoff | Done by design |
 
 ## Abuse and limits
 
-Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. Invitation redemption, image uploads, and creating posts and replies are limited, and reports will be once they're built. Those limits sit alongside the size limits already in the spec: bounded request bodies, Markdown length, two images per post or reply, 8 MB and 24 megapixels per upload, 2 MB per stored image, and 512 KB per JSON request or form. Per hour, each person can upload 30 images, publish 10 posts (questions, discussions, and reviews together), and send 60 replies, and each account gets 10 invitation redemption attempts, failed ones included. A request over a limit gets 429 with `Retry-After`. At most four uploads are received or waiting at once, each body must arrive within a minute, calls to R2 give up after 30 seconds of silence, and the server decodes one at a time so two large images can't exhaust the instance's memory. Uploads left unpublished for a day are deleted in the background every hour and after each upload, never in its way. Invitations already keep strangers out, which removes most of the spam risk.
+Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. Invitation redemption, image uploads, and creating posts and replies are limited. Reports are [delegated](../implementation/delegated-work.md), along with their limit. Those limits sit alongside the size limits already in the spec: bounded request bodies, Markdown length, two images per post or reply, 8 MB and 24 megapixels per upload, 2 MB per stored image, and 512 KB per JSON request or form. Per hour, each person can upload 30 images, publish 10 posts (questions, discussions, and reviews together), and send 60 replies, and each account gets 10 invitation redemption attempts, failed ones included. A request over a limit gets 429 with `Retry-After`. At most four uploads are received or waiting at once, each body must arrive within a minute, calls to R2 give up after 30 seconds of silence, and the server decodes one at a time so two large images can't exhaust the instance's memory. Uploads left unpublished for a day are deleted in the background every hour and after each upload, never in its way. Invitations already keep strangers out, which removes most of the spam risk.
 
 Mentions use the same limiter, `FixedWindowRateLimiter`, held in memory and swept so it stays bounded. An author can store 30 mentions an hour, and 5 of the same person; a mention over either limit stays plain text and the post or reply is still saved, so a queued reply can't fail because of one. Each author can send one person one live notice every 10 minutes. A restart resets the counts, which only loosens the limits briefly.
 
@@ -109,15 +109,15 @@ An archive made before these steps, such as `backup-2026-11-08.gz`, has no count
 
 The app recreates its indexes on startup.
 
-**I'll test a restore at least once** before the demonstration, because an untested backup isn't much of a plan.
+**Restores have been tested.** On December 3 the runbook's backup, counts, and restore commands ran against scratch databases in a local MongoDB container, including a damaged archive and overlapping backups. On December 6, before removing spaces, a production backup was restored into a throwaway local replica set and every collection's count matched. The [verification log](../implementation/verification-log.md) has the details. A full restore into Atlas, with R2 cleanup, hasn't been run; I'd only do that for a real incident.
 
 ### What could go wrong
 
 | Situation | Response |
 | --- | --- |
-| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch |
+| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch. Don't roll back past the December 6 release that removed spaces: older code expects `spaceId` fields that no longer exist, so going back that far also needs the backup taken before the cutover, and anything written since is lost ([data model simplification](data-model-simplification.md)) |
 | Data is deleted or corrupted | Restore the latest backup; anything after it is lost, which is acceptable for an assignment with fictional data |
 | Atlas pauses the idle free cluster | Resume it from the Atlas dashboard |
 | A secret leaks | Rotate the Clerk keys or MongoDB password, update Render and `.env`, and redeploy |
-| A free-tier limit is reached | Uploads fail clearly at the image quota while existing content keeps working; check usage before the demo |
+| A free-tier limit is reached | Uploads fail clearly at the image quota while existing content keeps working; check usage before grading |
 | Hosting ends after grading | Take a final backup, then delete the Render service, Atlas cluster, and Clerk application |
