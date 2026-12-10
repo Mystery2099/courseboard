@@ -172,7 +172,7 @@
 			</label>
 			{#if form?.errors.displayName}
 				<p id="display-name-error" class="mt-2 text-sm text-error">
-					{describeErrorCode(form.errors.displayName)}
+					{describeErrorCode(form.errors.displayName, form.blockedTerm)}
 				</p>
 			{/if}
 
@@ -201,7 +201,7 @@
 			</p>
 			{#if form?.errors.username}
 				<p class="mt-1 text-sm text-error" role="alert">
-					{describeErrorCode(form.errors.username)}
+					{describeErrorCode(form.errors.username, form.blockedTerm)}
 				</p>
 			{/if}
 

@@ -30,6 +30,7 @@ import type { PostDocument } from './Post.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import { PostResponseMapper } from './PostResponseMapper.ts';
 import { reviewRepository, type ReviewRepository } from './ReviewRepository.ts';
+import { profanityFilter, type ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 
 /**
  * Reviews deliberately disclose a participation snapshot copied from history when publishing.
@@ -44,7 +45,8 @@ export class ReviewService {
 		private readonly events: ContentEventPublisher,
 		private readonly moderation: CourseModerationAccess,
 		/** Shared with PostService, so reviews count toward the author's post limit. */
-		private readonly postsByAuthor: FixedWindowRateLimiter
+		private readonly postsByAuthor: FixedWindowRateLimiter,
+		private readonly wordFilter: ProfanityFilter
 	) {}
 
 	async getCourseContext(
@@ -99,6 +101,10 @@ export class ReviewService {
 		) {
 			return { kind: 'history-required' };
 		}
+		await this.wordFilter.requireAllowed({
+			plainTextFields: { title: request.title },
+			markdownFields: { bodyMarkdown: request.bodyMarkdown }
+		});
 		this.postsByAuthor.acquireOrThrow(author.id, 'too-many-posts');
 		// Read before the insert, so a failed lookup can't fail a saved review.
 		const authorCanModerate = await this.moderation.canModerate(author, id);
@@ -163,6 +169,10 @@ export class ReviewService {
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return null;
 		const id = new ObjectId(parsedPostId.data);
+		await this.wordFilter.requireAllowed({
+			plainTextFields: { title: changes.title },
+			markdownFields: { bodyMarkdown: changes.bodyMarkdown }
+		});
 		if (!(await this.reviews.updateOwned(id, new ObjectId(author.id), changes, new Date()))) {
 			return null;
 		}
@@ -183,5 +193,6 @@ export const reviewService = new ReviewService(
 	courseRepository,
 	contentEventPublisher,
 	courseModerationAccess,
-	postCreationRateLimiter
+	postCreationRateLimiter,
+	profanityFilter
 );

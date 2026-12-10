@@ -20,6 +20,8 @@ import { ReviewRepository } from './ReviewRepository.ts';
 import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { ImageRepository } from '#lib/server/media/ImageRepository.ts';
 import { ImageService } from '#lib/server/media/ImageService.ts';
+import { ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
+import { ProfanityTermRepository } from '#lib/server/profanity/ProfanityTermRepository.ts';
 
 const profile = {
 	username: 'alex_m',
@@ -78,6 +80,12 @@ function createMentionService(events: ReturnType<typeof createEventPublisher>) {
 	);
 }
 
+function createProfanityFilterWithoutTerms() {
+	const terms = new ProfanityTermRepository();
+	vi.spyOn(terms, 'findAll').mockResolvedValue([]);
+	return new ProfanityFilter(terms);
+}
+
 function createService(storedPost: PostDetail | null = question) {
 	const posts = new PostRepository();
 	const replies = new ReplyRepository();
@@ -106,7 +114,8 @@ function createService(storedPost: PostDetail | null = question) {
 			createMentionService(events),
 			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1)),
 			moderationActions,
-			new FixedWindowRateLimiter(100, 60_000)
+			new FixedWindowRateLimiter(100, 60_000),
+			createProfanityFilterWithoutTerms()
 		),
 		posts,
 		replies,

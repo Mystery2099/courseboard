@@ -7,6 +7,8 @@ import type { ApplicationUser } from './ApplicationUser.ts';
 import { ApplicationUserRepository } from './ApplicationUserRepository.ts';
 import { ProfilePhotoLookup } from './ProfilePhotoLookup.ts';
 import { UserProfileService } from './UserProfileService.ts';
+import { ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
+import { ProfanityTermRepository } from '#lib/server/profanity/ProfanityTermRepository.ts';
 
 vi.mock('svelte-clerk/server', () => ({ clerkClient: { users: { getUser: vi.fn() } } }));
 
@@ -24,6 +26,12 @@ const onboardingRequest = {
 	displayName: 'Alex   Morgan'
 };
 
+function createProfanityFilterWithoutTerms() {
+	const terms = new ProfanityTermRepository();
+	vi.spyOn(terms, 'findAll').mockResolvedValue([]);
+	return new ProfanityFilter(terms);
+}
+
 function createService() {
 	const users = new ApplicationUserRepository();
 	const institutions = new InstitutionRepository();
@@ -35,7 +43,12 @@ function createService() {
 	const profilePhotos = new ProfilePhotoLookup();
 	vi.spyOn(profilePhotos, 'findImageUrl').mockResolvedValue(null);
 	return {
-		service: new UserProfileService(users, institutions, profilePhotos),
+		service: new UserProfileService(
+			users,
+			institutions,
+			profilePhotos,
+			createProfanityFilterWithoutTerms()
+		),
 		users,
 		institutions
 	};

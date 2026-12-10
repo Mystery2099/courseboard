@@ -14,6 +14,7 @@ import { moderationActionRepository } from '#lib/server/moderation/ModerationAct
 import { moderatorAssignmentRepository } from '#lib/server/moderation/ModeratorAssignmentRepository.ts';
 import { applicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
 import { peopleSearchRepository } from '#lib/server/users/PeopleSearchRepository.ts';
+import { profanityTermRepository } from '#lib/server/profanity/ProfanityTermRepository.ts';
 
 const RETRY_DELAY_MILLISECONDS = 30_000;
 
@@ -21,7 +22,8 @@ const RETRY_DELAY_MILLISECONDS = 30_000;
  * Creates the indexes that enforce identities (Clerk user IDs, invitation token hashes, institution
  * names, course codes per institution, one membership per user and course,
  * one reply per submission, one of each emoji per person and target, one review per author and
- * course, one moderator assignment per user and course) and support current queries.
+ * course, one moderator assignment per user and course, one profanity term per kind and text) and support
+ * current queries.
  * `createIndex` is idempotent, so this runs on every start.
  *
  * Writes that rely on a unique index await `ensureIndexes()` first, so no duplicate can be
@@ -70,7 +72,8 @@ export class DatabaseIndexInitializer {
 			moderatorAssignmentRepository.ensureIndexes(),
 			moderationActionRepository.ensureIndexes(),
 			peopleSearchRepository.ensureIndexes(),
-			imageRepository.ensureIndexes()
+			imageRepository.ensureIndexes(),
+			profanityTermRepository.ensureIndexes()
 		]);
 	}
 }

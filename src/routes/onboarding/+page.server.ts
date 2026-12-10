@@ -5,6 +5,7 @@ import { completeOnboardingSchema } from '#lib/contracts/UserProfileContract.ts'
 import { AccessGuard } from '#lib/server/access/AccessGuard.ts';
 import { courseCatalogService } from '#lib/server/catalog/CourseCatalogService.ts';
 import { demoCatalogLoader } from '#lib/server/catalog/DemoCatalogLoader.ts';
+import { BlockedTermError } from '#lib/server/profanity/ProfanityFilter.ts';
 import { userProfileService } from '#lib/server/users/UserProfileService.ts';
 import type { Actions, PageServerLoad } from './$types';
 import { FormActionBody } from '#lib/server/http/FormActionBody.ts';
@@ -23,9 +24,10 @@ type OnboardingFieldErrors = Partial<
 function rejectOnboarding(
 	status: number,
 	submitted: Record<keyof OnboardingFieldErrors, string>,
-	errors: OnboardingFieldErrors
+	errors: OnboardingFieldErrors,
+	blockedTerm?: string
 ) {
-	return fail(status, { submitted, errors });
+	return fail(status, { submitted, errors, blockedTerm });
 }
 
 export const actions: Actions = {
@@ -52,7 +54,14 @@ export const actions: Actions = {
 			});
 		}
 
-		const result = await userProfileService.completeOnboarding(parsed.data, user);
+		let result;
+		try {
+			result = await userProfileService.completeOnboarding(parsed.data, user);
+		} catch (cause) {
+			if (!(cause instanceof BlockedTermError)) throw cause;
+			const field = cause.field === 'username' ? 'username' : 'displayName';
+			return rejectOnboarding(422, submitted, { [field]: 'blocked-term' }, cause.term);
+		}
 		if (result.kind === 'username-unavailable') {
 			return rejectOnboarding(409, submitted, { username: 'username-unavailable' });
 		}

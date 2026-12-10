@@ -117,7 +117,7 @@
 					</form>
 					{#if form?.displayNameError}
 						<p id="display-name-error" class="mt-2 text-sm text-error" role="alert">
-							{describeErrorCode(form.displayNameError)}
+							{describeErrorCode(form.displayNameError, form.blockedTerm)}
 						</p>
 					{/if}
 				{:else}

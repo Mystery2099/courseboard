@@ -15,6 +15,8 @@ import { PostRepository } from './PostRepository.ts';
 import type { ReplyWithAuthor } from './Reply.ts';
 import { ReplyRepository } from './ReplyRepository.ts';
 import { ReplyService } from './ReplyService.ts';
+import { ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
+import { ProfanityTermRepository } from '#lib/server/profanity/ProfanityTermRepository.ts';
 
 const student: ApplicationUser = {
 	id: '000000000000000000000001',
@@ -69,6 +71,12 @@ function createMentionService(events: ReturnType<typeof createEventPublisher>) {
 	);
 }
 
+function createProfanityFilterWithoutTerms() {
+	const terms = new ProfanityTermRepository();
+	vi.spyOn(terms, 'findAll').mockResolvedValue([]);
+	return new ProfanityFilter(terms);
+}
+
 function createService(storedPost: PostDetail | null = post) {
 	const replies = new ReplyRepository();
 	const posts = new PostRepository();
@@ -90,7 +98,8 @@ function createService(storedPost: PostDetail | null = post) {
 			events,
 			createMentionService(events),
 			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1)),
-			new FixedWindowRateLimiter(100, 60_000)
+			new FixedWindowRateLimiter(100, 60_000),
+			createProfanityFilterWithoutTerms()
 		),
 		replies,
 		recordReply,

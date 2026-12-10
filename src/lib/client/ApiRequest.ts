@@ -10,7 +10,9 @@ export class ApiRequestError extends Error {
 	constructor(
 		readonly status: number,
 		readonly code: string,
-		message: string
+		message: string,
+		/** The word to remove, with a `blocked-term` refusal. */
+		readonly blockedTerm?: string
 	) {
 		super(message);
 	}
@@ -62,7 +64,7 @@ export class ApiRequest {
 	private static async toError(response: Response): Promise<ApiRequestError> {
 		try {
 			const { error } = (await response.json()) as ApiErrorResponse;
-			return new ApiRequestError(response.status, error.code, error.message);
+			return new ApiRequestError(response.status, error.code, error.message, error.blockedTerm);
 		} catch {
 			return new ApiRequestError(
 				response.status,

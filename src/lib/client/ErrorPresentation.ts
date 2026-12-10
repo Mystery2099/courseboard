@@ -47,6 +47,10 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'too-many-posts': m.error_too_many_posts,
 	'too-many-replies': m.error_too_many_replies,
 	'too-many-redemption-attempts': m.error_too_many_redemption_attempts,
+	'blocked-term': m.error_blocked_term,
+	'profanity-term-exists': m.error_profanity_term_exists,
+	'profanity-term-limit-reached': m.error_profanity_term_limit_reached,
+	'profanity-term-not-found': m.error_profanity_term_not_found,
 	'title-required': m.validation_title_required,
 	'body-required': m.validation_body_required,
 	'text-too-long': m.validation_text_too_long,
@@ -62,11 +66,18 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'cursor-order-mismatch': m.validation_cursor_order_mismatch,
 	'profile-change-required': m.validation_profile_change_required,
 	'alt-text-required': m.validation_alt_text_required,
-	'removal-note-required': m.validation_removal_note_required
+	'removal-note-required': m.validation_removal_note_required,
+	'filter-word-required': m.validation_filter_word_required,
+	'filter-word-format': m.validation_filter_word_format
 };
 
-/** Translates an error code from the server; an unknown code reads as invalid input. */
-export function describeErrorCode(code: string): string {
+/**
+ * Translates an error code from the server; an unknown code reads as invalid input. A `blocked-term`
+ * refusal names the word when the server sent it.
+ */
+export function describeErrorCode(code: string, blockedTerm?: string): string {
+	if (code === 'blocked-term' && blockedTerm)
+		return m.error_blocked_term_named({ term: blockedTerm });
 	return ERROR_MESSAGES[isErrorCode(code) ? code : 'invalid-input']();
 }
 
@@ -91,7 +102,9 @@ export function describeFieldIssues(error: ZodError): Record<string, string | un
 
 /** Translates a failed API request, or uses the fallback when the request never got an answer. */
 export function describeRequestFailure(cause: unknown, fallback: () => string): string {
-	return cause instanceof ApiRequestError ? describeErrorCode(cause.code) : fallback();
+	return cause instanceof ApiRequestError
+		? describeErrorCode(cause.code, cause.blockedTerm)
+		: fallback();
 }
 
 /** Moves focus to the form's first field marked invalid, once the errors have rendered. */

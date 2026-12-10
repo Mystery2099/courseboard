@@ -19,6 +19,7 @@ import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { imageRepository } from './ImageRepository.ts';
 import { IMAGE_STORAGE_LIMIT_BYTES, ImageService } from './ImageService.ts';
 import type { ImageObjectStore } from './R2ImageObjectStore.ts';
+import { profanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 
 const testMongoDbUri = process.env.TEST_MONGODB_URI;
 
@@ -86,7 +87,8 @@ it.skipIf(!testMongoDbUri)(
 				mentionService,
 				images,
 				moderationActionRepository,
-				new FixedWindowRateLimiter(100, 60_000)
+				new FixedWindowRateLimiter(100, 60_000),
+				profanityFilter
 			);
 			const replies = new ReplyService(
 				replyRepository,
@@ -94,7 +96,8 @@ it.skipIf(!testMongoDbUri)(
 				contentEventPublisher,
 				mentionService,
 				images,
-				new FixedWindowRateLimiter(100, 60_000)
+				new FixedWindowRateLimiter(100, 60_000),
+				profanityFilter
 			);
 			const author = createUser('author');
 			const reader = createUser('reader');

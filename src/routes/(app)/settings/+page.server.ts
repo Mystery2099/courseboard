@@ -6,6 +6,7 @@ import {
 } from '#lib/contracts/UserProfileContract.ts';
 import { toValidationCode, type ErrorCode } from '#lib/contracts/ErrorContract.ts';
 import { AccessGuard } from '#lib/server/access/AccessGuard.ts';
+import { BlockedTermError } from '#lib/server/profanity/ProfanityFilter.ts';
 import { userProfileService } from '#lib/server/users/UserProfileService.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -28,6 +29,15 @@ function applySavedProfile(user: ApplicationUser, saved: OwnProfileResponse): vo
 	};
 }
 
+function rejectDisplayName(
+	status: number,
+	displayName: string,
+	displayNameError: ErrorCode | undefined,
+	blockedTerm?: string
+) {
+	return fail(status, { displayName, displayNameError, blockedTerm });
+}
+
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = AccessGuard.requireAdmittedUser(locals);
 	const profile = await userProfileService.getOwnProfile(user);
@@ -44,10 +54,16 @@ export const actions: Actions = {
 		const parsed = updateProfileSchema.safeParse({ displayName });
 		if (!parsed.success) {
 			const issueCode = z.flattenError(parsed.error).fieldErrors.displayName?.[0];
-			return fail(400, { displayName, displayNameError: toValidationCode(issueCode) });
+			return rejectDisplayName(400, displayName, toValidationCode(issueCode));
 		}
-		const profile = await userProfileService.updateProfile(parsed.data, user);
-		if (!profile) return fail(409, { displayName, displayNameError: ONBOARDING_REQUIRED });
+		let profile;
+		try {
+			profile = await userProfileService.updateProfile(parsed.data, user);
+		} catch (cause) {
+			if (!(cause instanceof BlockedTermError)) throw cause;
+			return rejectDisplayName(422, displayName, 'blocked-term', cause.term);
+		}
+		if (!profile) return rejectDisplayName(409, displayName, ONBOARDING_REQUIRED);
 		applySavedProfile(user, profile);
 		return { displayNameSaved: true };
 	},

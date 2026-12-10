@@ -14,6 +14,9 @@ export const timestampIdCursorSchema = z.string().regex(/^\d{1,15}_[a-f0-9]{24}$
 export const MULTILINE_TEXT_PATTERN = /^(?:[^\p{Cc}\p{Cs}]|[\n\r\t])*$/u;
 
 export interface ApiErrorResponse {
-	/** `message` is English for logs and other clients; the web client shows the code's translation. */
-	error: { code: RequestErrorCode; message: string };
+	/**
+	 * `message` is English for logs and other clients; the web client shows the code's translation.
+	 * `blockedTerm` comes with `blocked-term`, naming the word to remove.
+	 */
+	error: { code: RequestErrorCode; message: string; blockedTerm?: string };
 }
