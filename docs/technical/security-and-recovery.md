@@ -23,7 +23,7 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 | Identification and authentication failures | Clerk handles sign-up, required email verification, sessions, and brute-force protection on sign-in. Suspension denies requests and disconnects sockets. MFA is deferred because Clerk charges for it in production. Sockets verify the Clerk session token only in the handshake, and neither sockets nor `withClerkHandler` pin `authorizedParties`; one Clerk application serves only this app, and a socket only carries IDs and event details such as a post's kind, never post or reply text | Done |
 | Software and data integrity failures | Render only deploys `master` after CI passes. Uploaded images are typed from their bytes, then decoded and re-encoded by Sharp, which strips metadata, rather than stored as uploaded | Done |
 | Logging and monitoring failures | Moderation actions record the actor, target, reason, and time. Render keeps application logs, and `/api/health` reports database reachability | Done |
-| Server-side request forgery | The server never fetches URLs supplied by users. Link previews load linked HTTPS images and videos in the reader's browser, which lets the linked host see the reader's IP address; readers can hide a preview, and the [architecture](architecture.md#hosting-and-security) explains the tradeoff | Done by design |
+| Server-side request forgery | The server never fetches URLs supplied by users. Link previews load linked HTTPS images and videos in the reader's browser, which lets the linked host see the reader's IP address. Readers can hide an image preview, but it has already loaded by then, and video, YouTube, and Spotify previews have no hide control; the [architecture](architecture.md#hosting-and-security) explains the tradeoff | Done by design |
 
 ## Abuse and limits
 
@@ -115,7 +115,7 @@ The app recreates its indexes on startup.
 
 | Situation | Response |
 | --- | --- |
-| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch. Don't roll back past the December 6 release that removed spaces: older code expects `spaceId` fields that no longer exist, so going back that far also needs the backup taken before the cutover, and anything written since is lost ([data model simplification](data-model-simplification.md)) |
+| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch. Don't roll back past the December 6 release that removed spaces: older code expects `spaceId` fields that no longer exist, so going back that far also needs the backup taken before the cutover, and anything written since is lost. Keep the service and its previews suspended until that older release is deployed, so the current code can't write to the restored data first ([data model simplification](data-model-simplification.md)) |
 | Data is deleted or corrupted | Restore the latest backup; anything after it is lost, which is acceptable for an assignment with fictional data |
 | Atlas pauses the idle free cluster | Resume it from the Atlas dashboard |
 | A secret leaks | Rotate the Clerk keys or MongoDB password, update Render and `.env`, and redeploy |
