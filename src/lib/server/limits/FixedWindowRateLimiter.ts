@@ -1,3 +1,5 @@
+import { RateLimitExceededError, type RateLimitErrorCode } from './RateLimitExceededError.ts';
+
 /**
  * Counts uses per key in fixed time windows, in this process's memory. Render runs one instance, so
  * one process sees every request. Counts reset on restart, which only loosens a limit briefly.
@@ -27,6 +29,16 @@ export class FixedWindowRateLimiter {
 		if (currentWindow.count >= this.maximumPerWindow) return false;
 		currentWindow.count += 1;
 		return true;
+	}
+
+	/** Counts one use of `key`, or throws when its window is full. */
+	acquireOrThrow(key: string, code: RateLimitErrorCode): void {
+		if (this.tryAcquire(key)) return;
+		const currentWindow = this.windows.get(key);
+		const remainingMilliseconds = currentWindow
+			? currentWindow.startedAt + this.windowMilliseconds - this.now()
+			: 0;
+		throw new RateLimitExceededError(code, Math.max(1, Math.ceil(remainingMilliseconds / 1000)));
 	}
 
 	/** Whether `key` has a use left in its current window, without counting one. */

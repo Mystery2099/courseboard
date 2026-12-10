@@ -85,14 +85,16 @@ it.skipIf(!testMongoDbUri)(
 				courseModerationAccess,
 				mentionService,
 				images,
-				moderationActionRepository
+				moderationActionRepository,
+				new FixedWindowRateLimiter(100, 60_000)
 			);
 			const replies = new ReplyService(
 				replyRepository,
 				postRepository,
 				contentEventPublisher,
 				mentionService,
-				images
+				images,
+				new FixedWindowRateLimiter(100, 60_000)
 			);
 			const author = createUser('author');
 			const reader = createUser('reader');

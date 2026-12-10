@@ -23,8 +23,6 @@ export const { POST } = ApiRoute.serve(
 					'image-uploads-busy',
 					'Several images are uploading right now. Try again in a moment.'
 				);
-			case 'rate-limited':
-				return apiError(429, 'too-many-uploads', 'Too many uploads. Try again later.');
 			case 'unsupported-type':
 				return apiError(415, 'image-type-unsupported', 'Upload a JPEG, PNG, or WebP image.');
 			case 'too-large':

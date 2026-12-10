@@ -10,6 +10,7 @@ import {
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { clerkClient } from 'svelte-clerk/server';
 import { BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID } from '$app/env/private';
+import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
@@ -29,6 +30,10 @@ import {
 } from './InvitationRepository.ts';
 import { generateInvitationToken, hashInvitationToken } from './InvitationToken.ts';
 
+/** Failed attempts count too, so guessed tokens can't be tried quickly. */
+const REDEMPTION_ATTEMPTS_PER_HOUR = 10;
+const HOUR_IN_MILLISECONDS = 60 * 60 * 1000;
+
 /**
  * Decides who may use the application. A Clerk account alone grants nothing: admission requires
  * redeeming an invitation whose email matches one of the account's verified Clerk email
@@ -40,7 +45,8 @@ export class AdmissionService {
 
 	constructor(
 		private readonly users: ApplicationUserRepository,
-		private readonly invitations: InvitationRepository
+		private readonly invitations: InvitationRepository,
+		private readonly redemptionsByAccount: FixedWindowRateLimiter
 	) {}
 
 	/** Returns the admitted user for a Clerk identity, admitting the bootstrap administrator. */
@@ -114,6 +120,7 @@ export class AdmissionService {
 	async redeemInvitation(token: string, identity: string | null): Promise<RedemptionResult> {
 		const clerkUserId = AccessPolicy.requireIdentity(identity);
 		invitationTokenSchema.parse(token);
+		this.redemptionsByAccount.acquireOrThrow(clerkUserId, 'too-many-redemption-attempts');
 		const verifiedEmails = await this.findVerifiedEmailAddresses(clerkUserId);
 		const tokenHash = hashInvitationToken(token);
 		// The unique clerkUserId index is what prevents concurrent redemptions from admitting twice.
@@ -160,5 +167,6 @@ export class AdmissionService {
 
 export const admissionService = new AdmissionService(
 	applicationUserRepository,
-	invitationRepository
+	invitationRepository,
+	new FixedWindowRateLimiter(REDEMPTION_ATTEMPTS_PER_HOUR, HOUR_IN_MILLISECONDS)
 );

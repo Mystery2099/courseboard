@@ -13,6 +13,7 @@ import {
 	academicHistoryRepository,
 	type AcademicHistoryRepository
 } from '#lib/server/history/AcademicHistoryRepository.ts';
+import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
 import {
@@ -24,6 +25,7 @@ import {
 	type CourseModerationAccess
 } from '#lib/server/moderation/CourseModerationAccess.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
+import { postCreationRateLimiter } from './ContentCreationRateLimits.ts';
 import type { PostDocument } from './Post.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import { PostResponseMapper } from './PostResponseMapper.ts';
@@ -40,7 +42,9 @@ export class ReviewService {
 		private readonly histories: AcademicHistoryRepository,
 		private readonly courses: CourseRepository,
 		private readonly events: ContentEventPublisher,
-		private readonly moderation: CourseModerationAccess
+		private readonly moderation: CourseModerationAccess,
+		/** Shared with PostService, so reviews count toward the author's post limit. */
+		private readonly postsByAuthor: FixedWindowRateLimiter
 	) {}
 
 	async getCourseContext(
@@ -95,6 +99,7 @@ export class ReviewService {
 		) {
 			return { kind: 'history-required' };
 		}
+		this.postsByAuthor.acquireOrThrow(author.id, 'too-many-posts');
 		// Read before the insert, so a failed lookup can't fail a saved review.
 		const authorCanModerate = await this.moderation.canModerate(author, id);
 
@@ -177,5 +182,6 @@ export const reviewService = new ReviewService(
 	academicHistoryRepository,
 	courseRepository,
 	contentEventPublisher,
-	courseModerationAccess
+	courseModerationAccess,
+	postCreationRateLimiter
 );

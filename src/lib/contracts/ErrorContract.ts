@@ -39,7 +39,10 @@ export const REQUEST_ERROR_CODES = [
 	'image-too-large',
 	'image-unreadable',
 	'image-storage-full',
-	'too-many-uploads'
+	'too-many-uploads',
+	'too-many-posts',
+	'too-many-replies',
+	'too-many-redemption-attempts'
 ] as const;
 
 export type RequestErrorCode = (typeof REQUEST_ERROR_CODES)[number];

@@ -13,6 +13,7 @@ import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { AttachedImageMapper, ImageUnavailableError } from '#lib/server/media/AttachedImage.ts';
 import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
+import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
@@ -21,6 +22,7 @@ import {
 	type ContentEventPublisher
 } from '#lib/server/realtime/ContentEventPublisher.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
+import { replyCreationRateLimiter } from './ContentCreationRateLimits.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import type { ReplyDocument, ReplyWithAuthor } from './Reply.ts';
 import { replyRepository, type ReplyRepository } from './ReplyRepository.ts';
@@ -34,7 +36,8 @@ export class ReplyService {
 		private readonly posts: PostRepository,
 		private readonly events: ContentEventPublisher,
 		private readonly mentions: MentionService,
-		private readonly images: ImageService
+		private readonly images: ImageService,
+		private readonly repliesByAuthor: FixedWindowRateLimiter
 	) {}
 
 	/** Returns null when the post doesn't exist or the id is malformed. */
@@ -123,6 +126,15 @@ export class ReplyService {
 			}
 		}
 
+		// After the stored-submission check, so retrying a reply that was already stored isn't counted.
+		try {
+			this.repliesByAuthor.acquireOrThrow(author.id, 'too-many-replies');
+		} catch (cause) {
+			// A retry that overlapped its original request may find the reply stored by now.
+			const stored = await this.replies.findBySubmission(authorId, request.submissionId);
+			if (stored) return { kind: 'created', reply: ReplyService.toResponse(stored) };
+			throw cause;
+		}
 		const mentioned = await this.mentions.resolveMentions(request.bodyMarkdown, author);
 		const reply: ReplyDocument = {
 			_id: new ObjectId(),
@@ -225,5 +237,6 @@ export const replyService = new ReplyService(
 	postRepository,
 	contentEventPublisher,
 	mentionService,
-	imageService
+	imageService,
+	replyCreationRateLimiter
 );

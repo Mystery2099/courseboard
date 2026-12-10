@@ -21,6 +21,7 @@ import {
 import { ImageUnavailableError } from '#lib/server/media/AttachedImage.ts';
 import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
+import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
 import type { ParsedRemovePostRequest } from '#lib/contracts/ModerationContract.ts';
@@ -41,6 +42,7 @@ import type {
 	PostPagePosition,
 	ReviewPageCriteria
 } from './Post.ts';
+import { postCreationRateLimiter } from './ContentCreationRateLimits.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import { PostResponseMapper } from './PostResponseMapper.ts';
 import { replyRepository, type ReplyRepository } from './ReplyRepository.ts';
@@ -65,7 +67,8 @@ export class PostService {
 		private readonly moderation: CourseModerationAccess,
 		private readonly mentions: MentionService,
 		private readonly images: ImageService,
-		private readonly moderationActions: ModerationActionRepository
+		private readonly moderationActions: ModerationActionRepository,
+		private readonly postsByAuthor: FixedWindowRateLimiter
 	) {}
 
 	/** Returns null when the course doesn't exist or the id is malformed. */
@@ -121,6 +124,7 @@ export class PostService {
 		const author = AccessPolicy.requireOnboardedUser(actor);
 		const course = await this.findCourse(courseId);
 		if (!course) return { kind: 'course-not-found' };
+		this.postsByAuthor.acquireOrThrow(author.id, 'too-many-posts');
 		// Read before the insert, so a failed lookup can't fail a saved post and invite a duplicate retry.
 		const authorCanModerate = await this.moderation.canModerate(author, course.courseId);
 		const mentioned = await this.mentions.resolveMentions(request.bodyMarkdown, author);
@@ -444,5 +448,6 @@ export const postService = new PostService(
 	courseModerationAccess,
 	mentionService,
 	imageService,
-	moderationActionRepository
+	moderationActionRepository,
+	postCreationRateLimiter
 );

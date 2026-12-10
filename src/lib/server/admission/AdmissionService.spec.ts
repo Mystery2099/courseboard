@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId, type ClientSession } from 'mongodb';
 import { clerkClient } from 'svelte-clerk/server';
+import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
+import { RateLimitExceededError } from '#lib/server/limits/RateLimitExceededError.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
@@ -20,6 +22,10 @@ const administrator: ApplicationUser = {
 	profile: null
 };
 
+function createRedemptionLimiter(): FixedWindowRateLimiter {
+	return new FixedWindowRateLimiter(10, 60 * 60 * 1000);
+}
+
 afterEach(() => vi.restoreAllMocks());
 
 describe('invitation service boundary', () => {
@@ -32,7 +38,11 @@ describe('invitation service boundary', () => {
 		const insert = vi.spyOn(invitations, 'insert');
 		const revoke = vi.spyOn(invitations, 'revoke');
 		const findPending = vi.spyOn(invitations, 'findPending');
-		const service = new AdmissionService(new ApplicationUserRepository(), invitations);
+		const service = new AdmissionService(
+			new ApplicationUserRepository(),
+			invitations,
+			createRedemptionLimiter()
+		);
 
 		await expect(service.createInvitation('student@example.edu', actor)).rejects.toThrow();
 		expect(() => service.revokeInvitation(administrator.id, actor)).toThrow();
@@ -57,7 +67,11 @@ describe('invitation service boundary', () => {
 			}
 		]);
 		vi.spyOn(invitations, 'findRecentClosed').mockResolvedValue([]);
-		const service = new AdmissionService(new ApplicationUserRepository(), invitations);
+		const service = new AdmissionService(
+			new ApplicationUserRepository(),
+			invitations,
+			createRedemptionLimiter()
+		);
 
 		expect(await service.listInvitations(administrator)).toEqual({
 			pendingInvitations: [
@@ -77,7 +91,8 @@ describe('invitation service boundary', () => {
 	it('requires a signed-in identity before redeeming', async () => {
 		const service = new AdmissionService(
 			new ApplicationUserRepository(),
-			new InvitationRepository()
+			new InvitationRepository(),
+			createRedemptionLimiter()
 		);
 		await expect(service.redeemInvitation('a'.repeat(43), null)).rejects.toThrow('Sign in first.');
 	});
@@ -86,7 +101,11 @@ describe('invitation service boundary', () => {
 		const invitations = new InvitationRepository();
 		const insert = vi.spyOn(invitations, 'insert').mockResolvedValue();
 		const revoke = vi.spyOn(invitations, 'revoke').mockResolvedValue(true);
-		const service = new AdmissionService(new ApplicationUserRepository(), invitations);
+		const service = new AdmissionService(
+			new ApplicationUserRepository(),
+			invitations,
+			createRedemptionLimiter()
+		);
 		const result = await service.createInvitation('Student@Example.EDU', administrator);
 
 		expect(result.email).toBe('student@example.edu');
@@ -116,7 +135,7 @@ describe('invitation service boundary', () => {
 		vi.spyOn(users, 'findByClerkUserId').mockResolvedValue(null);
 		vi.spyOn(invitations, 'claim').mockResolvedValue({ _id: new ObjectId() });
 		vi.spyOn(users, 'insert').mockResolvedValue();
-		const service = new AdmissionService(users, invitations);
+		const service = new AdmissionService(users, invitations, createRedemptionLimiter());
 
 		await expect(service.redeemInvitation('a'.repeat(43), 'user_sam')).resolves.toEqual({
 			kind: 'admitted'
@@ -128,5 +147,38 @@ describe('invitation service boundary', () => {
 		await expect(service.redeemInvitation('a'.repeat(43), 'user_sam')).rejects.toThrow(
 			'Clerk is down.'
 		);
+	});
+	it('counts failed redemptions, so guessed tokens stop before reaching Clerk or MongoDB', async () => {
+		const users = new ApplicationUserRepository();
+		const invitations = new InvitationRepository();
+		vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
+		const startSession = vi.spyOn(mongoClientProvider, 'startSession').mockReturnValue({
+			withTransaction: (callback: () => Promise<unknown>) => callback(),
+			endSession: async () => {}
+		} as unknown as ClientSession);
+		vi.mocked(clerkClient.users.getUser).mockResolvedValue({ emailAddresses: [] } as never);
+		vi.spyOn(users, 'findByClerkUserId').mockResolvedValue(null);
+		vi.spyOn(invitations, 'claim').mockResolvedValue(null);
+		vi.spyOn(invitations, 'findByTokenHash').mockResolvedValue(null);
+		let now = 0;
+		const limiter = new FixedWindowRateLimiter(2, 60 * 60 * 1000, () => now);
+		const service = new AdmissionService(users, invitations, limiter);
+
+		for (const guess of ['a', 'b']) {
+			await expect(service.redeemInvitation(guess.repeat(43), 'user_sam')).resolves.toEqual({
+				kind: 'unavailable'
+			});
+		}
+		vi.mocked(clerkClient.users.getUser).mockClear();
+		startSession.mockClear();
+		now = 15 * 60 * 1000;
+		const refusal = service.redeemInvitation('c'.repeat(43), 'user_sam');
+		await expect(refusal).rejects.toBeInstanceOf(RateLimitExceededError);
+		await expect(refusal).rejects.toMatchObject({
+			code: 'too-many-redemption-attempts',
+			retryAfterSeconds: 45 * 60
+		});
+		expect(clerkClient.users.getUser).not.toHaveBeenCalled();
+		expect(startSession).not.toHaveBeenCalled();
 	});
 });

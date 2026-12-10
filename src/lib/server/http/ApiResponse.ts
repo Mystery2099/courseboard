@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import type { ApiErrorResponse } from '#lib/contracts/ApiContract.ts';
 import type { RequestErrorCode } from '#lib/contracts/ErrorContract.ts';
 import { AccessDeniedError, AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
+import { RateLimitExceededError } from '#lib/server/limits/RateLimitExceededError.ts';
 import { BoundedRequestBody, RequestBodyTimeoutError } from './BoundedRequestBody.ts';
 
 /** Far above any JSON write, while the image route's body limit applies to every route. */
@@ -30,6 +31,11 @@ export async function apiResponse(operation: () => Promise<Response>): Promise<R
 		}
 		if (cause instanceof AccessDeniedError) {
 			return apiError(ACCESS_DENIED_STATUSES[cause.code] ?? 403, cause.code, cause.message);
+		}
+		if (cause instanceof RateLimitExceededError) {
+			const response = apiError(429, cause.code, cause.message);
+			response.headers.set('retry-after', String(cause.retryAfterSeconds));
+			return response;
 		}
 		if (cause instanceof RequestBodyTimeoutError) {
 			return apiError(408, 'invalid-input', 'The request took too long to arrive.');
