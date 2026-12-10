@@ -62,10 +62,10 @@ Section labels (`text-overline`) are sentence case now, not tracked capitals.
 - **Post lists:** separate conversation cards, as in Teams: the title with the reply count at its end (the number, with the words for screen readers), then one row with the author, time, and badges. The Questions channel doesn't repeat the Question badge. Cards don't show an excerpt yet, since the list API doesn't send post text.
 - **Reviews:** Write a review sits beside the heading, the statistics share one compact line (two on narrow phones), and the order is a select beside the filters, so reviews start high on a phone. Who may write one is explained when Write a review is opened.
 - **Replies:** no bubble; they read as a chat timeline. Only the accepted answer gets a tinted panel, with a gold star beside "Accepted answer". From tablet up, reactions, Reply, and the menu share the byline's row.
-- **Profile sidebar (desktop):** your own profile is a space like a course: a banner with your avatar, display name, and username, then Profile, Account, and Preferences with icons. Phones show the three as underlined tabs, like channel tabs.
-- **Profiles:** one column with a short banner and an 80px avatar. Your own profile shows History beside Your activity from 1600px, where the space beside the sidebar fits both.
+- **Profile sidebar (desktop):** your own profile is a space like a course: a banner with your avatar, display name, and username, then Profile, Activity, Account, and Preferences with icons. Phones show the four as underlined tabs, like channel tabs, in 12px text below 360px so Preferences fits.
+- **Profiles:** one column with a short banner and an 80px avatar.
 - **Explore:** course cards in a grid, two columns from tablet and three from 1280px.
-- **Page widths:** reading pages (course posts, threads, Search, Mentions, Account, Preferences, other people's profiles) are 768px wide; Explore and your own profile widen for their grids.
+- **Page widths:** reading pages (course posts, threads, Search, Mentions, every page of your profile, other people's profiles) are 768px wide; Explore widens for its grid.
 - **Dock:** the space chip is filled with `primary`. Its buttons are sized in px, and its text labels (tablets) and the chip's channel name show only when the dock or chip is wide enough in rem, so enlarged text falls back to icons and the course code, wrapping onto a taller dock rather than pushing buttons off screen.
 
 ## Accessibility

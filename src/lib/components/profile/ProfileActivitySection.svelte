@@ -77,15 +77,15 @@
 	{/if}
 {/snippet}
 
-<section class="mt-10 min-[1600px]:mt-0" aria-labelledby="activity-heading">
-	<h2
+<section aria-labelledby="activity-heading">
+	<h1
 		bind:this={activityHeading}
 		id="activity-heading"
-		class="text-xl font-semibold outline-none"
+		class="text-headline font-bold outline-none"
 		tabindex="-1"
 	>
 		{m.profile_activity_heading()}
-	</h2>
+	</h1>
 	<p class="mt-2 text-sm text-on-surface-variant">{m.profile_activity_explanation()}</p>
 
 	<ToggleGroup.Root
