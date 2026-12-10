@@ -31,7 +31,6 @@ const MAX_UPLOADS_IN_PROGRESS = 4;
 export type ImageUploadResult =
 	| { kind: 'uploaded'; image: ImageUploadResponse }
 	| { kind: 'uploads-disabled' }
-	| { kind: 'rate-limited' }
 	| { kind: 'busy' }
 	| { kind: 'unsupported-type' }
 	| { kind: 'too-large' }
@@ -69,7 +68,7 @@ export class ImageService {
 		if (this.uploadsInProgress >= MAX_UPLOADS_IN_PROGRESS) return { kind: 'busy' };
 		this.uploadsInProgress++;
 		try {
-			if (!this.uploadsByUser.tryAcquire(uploader.id)) return { kind: 'rate-limited' };
+			this.uploadsByUser.acquireOrThrow(uploader.id, 'too-many-uploads');
 			// The counter document must exist before an upload can be counted against the limit.
 			await DatabaseIndexInitializer.ensureIndexes();
 			return await this.receiveAndStore(readBody, uploader.id, objectStore);
