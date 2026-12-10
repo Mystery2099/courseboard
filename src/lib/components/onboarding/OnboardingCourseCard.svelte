@@ -90,12 +90,11 @@
 				{m.course_space_following()}{:else}{m.course_space_follow()}{/if}
 		</Button>
 	</div>
-	{#if historyMutation.error || followingMutation.error}
-		<p class="mt-2 text-sm text-error" role="alert">
-			{describeRequestFailure(
-				historyMutation.error ?? followingMutation.error,
-				m.onboarding_course_change_failed
-			)}
-		</p>
-	{/if}
+	{#each [historyMutation.error, followingMutation.error] as failure, index (index)}
+		{#if failure}
+			<p class="mt-2 text-sm text-error" role="alert">
+				{describeRequestFailure(failure, m.onboarding_course_change_failed)}
+			</p>
+		{/if}
+	{/each}
 </li>

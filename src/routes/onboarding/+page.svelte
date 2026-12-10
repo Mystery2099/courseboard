@@ -56,6 +56,18 @@
 		await tick();
 		stepHeading?.focus();
 	}
+
+	// Step 1 has no submit button of its own, so Enter in the search field or on a school choice
+	// would submit the whole form. Load demo catalog is a button and still submits.
+	function preventSchoolStepSubmission(form: HTMLFormElement) {
+		const handleKeydown = (event: KeyboardEvent) => {
+			if (step !== 'school' || event.key !== 'Enter' || event.isComposing) return;
+			if (event.target instanceof HTMLButtonElement) return;
+			event.preventDefault();
+		};
+		form.addEventListener('keydown', handleKeydown);
+		return () => form.removeEventListener('keydown', handleKeydown);
+	}
 </script>
 
 <svelte:head><title>{m.onboarding_title()}</title></svelte:head>
@@ -89,6 +101,7 @@
 		action="?/completeOnboarding"
 		class="mt-8 flex flex-1 flex-col"
 		use:enhance={onboardingSubmission.submit}
+		{@attach preventSchoolStepSubmission}
 	>
 		<input type="hidden" name="primaryInstitutionId" value={primaryInstitutionId} />
 
@@ -132,10 +145,6 @@
 					<input
 						type="search"
 						bind:value={institutionQuery}
-						onkeydown={(event) => {
-							// The only text field on this step; Enter would otherwise submit the whole form.
-							if (event.key === 'Enter') event.preventDefault();
-						}}
 						placeholder={m.onboarding_search_schools()}
 						class="min-h-13 w-full rounded-full py-3 pr-4 pl-12 text-base"
 					/>
