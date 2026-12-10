@@ -43,14 +43,17 @@
 	</div>
 	{#if postsQuery.isPending}
 		<p class="px-4 pt-2 pb-4 text-sm text-on-surface-variant">{m.common_loading()}</p>
-	{:else if postsQuery.isError}
+	{:else if postsQuery.isError && recentPosts.length === 0}
 		<p class="px-4 pt-2 pb-4 text-sm text-error" role="alert">
 			{m.profile_activity_load_failed()}
 		</p>
 	{:else if recentPosts.length === 0}
-		<p class="px-4 pt-2 pb-4 text-sm text-on-surface-variant">
-			{m.profile_activity_no_posts()}
-		</p>
+		<!-- Loaded pages may hold only removed posts while older ones remain, so it's not always none. -->
+		{#if !postsQuery.hasNextPage}
+			<p class="px-4 pt-2 pb-4 text-sm text-on-surface-variant">
+				{m.profile_activity_no_posts()}
+			</p>
+		{/if}
 	{:else}
 		<ul class="mt-2 divide-y border-t">
 			{#each recentPosts as post (post.id)}

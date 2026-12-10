@@ -41,8 +41,13 @@ export class FormActionSubmission {
 		this.isPending = true;
 		this.failureMessage = null;
 		return async ({ result, update }) => {
-			// Leaving the page abandons the submission, so a late result doesn't navigate back to it.
-			if (FormActionSubmission.currentPageAddress() !== submittedFrom) {
+			// Leaving the page abandons the submission, so a late result doesn't navigate back to it. A
+			// form that applies its result in place, such as Follow beside every channel, still shows it.
+			if (
+				submissionNumber === this.latestSubmissionNumber &&
+				this.options.updateOptions?.navigate !== false &&
+				FormActionSubmission.currentPageAddress() !== submittedFrom
+			) {
 				this.abandon();
 			}
 			if (submissionNumber !== this.latestSubmissionNumber) {
