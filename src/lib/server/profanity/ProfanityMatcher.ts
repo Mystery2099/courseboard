@@ -8,10 +8,13 @@ interface CompiledPhrase {
 /**
  * Finds blocked terms used as whole words, ignoring case. Letters and combining marks make up words,
  * so `class` doesn't contain `ass`, while digits and underscores separate them, so `bad_word1`
- * contains `bad` and `word`. An occurrence inside an allowed phrase, such as `Moby Dick`, is fine.
- * Accents are kept, since removing them would turn Spanish words into different ones.
+ * contains `bad` and `word`. An occurrence inside a longer allowed phrase, such as `Moby Dick`, is
+ * fine. Email addresses are exempt. Accents are kept, since removing them would turn Spanish words
+ * into different ones.
  */
 export class ProfanityMatcher {
+	private static readonly EMAIL_ADDRESS_PATTERN = /[^\s@]+@[^\s@]+\.[^\s@]+/u;
+
 	private readonly blockedTerms: CompiledPhrase[];
 	private readonly allowedPhrases: CompiledPhrase[];
 
@@ -35,26 +38,40 @@ export class ProfanityMatcher {
 	/** The first blocked term `text` uses outside an allowed phrase, or null. */
 	findBlockedTerm(text: string): string | null {
 		if (this.blockedTerms.length === 0) return null;
-		const normalizedText = ProfanityMatcher.normalize(text);
-		const allowedRanges = this.allowedPhrases.flatMap((phrase) =>
-			ProfanityMatcher.findRanges(phrase.pattern, normalizedText)
-		);
-		for (const term of this.blockedTerms) {
-			const isUsed = ProfanityMatcher.findRanges(term.pattern, normalizedText).some(
-				([start, end]) =>
-					!allowedRanges.some(
-						([allowedStart, allowedEnd]) => allowedStart <= start && end <= allowedEnd
-					)
-			);
-			if (isUsed) return term.text;
+		for (const run of ProfanityMatcher.normalize(text).split(
+			ProfanityMatcher.EMAIL_ADDRESS_PATTERN
+		)) {
+			const term = this.findBlockedTermInRun(run);
+			if (term) return term;
 		}
 		return null;
 	}
 
-	/** Like `findBlockedTerm`, reading only the prose: code, link addresses, and bare addresses are exempt. */
+	/** Like `findBlockedTerm`, reading only the prose: code and bare web addresses are exempt too. */
 	findBlockedTermInMarkdown(markdown: string): string | null {
 		if (this.blockedTerms.length === 0) return null;
-		return this.findBlockedTerm(MarkdownRenderer.toFilteredProse(markdown));
+		for (const run of MarkdownRenderer.toFilteredProse(markdown)) {
+			const term = this.findBlockedTerm(run);
+			if (term) return term;
+		}
+		return null;
+	}
+
+	private findBlockedTermInRun(normalizedText: string): string | null {
+		const allowedRanges = this.allowedPhrases.flatMap((phrase) =>
+			ProfanityMatcher.findRanges(phrase.pattern, normalizedText)
+		);
+		// Only a longer allowed phrase covers an occurrence, so a word on both lists stays blocked.
+		const isCovered = ([start, end]: [number, number]) =>
+			allowedRanges.some(
+				([allowedStart, allowedEnd]) =>
+					allowedStart <= start && end <= allowedEnd && allowedEnd - allowedStart > end - start
+			);
+		for (const term of this.blockedTerms) {
+			const ranges = ProfanityMatcher.findRanges(term.pattern, normalizedText);
+			if (ranges.some((range) => !isCovered(range))) return term.text;
+		}
+		return null;
 	}
 
 	private static compile(phrase: string): CompiledPhrase {
@@ -62,14 +79,15 @@ export class ProfanityMatcher {
 		const escaped = text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 		return {
 			text,
-			pattern: new RegExp(`(?<![\\p{L}\\p{M}])${escaped}(?![\\p{L}\\p{M}])`, 'gu')
+			// A lookahead finds overlapping occurrences too.
+			pattern: new RegExp(`(?<![\\p{L}\\p{M}])(?=(${escaped})(?![\\p{L}\\p{M}]))`, 'gu')
 		};
 	}
 
 	private static findRanges(pattern: RegExp, text: string): [number, number][] {
 		return Array.from(text.matchAll(pattern), (match) => [
 			match.index,
-			match.index + match[0].length
+			match.index + match[1].length
 		]);
 	}
 }

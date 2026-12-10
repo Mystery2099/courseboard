@@ -91,15 +91,16 @@ export class MarkdownRenderer {
 	}
 
 	/**
-	 * The prose the word filter reads: like `toPlainText`, but without inline code or bare web and
-	 * email addresses either. Each one left out reads as a space, so the words around it stay apart.
+	 * The prose the word filter reads, as separate runs of text: like `toPlainText`, but without inline
+	 * code or bare web and email addresses either. Each one left out, like each block, ends a run, so
+	 * a phrase is never read across it.
 	 */
-	static toFilteredProse(markdown: string): string {
+	static toFilteredProse(markdown: string): string[] {
 		return MarkdownRenderer.parser
 			.parse(markdown, {})
 			.filter((token) => !MarkdownRenderer.SKIPPED_PLAIN_TEXT_BLOCKS.has(token.type))
-			.map((token) => MarkdownRenderer.proseText(token.children ?? []))
-			.join(' ');
+			.flatMap((token) => MarkdownRenderer.proseRuns(token.children ?? []))
+			.filter((run) => run.trim());
 	}
 
 	/**
@@ -337,20 +338,25 @@ export class MarkdownRenderer {
 		return mentionToken.content.slice(1).toLowerCase();
 	}
 
-	private static proseText(tokens: Token[]): string {
-		let text = '';
+	private static proseRuns(tokens: Token[]): string[] {
+		const runs = [''];
 		let bareLinkDepth = 0;
 		for (const token of tokens) {
 			const isBareLink = token.markup === 'linkify' || token.markup === 'autolink';
-			if (token.type === 'link_open' && isBareLink) bareLinkDepth += 1;
-			else if (token.type === 'link_close' && isBareLink) bareLinkDepth -= 1;
+			if (token.type === 'link_open' && isBareLink) {
+				bareLinkDepth += 1;
+				runs.push('');
+			} else if (token.type === 'link_close' && isBareLink) bareLinkDepth -= 1;
 			else if (bareLinkDepth > 0) continue;
-			else if (token.type === 'image') text += MarkdownRenderer.proseText(token.children ?? []);
-			else if (token.type === 'text' || token.type === 'mention') text += token.content;
-			else if (['code_inline', 'softbreak', 'hardbreak'].includes(token.type)) text += ' ';
-			if (token.type === 'link_close' && isBareLink) text += ' ';
+			else if (token.type === 'code_inline') runs.push('');
+			else if (token.type === 'softbreak' || token.type === 'hardbreak')
+				runs[runs.length - 1] += ' ';
+			else if (token.type === 'text' || token.type === 'mention')
+				runs[runs.length - 1] += token.content;
+			else if (token.type === 'image')
+				runs.push(...MarkdownRenderer.proseRuns(token.children ?? []), '');
 		}
-		return text;
+		return runs;
 	}
 
 	private static inlineText(tokens: Token[]): string {

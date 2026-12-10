@@ -21,6 +21,7 @@ describe('profanity matcher', () => {
 		expect(matcher.findBlockedTerm('These boots are Darn  Tough.')).toBeNull();
 		expect(matcher.findBlockedTerm('What the heck, darn tough')).toBeNull();
 		expect(matcher.findBlockedTerm('darn tough, darn it')).toBe('darn');
+		expect(new ProfanityMatcher(['darn'], ['darn']).findBlockedTerm('darn')).toBe('darn');
 	});
 
 	it('exempts Markdown code and bare addresses, but not formatted prose or link text', () => {
@@ -30,5 +31,7 @@ describe('profanity matcher', () => {
 		expect(matcher.findBlockedTermInMarkdown('**da**rn')).toBe('darn');
 		expect(matcher.findBlockedTermInMarkdown('[heck](https://example.com)')).toBe('heck');
 		expect(matcher.findBlockedTermInMarkdown('da`x`rn')).toBeNull();
+		expect(matcher.findBlockedTermInMarkdown('darn `x` tough')).toBe('darn');
+		expect(matcher.findBlockedTerm('Mail darn@example.com')).toBeNull();
 	});
 });
