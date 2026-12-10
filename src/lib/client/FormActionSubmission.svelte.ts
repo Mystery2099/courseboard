@@ -1,4 +1,5 @@
 import type { ActionResult, SubmitFunction } from '$app/forms';
+import { invalidateAll } from '$app/navigation';
 import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 import { m } from '#lib/paraglide/messages.js';
 
@@ -22,12 +23,28 @@ export class FormActionSubmission {
 	isPending = $state(false);
 	failureMessage = $state<string | null>(null);
 
+	/** Counts submissions, so only the latest one that hasn't been abandoned applies its result. */
+	private latestSubmissionNumber = 0;
+
 	constructor(private readonly options: FormActionSubmissionOptions = {}) {}
 
+	/** Ignores the result of a submission still waiting, such as when its editor is cancelled. */
+	abandon(): void {
+		this.latestSubmissionNumber += 1;
+		this.isPending = false;
+		this.failureMessage = null;
+	}
+
 	readonly submit: SubmitFunction = ({ formElement }) => {
+		const submissionNumber = ++this.latestSubmissionNumber;
 		this.isPending = true;
 		this.failureMessage = null;
 		return async ({ result, update }) => {
+			if (submissionNumber !== this.latestSubmissionNumber) {
+				// A newer submission or a closed editor owns the message, but saved data still refreshes.
+				if (result.type === 'success') await invalidateAll();
+				return;
+			}
 			try {
 				if (result.type === 'error') {
 					// A refusal the server explained, such as a suspension, carries its code.

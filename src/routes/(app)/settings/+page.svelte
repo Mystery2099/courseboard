@@ -23,15 +23,15 @@
 	// The control that started or ended editing disappears, so focus moves to its replacement.
 	async function startEditingDisplayName() {
 		isEditingDisplayName = true;
-		// A save that failed after an earlier Cancel isn't about this edit.
-		displayNameSubmission.failureMessage = null;
+		// A save still waiting from an earlier Cancel isn't about this edit.
+		displayNameSubmission.abandon();
 		await tick();
 		displayNameInput?.focus();
 	}
 
 	async function stopEditingDisplayName() {
 		isEditingDisplayName = false;
-		displayNameSubmission.failureMessage = null;
+		displayNameSubmission.abandon();
 		await tick();
 		editDisplayNameButton?.focus();
 	}
