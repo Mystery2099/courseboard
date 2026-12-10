@@ -23,6 +23,8 @@
 	// The control that started or ended editing disappears, so focus moves to its replacement.
 	async function startEditingDisplayName() {
 		isEditingDisplayName = true;
+		// A save that failed after an earlier Cancel isn't about this edit.
+		displayNameSubmission.failureMessage = null;
 		await tick();
 		displayNameInput?.focus();
 	}
@@ -59,8 +61,12 @@
 	}
 
 	const keyboardShortcutsDialog = getKeyboardShortcutsDialogOpener();
+	// While a failed send's message shows, the earlier validation message is hidden, and so is the
+	// field's invalid state that points at it.
 	const displayNameError = $derived(
-		form?.displayNameError ? describeErrorCode(form.displayNameError, form.blockedTerm) : null
+		!displayNameSubmission.failureMessage && form?.displayNameError
+			? describeErrorCode(form.displayNameError, form.blockedTerm)
+			: null
 	);
 
 	// Rows sit in a rounded, clipped list, so their focus ring is drawn inside the row.

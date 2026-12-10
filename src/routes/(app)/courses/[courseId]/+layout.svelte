@@ -162,9 +162,11 @@
 		>
 	</div>
 	{#if followSubmission.failureMessage}
-		<p class="mt-2 text-sm" role="alert">{followSubmission.failureMessage}</p>
+		<p class="mt-2 text-sm text-error" role="alert">{followSubmission.failureMessage}</p>
 	{:else if page.form?.followingError}
-		<p class="mt-2 text-sm" role="alert">{describeErrorCode(page.form.followingError)}</p>
+		<p class="mt-2 text-sm text-error" role="alert">
+			{describeErrorCode(page.form.followingError)}
+		</p>
 	{/if}
 	{#if wasAddedToHistory}
 		<p class="mt-2 text-sm text-on-surface-variant" role="status">
