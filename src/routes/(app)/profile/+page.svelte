@@ -17,10 +17,10 @@
 <svelte:head><title>{m.profile_title()}</title></svelte:head>
 
 <!--
-	A dashboard: summary tiles, history with recent posts beside it, then followed courses across the
-	width. The columns follow the width left beside the sidebar, so the history table never gets squeezed.
+	A dashboard: summary tiles, recent posts beside followed courses, then the history across the width,
+	its terms in columns on wide screens. Columns follow the width left beside the sidebar, not the window.
 -->
-<main class="@container mx-auto max-w-7xl pb-8">
+<main class="@container mx-auto max-w-[96rem] pb-8">
 	<ProfileHeader
 		username={data.profile.username}
 		displayName={data.profile.displayName}
@@ -34,18 +34,15 @@
 			initialHistoryLoadedAt={data.historyLoadedAt}
 			followedCourseCount={data.followedCourses.length}
 		/>
-		<div class="grid gap-8 @6xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] @6xl:items-start">
-			<AcademicHistorySection
-				initialHistory={data.history}
-				initialHistoryLoadedAt={data.historyLoadedAt}
-				username={data.profile.username}
-				primaryInstitutionId={data.profile.primaryInstitution.id}
-			/>
+		<div class="grid gap-6 @2xl:grid-cols-2 @2xl:items-start">
 			<RecentPostsCard />
-			<!-- Full width under both, so a long list spreads into columns instead of a tall strip. -->
-			<div class="@6xl:col-span-2">
-				<FollowedCoursesCard courses={data.followedCourses} />
-			</div>
+			<FollowedCoursesCard courses={data.followedCourses} />
 		</div>
+		<AcademicHistorySection
+			initialHistory={data.history}
+			initialHistoryLoadedAt={data.historyLoadedAt}
+			username={data.profile.username}
+			primaryInstitutionId={data.profile.primaryInstitution.id}
+		/>
 	</div>
 </main>

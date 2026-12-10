@@ -22,13 +22,12 @@
 			>
 		</p>
 	{:else}
-		<!-- Tiles fill the card's width, so a long list spreads out when the card has room. -->
-		<ul class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2 p-3">
+		<ul class="mt-2 divide-y border-t">
 			{#each courses as course (course.id)}
 				<li>
 					<a
 						href={resolve('/(app)/courses/[courseId]', { courseId: course.id })}
-						class="block h-full rounded-xl border list-row px-3 py-2 [--state-base:var(--surface)]"
+						class="block list-row px-4 py-3 [--state-base:var(--surface)]"
 					>
 						<span class="block font-mono text-sm font-semibold text-primary">{course.code}</span>
 						<span class="block wrap-break-word">{course.title}</span>

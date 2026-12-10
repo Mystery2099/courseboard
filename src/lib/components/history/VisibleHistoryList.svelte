@@ -18,7 +18,7 @@
 	</p>
 {:else}
 	{#each groups as group (group.key)}
-		<div class="mt-4 overflow-hidden rounded-card border bg-surface">
+		<div class="@container mt-4 overflow-hidden rounded-card border bg-surface">
 			<h3 class="border-b px-4 py-3 text-overline text-on-surface-variant">
 				{group.heading}
 			</h3>
