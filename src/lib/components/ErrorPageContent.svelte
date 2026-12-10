@@ -10,8 +10,9 @@
 	import SearchX from 'lucide-svelte/icons/search-x';
 
 	const isForbidden = $derived(page.status === 403);
+	// Only the administrator check's own refusal; a suspension there keeps its own explanation.
 	const isAdministratorArea = $derived(
-		isForbidden && (page.route.id?.startsWith('/(app)/admin') ?? false)
+		page.error?.code === 'forbidden' && (page.route.id?.startsWith('/(app)/admin') ?? false)
 	);
 	const heading = $derived(
 		page.status === 404

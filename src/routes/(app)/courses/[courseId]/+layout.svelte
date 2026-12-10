@@ -94,7 +94,11 @@
 		void CourseNavigationApiClient.recordVisit(data.course.id).catch(() => undefined);
 	});
 	// Stays on the current channel or thread; the action itself lives on Overview.
-	const followSubmission = new FormActionSubmission({ updateOptions: { navigate: false } });
+	// One per course, since this layout stays mounted: a late result stays with the course it was for.
+	const followSubmission = $derived.by(() => {
+		void data.course.id;
+		return new FormActionSubmission({ updateOptions: { navigate: false } });
+	});
 	// Kept per course, since this layout stays mounted when moving between courses.
 	let expandedDescriptionCourseId = $state<string | null>(null);
 	const isDescriptionExpanded = $derived(expandedDescriptionCourseId === data.course.id);
@@ -130,7 +134,11 @@
 
 {#snippet courseActions()}
 	<div class="flex flex-wrap gap-2">
-		<form method="POST" action={followActionUrl} use:enhance={followSubmission.submit}>
+		<form
+			method="POST"
+			action={followActionUrl}
+			use:enhance={(input) => followSubmission.submit(input)}
+		>
 			<Button
 				variant={data.course.isFollowed ? 'tonal' : 'filled'}
 				size="compact"

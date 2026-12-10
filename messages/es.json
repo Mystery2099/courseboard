@@ -432,7 +432,7 @@
 	"error_invalid_input": "Revisa lo que escribiste e inténtalo de nuevo.",
 	"error_internal_error": "Algo salió mal de nuestro lado. Inténtalo de nuevo.",
 	"error_unavailable": "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
-	"error_offline": "Estás sin conexión, así que no se envió nada. Inténtalo de nuevo cuando tengas conexión.",
+	"error_offline": "Estás sin conexión, así que puede que no se haya enviado. Cuando tengas conexión, compruébalo antes de volver a intentarlo.",
 	"error_course_not_found": "Este curso no existe.",
 	"error_post_not_found": "Esta publicación no existe.",
 	"error_reply_not_found": "Esta respuesta no pertenece a la pregunta.",

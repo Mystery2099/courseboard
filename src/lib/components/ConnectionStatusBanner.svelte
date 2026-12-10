@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { online } from 'svelte/reactivity/window';
-	import { invalidateAll } from '$app/navigation';
 	import Wifi from 'lucide-svelte/icons/wifi';
 	import WifiOff from 'lucide-svelte/icons/wifi-off';
 	import RefreshCw from 'lucide-svelte/icons/refresh-cw';
@@ -21,16 +20,17 @@
 
 	$effect(() => {
 		if (online.current === false) {
-			untrack(() => (offlineSince ??= new Date()));
+			untrack(() => {
+				if (!offlineSince) offlineSince = new Date();
+			});
 			showsBackOnline = false;
 			return;
 		}
 		if (!online.current || !untrack(() => offlineSince)) return;
 		offlineSince = null;
+		// Query data refetches on its own once the browser is back online. Page data loaded by the
+		// server is left alone: a reload on a connection that drops again would replace the page.
 		showsBackOnline = true;
-		// Query data refetches on its own once the browser is back online; page data loaded by the
-		// server is refreshed here.
-		void invalidateAll();
 		const timer = setTimeout(() => (showsBackOnline = false), BACK_ONLINE_NOTICE_MS);
 		return () => clearTimeout(timer);
 	});

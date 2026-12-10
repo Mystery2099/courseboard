@@ -432,7 +432,7 @@
 	"error_invalid_input": "Check what you entered and try again.",
 	"error_internal_error": "Something went wrong on our side. Try again.",
 	"error_unavailable": "Couldn't reach the server. Check your connection and try again.",
-	"error_offline": "You’re offline, so nothing was sent. Try again once you’re connected.",
+	"error_offline": "You’re offline, so this may not have gone through. Once you’re connected, check before trying again.",
 	"error_course_not_found": "This course does not exist.",
 	"error_post_not_found": "This post does not exist.",
 	"error_reply_not_found": "This reply does not belong to the question.",

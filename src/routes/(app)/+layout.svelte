@@ -8,7 +8,6 @@
 	import FloatingDock from '#lib/components/FloatingDock.svelte';
 	import MentionNotice from '#lib/components/MentionNotice.svelte';
 	import ConnectionStatusBanner from '#lib/components/ConnectionStatusBanner.svelte';
-	import NavigationProgress from '#lib/components/NavigationProgress.svelte';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { mentionQueryKeys } from '#lib/client/content/MentionApiClient.ts';
 	import { PhoneDock, setPhoneDock } from '#lib/client/navigation/PhoneDock.svelte.ts';
@@ -106,7 +105,6 @@
 
 <HotkeysProvider appHotkeys={KEYBOARD_SHORTCUTS}>
 	<KeyboardShortcutsDialog bind:open={isKeyboardShortcutsDialogOpen} />
-	<NavigationProgress />
 	<MentionNotice />
 	<HotkeysProvider scope={PAGE_SHORTCUT_SCOPE}>
 		<PageNavigationShortcuts

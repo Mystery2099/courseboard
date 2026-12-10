@@ -1,5 +1,5 @@
 import type { ActionResult, SubmitFunction } from '$app/forms';
-import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
+import { describeErrorCode, describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 import { m } from '#lib/paraglide/messages.js';
 
 /** The options of SvelteKit's `update`, which applies a result as a plain form would. */
@@ -30,7 +30,11 @@ export class FormActionSubmission {
 		return async ({ result, update }) => {
 			try {
 				if (result.type === 'error') {
-					this.failureMessage = describeRequestFailure(result.error, m.error_internal_error);
+					// A refusal the server explained, such as a suspension, carries its code.
+					const { code } = result.error;
+					this.failureMessage = code
+						? describeErrorCode(code)
+						: describeRequestFailure(result.error, m.error_internal_error);
 				} else {
 					await update({ reset: false, ...this.options.updateOptions });
 				}

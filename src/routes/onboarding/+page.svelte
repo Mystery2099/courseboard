@@ -2,9 +2,10 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { tick } from 'svelte';
 	import Search from 'lucide-svelte/icons/search';
 	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
-	import { describeErrorCode, focusFirstInvalidField } from '#lib/client/ErrorPresentation.ts';
+	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -17,10 +18,15 @@
 	let primaryInstitutionId = $state('');
 	let username = $state('');
 	let displayName = $state('');
-	// A refused field gets focus, so its error is read out with it.
+	// A refused field gets focus, so its error is read out with it. Radios can't be marked invalid,
+	// so a refused school focuses its first choice, which the error describes.
 	const onboardingSubmission = new FormActionSubmission({
-		afterResult: (result, form) => {
-			if (result.type === 'failure') void focusFirstInvalidField(form);
+		afterResult: async (result, form) => {
+			if (result.type !== 'failure') return;
+			await tick();
+			form
+				.querySelector<HTMLElement>('[aria-invalid="true"], [aria-describedby="school-error"]')
+				?.focus();
 		}
 	});
 
@@ -91,7 +97,8 @@
 						class="mt-4"
 						type="submit"
 						formaction="?/loadDemoCatalog"
-						formnovalidate>{m.onboarding_load_demo_catalog()}</Button
+						formnovalidate
+						disabled={onboardingSubmission.isPending}>{m.onboarding_load_demo_catalog()}</Button
 					>
 				{:else}
 					<p class="mt-6 text-on-surface-variant" role="status">
@@ -127,6 +134,7 @@
 									name="institutionChoice"
 									value={institution.id}
 									bind:group={primaryInstitutionId}
+									aria-describedby={form?.errors.primaryInstitutionId ? 'school-error' : undefined}
 								/>
 							</label>
 						{:else}
@@ -138,7 +146,7 @@
 				</fieldset>
 			{/if}
 			{#if form?.errors.primaryInstitutionId}
-				<p class="mt-3 text-sm text-error" role="alert">
+				<p id="school-error" class="mt-3 text-sm text-error" role="alert">
 					{describeErrorCode(form.errors.primaryInstitutionId)}
 				</p>
 			{/if}
@@ -208,9 +216,6 @@
 			{/if}
 
 			<div class="mt-auto pt-8">
-				{#if onboardingSubmission.failureMessage}
-					<p class="mb-3 text-sm text-error" role="alert">{onboardingSubmission.failureMessage}</p>
-				{/if}
 				<Button
 					variant="filled"
 					class="w-full"
@@ -219,6 +224,10 @@
 					>{onboardingSubmission.isPending ? m.common_saving() : m.common_continue()}</Button
 				>
 			</div>
+		{/if}
+		<!-- Either step can submit, the school step through Load demo catalog. -->
+		{#if onboardingSubmission.failureMessage}
+			<p class="mt-3 text-sm text-error" role="alert">{onboardingSubmission.failureMessage}</p>
 		{/if}
 	</form>
 </main>
