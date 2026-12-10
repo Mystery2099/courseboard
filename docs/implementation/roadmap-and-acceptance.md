@@ -25,7 +25,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 ## Stage 1: finish one course workflow
 
 - [x] Load the demo institution and course catalog repeatably from the admin page. Each course's space is created in the same transaction.
-- [ ] Make the full demonstration dataset repeatable, including histories, roles, and content. *Fictional accounts, histories, and posts are already in the shared Atlas database for search checks.*
+- [x] ~~Make the full demonstration dataset repeatable.~~ Dropped December 10, 2026: Professor Enke evaluates the deployed site with his own account, so there's no scripted demo to reset. *Fictional accounts, histories, and posts stay in the shared Atlas database so search has something to find.*
 - [x] Implement primary-institution onboarding, unique usernames, editable display names, course discovery, following, and last-course navigation. *Onboarding asks for the school, then the username and display name, then offers the school's courses to add to history or follow.*
 - [x] Implement private-by-default history entries, repeated attempts, season/year terms, private notes, and profile visibility. *Built on the profile page, course pages, other students' profile pages, and the last onboarding step, with Preview as others and a setting that hides the primary institution.*
 - [x] Implement questions, discussions, one-level replies, accepted answers, and locked discussions. *Built on the Overview, Questions, and Discussion views with thread pages. Bodies render as Markdown since Stage 3. Administrators and each course's moderators can lock.*
@@ -69,7 +69,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 - [ ] Verify that new users have enough guidance to find courses, record history, and post.
 - [ ] Run a few informal usability checks with students, mainly searching for a course, editing history, and posting on a phone.
 - [ ] Self-review the app with the [self-review questions](../course/lab-self-review-questions.md) after first using it and again after several sessions. Record the answers, and any peer evaluations with my response and what I changed, in `docs/reviews/`.
-- [x] Document setup, environment variables, deployment, free-tier limits, and demonstration accounts. *In the [setup and demo guide](setup-and-demo.md).*
+- [x] Document setup, environment variables, deployment, free-tier limits, and the accounts on the site. *In the [setup and access guide](setup-and-access.md).*
 - [ ] Test a restore from backup, following the recovery plan.
-- [ ] Invite the professor and prepare a repeatable demonstration of documents, indexes, filtering, aggregation, WebSockets, images, and administrative roles. *The [demo script](setup-and-demo.md#demo-script) covers everything except images, which aren't built yet; the invitation is still to be sent.*
-- [ ] Demonstrate to Professor Enke, then submit through Blackboard with a cover page (my name, the professor's name, and a description of the lab). The syllabus allows at most two submissions a week, so plan around other assignments.
+- [ ] Invite Professor Enke, following [how he gets an account](setup-and-access.md#how-professor-enke-gets-an-account). He evaluates the production site with his own account instead of a scripted demo.
+- [ ] Discuss the lab with Professor Enke after he's used it, then submit through Blackboard with a cover page (my name, the professor's name, and a description of the lab). The syllabus allows at most two submissions a week, so plan around other assignments.

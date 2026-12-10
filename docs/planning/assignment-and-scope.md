@@ -16,7 +16,7 @@ Professor Enke's [lab checklist](../course/lab-checklist.md) applies to all labs
 
 ## Connecting the assignment to the app
 
-| The lab asks for | What I'm planning to demonstrate |
+| The lab asks for | How Courseboard covers it |
 | --- | --- |
 | Academic histories | Students can add and edit their own self-reported courses, statuses, and terms, with private-by-default visibility |
 | Academic opinions | Structured reviews, questions, and discussions attached to actual course records |
@@ -24,8 +24,8 @@ Professor Enke's [lab checklist](../course/lab-checklist.md) applies to all labs
 | Commenting | Replies under questions, discussions, and reviews |
 | Web hosting | A real browser-accessible deployment: SvelteKit on Render Free, MongoDB on Atlas Free |
 | Different administrative roles | Regular users, course moderators, and platform administrators with server-enforced permissions |
-| Database choice and approval | Approved November 4, 2026; explain why MongoDB fits during the demonstration |
-| Demonstration and submission | Show data, queries, indexes, aggregate review statistics, permission checks, and working behavior; then submit as instructed |
+| Database choice and approval | Approved November 4, 2026; the [MongoDB model](../technical/mongodb-model.md) explains why it fits |
+| Demonstration and submission | Professor Enke makes an account from an invitation and uses the production site himself; we discuss it, then I submit as instructed |
 
 ## Professor approval
 
@@ -33,4 +33,4 @@ I emailed Professor Enke a proposal on November 3, 2026: a web-based academic di
 
 He replied on November 4: "Your lab sounds good!" We'd already discussed it in person. He said the proposal was good, that he **expects WebSockets**, and that **Markdown support is a given**. Neither is written in the handout, but both are requirements for this project.
 
-The scope has narrowed since the proposal: general communities and Experience posts are deferred, and academic history is kept in its own collection instead of embedded (see the [decision register](decision-register.md)). I'll point out those changes during the demonstration rather than presenting the original proposal as what was built.
+The scope has narrowed since the proposal: general communities and Experience posts are deferred, and academic history is kept in its own collection instead of embedded (see the [decision register](decision-register.md)). I'll point out those changes when we discuss the lab rather than presenting the original proposal as what was built.
