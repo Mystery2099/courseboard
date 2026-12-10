@@ -13,9 +13,12 @@ interface CompiledPhrase {
  * into different ones.
  */
 export class ProfanityMatcher {
-	/** Punctuation other than `.` ends an address, so `a@b.com,word` still reads `word`. */
+	/**
+	 * The characters an address's local part may use, then a domain. Other punctuation ends it, so
+	 * `a@b.com,word` still reads `word`.
+	 */
 	private static readonly EMAIL_ADDRESS_PATTERN =
-		/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
+		/[\p{L}\p{N}!#$%&'*+/=?^_`{|}~.-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
 
 	private readonly blockedTerms: CompiledPhrase[];
 	private readonly allowedPhrases: CompiledPhrase[];
@@ -40,9 +43,12 @@ export class ProfanityMatcher {
 	/** The first blocked term `text` uses outside an allowed phrase, or null. */
 	findBlockedTerm(text: string): string | null {
 		if (this.blockedTerms.length === 0) return null;
-		for (const run of ProfanityMatcher.normalize(text).split(
-			ProfanityMatcher.EMAIL_ADDRESS_PATTERN
-		)) {
+		const normalizedText = ProfanityMatcher.normalize(text);
+		// Looking for addresses only where there's an `@` keeps long text without one quick.
+		const runs = normalizedText.includes('@')
+			? normalizedText.split(ProfanityMatcher.EMAIL_ADDRESS_PATTERN)
+			: [normalizedText];
+		for (const run of runs) {
 			const term = this.findBlockedTermInRun(run);
 			if (term) return term;
 		}

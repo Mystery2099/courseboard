@@ -32,7 +32,7 @@ describe('profanity matcher', () => {
 		expect(matcher.findBlockedTermInMarkdown('[heck](https://example.com)')).toBe('heck');
 		expect(matcher.findBlockedTermInMarkdown('da`x`rn')).toBeNull();
 		expect(matcher.findBlockedTermInMarkdown('darn `x` tough')).toBe('darn');
-		expect(matcher.findBlockedTerm('Mail darn@example.com')).toBeNull();
+		expect(matcher.findBlockedTerm('Mail darn!lab@example.com')).toBeNull();
 		expect(matcher.findBlockedTerm('alice@example.com,Darn')).toBe('darn');
 		expect(matcher.findBlockedTermInMarkdown('d![ar](https://example.com)n')).toBe('darn');
 	});
