@@ -3,6 +3,7 @@ import { MongoServerError, ObjectId } from 'mongodb';
 import { createReviewSchema, updateReviewSchema } from '#lib/contracts/ReviewContract.ts';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { AcademicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
+import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { CourseModerationAccess } from '#lib/server/moderation/CourseModerationAccess.ts';
@@ -76,7 +77,8 @@ function createService() {
 			histories,
 			courses,
 			events,
-			new CourseModerationAccess(assignments)
+			new CourseModerationAccess(assignments),
+			new FixedWindowRateLimiter(100, 60_000)
 		),
 		reviews,
 		posts,

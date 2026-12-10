@@ -89,7 +89,8 @@ function createService(storedPost: PostDetail | null = post) {
 			posts,
 			events,
 			createMentionService(events),
-			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1))
+			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1)),
+			new FixedWindowRateLimiter(100, 60_000)
 		),
 		replies,
 		recordReply,

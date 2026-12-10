@@ -105,7 +105,8 @@ function createService(storedPost: PostDetail | null = question) {
 			moderation,
 			createMentionService(events),
 			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1)),
-			moderationActions
+			moderationActions,
+			new FixedWindowRateLimiter(100, 60_000)
 		),
 		posts,
 		replies,
