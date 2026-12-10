@@ -53,8 +53,10 @@ export class FormActionSubmission {
 					await update({ reset: false, ...this.options.updateOptions });
 				}
 			} finally {
-				this.isPending = false;
+				// A submit or abandon made while `update` ran owns the state from here.
+				if (submissionNumber === this.latestSubmissionNumber) this.isPending = false;
 			}
+			if (submissionNumber !== this.latestSubmissionNumber) return;
 			await this.options.afterResult?.(result, formElement);
 		};
 	};

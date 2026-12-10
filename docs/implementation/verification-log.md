@@ -243,7 +243,7 @@ What each area already had, and what the pass above added. "—" means the state
 | Explore, Search | Added (navigation bar) | Search added | Added | — | — | — | — |
 | Profile, history, someone else's profile | Done | Done | Added | Done | Done | — | Done |
 | Settings | Added (navigation bar) | — | Added | Done | — | — | Added |
-| Onboarding | Added (navigation bar) | Done | — | Added (focus and links) | — | — | Added |
+| Onboarding | Added (navigation bar) | Done | Added (offline message) | Added (focus and links) | — | — | Added |
 | Mentions | Done | Added | Added (refetch on reconnect) | — | — | — | — |
 | Admin pages | Added (navigation bar) | Done | Added (banner) | Done | Added (403 page) | — | Unchanged (error page) |
 
