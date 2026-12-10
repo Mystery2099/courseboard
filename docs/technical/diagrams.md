@@ -57,8 +57,8 @@ erDiagram
     USERS ||--o{ POSTS : authors
     POSTS ||--o{ REPLIES : has
     REPLIES |o--o{ REPLIES : "one level of nesting"
-    POSTS |o--o{ IMAGES : "up to two"
-    REPLIES |o--o{ IMAGES : "up to two"
+    POSTS |o--o{ IMAGES : "in its thread"
+    REPLIES |o--o{ IMAGES : "attached to"
     USERS ||--o{ MODERATOR_ASSIGNMENTS : holds
     COURSES ||--o{ MODERATOR_ASSIGNMENTS : "moderated by"
     USERS ||--o| INVITATIONS : redeems
@@ -79,7 +79,7 @@ erDiagram
         ObjectId userId FK
         ObjectId courseId FK
         string status "Planning, Taking, Took"
-        object term "season and year; null while Planning"
+        object term "season and year; may be null only while Planning"
         string visibility "Private, Visible"
         string privateNote "owner only"
     }
@@ -133,7 +133,7 @@ Pages, API routes, image requests, and socket subscriptions all go through the s
 
 ```mermaid
 flowchart TD
-    request["Request: page, API, image, or socket subscription"]
+    request["Request: page, API, image, or socket handshake"]
     session{"Valid Clerk session?"}
     profile{"Admitted application user<br/>linked by clerkUserId?"}
     suspended{"Suspended?"}
@@ -154,7 +154,7 @@ flowchart TD
     permission -- yes --> projection
 ```
 
-Owner-only data, meaning private history entries and notes, fails the permission check for everyone else, administrators included. The sign-in page, invitation pages, and `/api/health` are the only public routes. A socket's session is checked once, at the handshake; each course subscription then rechecks admission and the course.
+Owner-only data, meaning private history entries and notes, fails the permission check for everyone else, administrators included. The sign-in page, invitation pages, and `/api/health` are the only public routes, and redeeming an invitation needs only a Clerk session. A post or reply holds up to two images; an image attached to a reply also records the reply's post, so removing the post hides every image in its thread. A socket's session is checked once, at the handshake; each course subscription then rechecks admission and the course.
 
 ## Invitation and admission
 
@@ -205,7 +205,7 @@ sequenceDiagram
 
     Writer->>App: POST reply (submissionId, Markdown)
     App->>App: Zod validation, permission, lock, and profanity checks
-    App->>DB: Insert reply (unique submissionId) and bump thread lastActivityAt
+    App->>DB: Insert reply (unique per author and submissionId) and bump thread lastActivityAt
     DB-->>App: Stored
     App-->>Writer: 201 with the stored reply
     App->>IO: Emit reply.created { courseId, postId, replyId } to the course room, except the writer

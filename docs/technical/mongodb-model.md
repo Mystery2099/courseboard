@@ -135,7 +135,7 @@ A student might take the same course twice or change a status from Planning to T
 He evaluates the deployed site with his own account rather than a scripted demo, so this is what I'd point to when we discuss it:
 
 - **Documents and boundaries:** the collections table above, and why [history](#why-academic-history-has-its-own-collection) and [reactions](#why-reactions-have-their-own-collection) are separate collections while [mentions](#why-mentions-live-on-posts-and-replies), review details, and attached images are embedded.
-- **Indexes:** every index above exists for a query the app makes. The [verification log](../implementation/verification-log.md) records `explain()` plans showing them used: on Atlas for search and people filtering, and on a local copy of the data for the others.
+- **Indexes:** every index above exists for a query the app makes. The [verification log](../implementation/verification-log.md) records `explain()` plans for the ones behind the main reads: on Atlas for search and people filtering, and on local copies of the data for history, threads, reviews, mentions, and moderator checks.
 - **Privacy in queries:** people search reads only `visibility: 'visible'` history entries, so a private entry can't match, count, or appear, for anyone, administrators included.
 - **Aggregation:** the [review statistics](#review-aggregation-example), which read published reviews only.
 - **Transactions:** Atlas Free is a replica set, so redeeming an invitation, moderation actions with their log entries, and account deletion each run in one transaction. Realtime doesn't use change streams: the server publishes a Socket.IO notice after its own write succeeds.
