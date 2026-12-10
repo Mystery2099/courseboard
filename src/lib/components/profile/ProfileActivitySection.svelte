@@ -77,7 +77,7 @@
 	{/if}
 {/snippet}
 
-<section class="mt-10 wide:mt-0" aria-labelledby="activity-heading">
+<section class="mt-10 min-[1600px]:mt-0" aria-labelledby="activity-heading">
 	<h2
 		bind:this={activityHeading}
 		id="activity-heading"

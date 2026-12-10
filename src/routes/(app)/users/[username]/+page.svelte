@@ -67,7 +67,7 @@
 			{m.person_own_profile_notice()}
 			<a
 				class="font-semibold text-primary underline-offset-2 hover:underline"
-				href={resolve('/(app)/profile')}>{m.person_edit_profile()}</a
+				href={resolve('/(app)/profile/account')}>{m.person_edit_profile()}</a
 			>
 		</p>
 	{/if}
