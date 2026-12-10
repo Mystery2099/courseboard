@@ -15,10 +15,11 @@ interface CompiledPhrase {
 export class ProfanityMatcher {
 	/**
 	 * The characters an address's local part may use, then a domain. Other punctuation ends it, so
-	 * `a@b.com,word` still reads `word`.
+	 * `a@b.com,word` still reads `word`. The standard's length limits keep a long run without a
+	 * domain from being rescanned at every position.
 	 */
 	private static readonly EMAIL_ADDRESS_PATTERN =
-		/[\p{L}\p{N}!#$%&'*+/=?^_`{|}~.-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/u;
+		/[\p{L}\p{N}!#$%&'*+/=?^_`{|}~.-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/u;
 
 	private readonly blockedTerms: CompiledPhrase[];
 	private readonly allowedPhrases: CompiledPhrase[];
@@ -30,12 +31,13 @@ export class ProfanityMatcher {
 
 	/**
 	 * Lowercase NFKC, so full-width and other compatibility letters read as ordinary ones, without
-	 * invisible format characters and with each run of spaces as one space.
+	 * invisible characters such as format marks and grapheme joiners, and with each run of spaces as
+	 * one space.
 	 */
 	static normalize(text: string): string {
 		return text
 			.normalize('NFKC')
-			.replace(/\p{Cf}/gu, '')
+			.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
 			.toLowerCase()
 			.replace(/\s+/g, ' ');
 	}
