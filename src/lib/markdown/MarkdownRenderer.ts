@@ -91,6 +91,18 @@ export class MarkdownRenderer {
 	}
 
 	/**
+	 * The prose the word filter reads: like `toPlainText`, but without inline code or bare web and
+	 * email addresses either. Each one left out reads as a space, so the words around it stay apart.
+	 */
+	static toFilteredProse(markdown: string): string {
+		return MarkdownRenderer.parser
+			.parse(markdown, {})
+			.filter((token) => !MarkdownRenderer.SKIPPED_PLAIN_TEXT_BLOCKS.has(token.type))
+			.map((token) => MarkdownRenderer.proseText(token.children ?? []))
+			.join(' ');
+	}
+
+	/**
 	 * The links `toHtml` keeps, in reading order. `text` is null for a bare address, whose text is
 	 * the address itself.
 	 */
@@ -323,6 +335,22 @@ export class MarkdownRenderer {
 	/** Usernames are stored lowercase, so `@Alex_M` mentions `alex_m`. */
 	private static mentionedUsername(mentionToken: Token): string {
 		return mentionToken.content.slice(1).toLowerCase();
+	}
+
+	private static proseText(tokens: Token[]): string {
+		let text = '';
+		let bareLinkDepth = 0;
+		for (const token of tokens) {
+			const isBareLink = token.markup === 'linkify' || token.markup === 'autolink';
+			if (token.type === 'link_open' && isBareLink) bareLinkDepth += 1;
+			else if (token.type === 'link_close' && isBareLink) bareLinkDepth -= 1;
+			else if (bareLinkDepth > 0) continue;
+			else if (token.type === 'image') text += MarkdownRenderer.proseText(token.children ?? []);
+			else if (token.type === 'text' || token.type === 'mention') text += token.content;
+			else if (['code_inline', 'softbreak', 'hardbreak'].includes(token.type)) text += ' ';
+			if (token.type === 'link_close' && isBareLink) text += ' ';
+		}
+		return text;
 	}
 
 	private static inlineText(tokens: Token[]): string {
