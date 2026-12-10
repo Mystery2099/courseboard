@@ -30,18 +30,18 @@
 		loadedPosts.filter((post) => !post.isRemoved).slice(0, SHOWN_POST_COUNT)
 	);
 
-	// A page of only removed posts hides older visible ones, so look a few pages further.
+	// Removed posts can crowd visible ones off the first page, so look a few pages further.
 	$effect(() => {
 		const pageCount = postsQuery.data?.pages.length ?? 0;
 		if (
 			pageCount > 0 &&
 			pageCount < MAX_PAGES_SEARCHED_FOR_VISIBLE_POSTS &&
-			recentPosts.length === 0 &&
+			recentPosts.length < SHOWN_POST_COUNT &&
 			postsQuery.hasNextPage &&
-			!postsQuery.isFetchingNextPage &&
+			!postsQuery.isFetching &&
 			!postsQuery.isError
 		) {
-			void postsQuery.fetchNextPage();
+			void postsQuery.fetchNextPage({ cancelRefetch: false });
 		}
 	});
 </script>
