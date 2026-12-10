@@ -11,6 +11,7 @@ When we settle something, add it here with what we chose, what we rejected, and 
 | Area | What we've settled | Why it matters |
 | --- | --- | --- |
 | Product | Academic course discussion/review platform, not a Discord replacement | The course information needs to be useful beyond conversations |
+| Name | **Courseboard**, at courseboard.mathewtech.us, with its own favicon (named November 16, 2026; was open question D01) | Replaces the placeholder in branding, page titles, and URLs |
 | Professor requirements | WebSockets and Markdown | Professor Enke expects both; everything else is my own scope. See [professor approval](assignment-and-scope.md#professor-approval) |
 | Discussion format | Questions and discussions stay threads, each with a title and its own replies, and course views list threads rather than one running chat feed (November 19, 2026) | In the Discord comparison, participants found Discord harder to search, and most scrolled instead. In the course study, one time-sorted feed was hard to keep up with "unless you are looking at it 24/7." A thread keeps a question and its answers together. See the [student feature research](student-feature-research.md) |
 | Navigation | Each course gets one **space** with fixed Overview, Questions, Reviews, and Discussion views; general communities are deferred | Familiar navigation without becoming a chat clone. Overview combines activity so a quieter course doesn't look empty |
@@ -87,7 +88,6 @@ When we settle something, add it here with what we chose, what we rejected, and 
 
 | ID | Question | Current leaning / what it affects |
 | --- | --- | --- |
-| D01 | What's the app called? | Still a placeholder; affects branding, URLs, and metadata |
 | D07 | On desktop, does a new post use a dialog or a full page? | Both were explored; mobile is full screen either way |
 | D13 | Do moderators need a separate escalation flow? | Reports and a course-scoped queue only; no escalation planned |
 | D17 | Google login? | Undecided; email/password comes first |

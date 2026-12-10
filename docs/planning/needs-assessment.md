@@ -5,6 +5,8 @@
 **Status:** Second version, November 8, 2026; before most of the implementation  
 **Previous version:** [November 4, 2026](needs-assessment-original.md)
 
+> **Since this version (December 10, 2026).** The assessment below still describes the problem and the users, but some plans changed while building. Academic history got its own collection rather than being embedded in users. Image bytes moved to a private Cloudflare R2 bucket, with a 9.5 GB quota, and MongoDB keeps only each image's record. Course spaces stopped being separate records: each course is its own space ([data model simplification](../technical/data-model-simplification.md)). Reports and removing individual replies were [delegated](../implementation/delegated-work.md). The [product spec](../product/product-spec.md) and [decision register](decision-register.md) have the current scope.
+
 ## Introduction
 
 For my NoSQL Database Lab, I'm building a web-based platform where students can ask about courses, discuss them, review them, and keep a record of their own academic history. Professor Enke approved the proposal on November 4, 2026. Since then, I've narrowed the scope quite a bit, so this version replaces the first one rather than patching it. The [first version](needs-assessment-original.md) is still there if anyone wants to see how the plan evolved.

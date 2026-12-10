@@ -24,7 +24,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 
 ## Stage 1: finish one course workflow
 
-- [x] Load the demo institution and course catalog repeatably from the admin page. Each course's space is created in the same transaction.
+- [x] Load the demo institution and course catalog repeatably from the admin page. Each course is its own discussion space, so loading creates nothing else.
 - [x] ~~Make the full demonstration dataset repeatable.~~ Dropped December 10, 2026: Professor Enke evaluates the deployed site with his own account, so there's no scripted demo to reset. *Fictional accounts, histories, and posts stay in the shared Atlas database so search has something to find.*
 - [x] Implement primary-institution onboarding, unique usernames, editable display names, course discovery, following, and last-course navigation. *Onboarding asks for the school, then the username and display name, then offers the school's courses to add to history or follow.*
 - [x] Implement private-by-default history entries, repeated attempts, season/year terms, private notes, and profile visibility. *Built on the profile page, course pages, other students' profile pages, and the last onboarding step, with Preview as others and a setting that hides the primary institution.*
@@ -57,7 +57,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 ## Stage 4: polish and demonstrate
 
 - [ ] Finish checking core flows at 360 × 640, larger phones, tablet, and desktop with keyboard and touch access. *The log records responsive layout, keyboard focus, automated accessibility, and Android checks for specific flows.*
-- [x] Complete loading, empty, offline, validation, permission, upload-failure, and failed-submission states. *The [verification log](verification-log.md) has the audit; admin form actions still open the error page when a submit gets no result.*
+- [x] Complete loading, empty, offline, validation, permission, upload-failure, and failed-submission states. *The [verification log](verification-log.md) has the audit. Admin forms keep the page with a message when a submit gets no result, since December 10.*
 - [ ] Verify privacy and permissions with separate accounts. At minimum:
   - Another student can't retrieve my private course or note through a direct ID, profile, search result, or statistic, and neither can an administrator.
   - Following a course doesn't create a history entry or expose one that already exists, and publishing a review doesn't change a history entry's visibility.
@@ -70,6 +70,6 @@ The [verification log](verification-log.md) records the evidence and distinguish
 - [ ] Run a few informal usability checks with students, mainly searching for a course, editing history, and posting on a phone.
 - [ ] Self-review the app with the [self-review questions](../course/lab-self-review-questions.md) after first using it and again after several sessions. Record the answers, and any peer evaluations with my response and what I changed, in `docs/reviews/`.
 - [x] Document setup, environment variables, deployment, free-tier limits, and the accounts on the site. *In the [setup and access guide](setup-and-access.md).*
-- [ ] Test a restore from backup, following the recovery plan.
+- [x] Test a restore from backup, following the recovery plan. *A production backup was restored into a local replica set with matching counts on December 6, and the runbook's commands were tested on scratch databases on December 3. A full restore into Atlas is left for a real incident.*
 - [ ] Invite Professor Enke, following [how he gets an account](setup-and-access.md#how-professor-enke-gets-an-account). He evaluates the production site with his own account instead of a scripted demo.
 - [ ] Discuss the lab with Professor Enke after he's used it, then submit through Blackboard with a cover page (my name, the professor's name, and a description of the lab). The syllabus allows at most two submissions a week, so plan around other assignments.

@@ -2,6 +2,22 @@
 
 Problems that cost real time, what I tried, and what stuck. The [decision register](../planning/decision-register.md) records the outcome; this records how I got there, for the development reflections. Newest topic first.
 
+## Removing course spaces from live data (December 6, 2026)
+
+Every course had a `spaces` document that nothing read, and posts, memberships, and moderator assignments stored both `spaceId` and `courseId`. The [data model simplification](../technical/data-model-simplification.md) has the reasoning. Changing the code was the easy part; the database already held real accounts and posts, and Render's pull request previews share it.
+
+### What made it risky
+
+The old release looked courses up by `spaceId` and would leave new posts out of course views. Its `(userId, spaceId)` membership index would refuse anyone's second follow, because new memberships have no `spaceId`. So the old and new releases couldn't run side by side, a preview would have swapped the indexes while production still ran the old code, and going back meant restoring a backup, not just redeploying.
+
+### What I did
+
+I suspended the Render service, took a `mongodump` of production, resumed it, and restored that backup into a throwaway local replica set, where every collection's count matched. I ran the index swap and the migration on that copy first. Then I merged without a preview, waited until Render showed the old instance gone, checked the indexes on Atlas, and ran the migration there. It removed `spaceId` from 1,279 courses, 87 posts, 18 memberships, and 3 assignments, and dropped `spaces`. A course page and following and unfollowing a course still worked on the live site afterward.
+
+### What I'd keep doing
+
+Building each new index before dropping the old one meant uniqueness never lapsed, and making the migration refuse to start when the data wasn't in the state it expected meant a mistake would stop it rather than half-apply it. The dress rehearsal on a restored copy doubled as the first real restore test of the [backup plan](../technical/security-and-recovery.md#data-recovery).
+
 ## Matching the designs with shadcn-svelte (November 16, 2026)
 
 The screens had drifted from the exports in `docs/design/`, and buttons and chips came from a hand-written file of class lists. I moved the controls to shadcn-svelte components, which keep Bits UI underneath, and then went through the built screens against the designs.
