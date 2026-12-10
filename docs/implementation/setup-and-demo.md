@@ -100,7 +100,7 @@ Compare the result with the numbers at the top of CISY 8503's **Reviews** view. 
 3. React to the reply with an emoji in one browser; the count changes in the other.
 4. Post a new question as one account while the other is on the course's Overview; **Show 1 new post** appears.
 
-Updates are sent through Socket.IO over WebSockets only after MongoDB saves the write. A disconnected browser shows Reconnecting… and refreshes when it comes back.
+Updates are sent through Socket.IO over WebSockets only after MongoDB saves the write. A browser whose socket stays disconnected for three seconds shows Reconnecting… above the page and refreshes when it comes back. An offline browser says so, and anything sent meanwhile fails with that reason and keeps its text.
 
 ### 5. Administrator → moderator → member
 
