@@ -22,11 +22,11 @@
 		staleTime: 0
 	}));
 
+	const loadedPosts = $derived(
+		(postsQuery.data?.pages ?? []).flatMap((page) => (page.type === 'replies' ? [] : page.posts))
+	);
 	const recentPosts = $derived(
-		(postsQuery.data?.pages ?? [])
-			.flatMap((page) => (page.type === 'replies' ? [] : page.posts))
-			.filter((post) => !post.isRemoved)
-			.slice(0, SHOWN_POST_COUNT)
+		loadedPosts.filter((post) => !post.isRemoved).slice(0, SHOWN_POST_COUNT)
 	);
 </script>
 
@@ -48,8 +48,8 @@
 			{m.profile_activity_load_failed()}
 		</p>
 	{:else if recentPosts.length === 0}
-		<!-- Loaded pages may hold only removed posts while older ones remain, so it's not always none. -->
-		{#if !postsQuery.hasNextPage}
+		<!-- Removed posts are still posts; they're listed on the Activity page instead. -->
+		{#if loadedPosts.length === 0 && !postsQuery.hasNextPage}
 			<p class="px-4 pt-2 pb-4 text-sm text-on-surface-variant">
 				{m.profile_activity_no_posts()}
 			</p>

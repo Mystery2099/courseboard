@@ -17,8 +17,8 @@
 <svelte:head><title>{m.profile_title()}</title></svelte:head>
 
 <!--
-	A dashboard: summary tiles, then history with followed courses and recent posts beside it. The
-	columns follow the width left beside the sidebar, so the history table never gets squeezed.
+	A dashboard: summary tiles, history with recent posts beside it, then followed courses across the
+	width. The columns follow the width left beside the sidebar, so the history table never gets squeezed.
 -->
 <main class="@container mx-auto max-w-7xl pb-8">
 	<ProfileHeader
@@ -41,9 +41,10 @@
 				username={data.profile.username}
 				primaryInstitutionId={data.profile.primaryInstitution.id}
 			/>
-			<div class="grid gap-6 @2xl:grid-cols-2 @2xl:items-start @6xl:grid-cols-1">
+			<RecentPostsCard />
+			<!-- Full width under both, so a long list spreads into columns instead of a tall strip. -->
+			<div class="@6xl:col-span-2">
 				<FollowedCoursesCard courses={data.followedCourses} />
-				<RecentPostsCard />
 			</div>
 		</div>
 	</div>
