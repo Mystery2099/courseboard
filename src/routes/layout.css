@@ -373,6 +373,16 @@
 	}
 }
 
+/* The bar under `NavigationProgress`, sliding across while a page loads. */
+@keyframes navigation-progress {
+	from {
+		translate: -100% 0;
+	}
+	to {
+		translate: 300% 0;
+	}
+}
+
 /* Section labels ("Fall 2026 · Alfred State"), in sentence case. */
 @utility text-overline {
 	font-size: 0.8125rem;

@@ -17,6 +17,7 @@
 	} from '#lib/client/navigation/CourseChannel.ts';
 	import { CourseNavigationApiClient } from '#lib/client/catalog/CourseNavigationApiClient.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { untrack } from 'svelte';
 	import { useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
 	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
@@ -48,7 +49,6 @@
 
 	const queryClient = useQueryClient();
 	const getRealtimeConnection = getRealtimeConnectionAccessor();
-	const isReconnecting = $derived(getRealtimeConnection()?.status === 'disconnected');
 	const courseActivityNotices = new CourseActivityNotices();
 	setCourseActivityNotices(courseActivityNotices);
 
@@ -93,7 +93,12 @@
 	$effect(() => {
 		void CourseNavigationApiClient.recordVisit(data.course.id).catch(() => undefined);
 	});
-	let isFollowPending = $state(false);
+	// Stays on the current channel or thread; the action itself lives on Overview.
+	// One per course, since this layout stays mounted: a late result stays with the course it was for.
+	const followSubmission = $derived.by(() => {
+		void data.course.id;
+		return new FormActionSubmission({ updateOptions: { navigate: false } });
+	});
 	// Kept per course, since this layout stays mounted when moving between courses.
 	let expandedDescriptionCourseId = $state<string | null>(null);
 	const isDescriptionExpanded = $derived(expandedDescriptionCourseId === data.course.id);
@@ -127,39 +132,20 @@
 
 <svelte:head><title>{data.course.code} · {data.course.title}</title></svelte:head>
 
-<!-- Shown in whichever header is on screen; the live region below announces it. -->
-{#snippet reconnectingStatus()}
-	{#if isReconnecting}
-		<p class="shrink-0 text-xs text-on-surface-variant" aria-hidden="true">
-			{m.realtime_reconnecting()}
-		</p>
-	{/if}
-{/snippet}
-
 {#snippet courseActions()}
 	<div class="flex flex-wrap gap-2">
 		<form
 			method="POST"
 			action={followActionUrl}
-			use:enhance={() => {
-				isFollowPending = true;
-				return async ({ update }) => {
-					try {
-						// Stay on the current channel or thread; the action itself lives on Overview.
-						await update({ navigate: false });
-					} finally {
-						isFollowPending = false;
-					}
-				};
-			}}
+			use:enhance={(input) => followSubmission.submit(input)}
 		>
 			<Button
 				variant={data.course.isFollowed ? 'tonal' : 'filled'}
 				size="compact"
 				class="max-w-full whitespace-normal"
 				type="submit"
-				disabled={isFollowPending}
-				aria-busy={isFollowPending}
+				disabled={followSubmission.isPending}
+				aria-busy={followSubmission.isPending}
 			>
 				{#if data.course.isFollowed}<Check size={18} />
 					{m.course_space_following()}{:else}{m.course_space_follow()}{/if}
@@ -175,8 +161,12 @@
 			}}>{m.course_space_add_to_history()}</Button
 		>
 	</div>
-	{#if page.form?.followingError}
-		<p class="mt-2 text-sm" role="alert">{describeErrorCode(page.form.followingError)}</p>
+	{#if followSubmission.failureMessage}
+		<p class="mt-2 text-sm text-error" role="alert">{followSubmission.failureMessage}</p>
+	{:else if page.form?.followingError}
+		<p class="mt-2 text-sm text-error" role="alert">
+			{describeErrorCode(page.form.followingError)}
+		</p>
 	{/if}
 	{#if wasAddedToHistory}
 		<p class="mt-2 text-sm text-on-surface-variant" role="status">
@@ -184,9 +174,6 @@
 		</p>
 	{/if}
 {/snippet}
-
-<!-- Outside the headers, so swapping between them doesn't replace it and lose the announcement. -->
-<p class="sr-only" role="status">{isReconnecting ? m.realtime_reconnecting() : ''}</p>
 
 <div class="desktop:flex">
 	<nav
@@ -225,7 +212,6 @@
 				<span class="min-w-0">{m.course_space_search()}</span>
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			<div class="px-[12px]">{@render reconnectingStatus()}</div>
 		</div>
 	</nav>
 
@@ -251,7 +237,6 @@
 							· {COURSE_CHANNEL_LABELS[currentChannel]()}</span
 						>
 					</p>
-					<div class="ml-auto desktop:hidden">{@render reconnectingStatus()}</div>
 				</div>
 			</header>
 		{:else}
@@ -275,7 +260,6 @@
 							{data.course.code} · {data.course.institution.name}
 						</p>
 						<div class="flex items-center gap-2">
-							{@render reconnectingStatus()}
 							<!--
 								An icon on phones, so the header doesn't gain a row there. Drawn 32px tall with an
 								invisible extension to a 44px target, so its focus ring never covers the text around it.

@@ -100,11 +100,28 @@ export function describeFieldIssues(error: ZodError): Record<string, string | un
 	return messages;
 }
 
-/** Translates a failed API request, or uses the fallback when the request never got an answer. */
+/**
+ * Translates a failed API request or form action: anything carrying an error code, as an
+ * `ApiRequestError` or a form action's error does. A code this client doesn't know yet shows the
+ * server's own message. A request that never got an answer says the browser is offline, or uses
+ * the fallback.
+ */
 export function describeRequestFailure(cause: unknown, fallback: () => string): string {
-	return cause instanceof ApiRequestError
-		? describeErrorCode(cause.code, cause.blockedTerm)
-		: fallback();
+	if (isCodedFailure(cause)) {
+		return isErrorCode(cause.code) || !cause.message
+			? describeErrorCode(cause.code, cause.blockedTerm)
+			: cause.message;
+	}
+	return globalThis.navigator?.onLine === false ? m.error_offline() : fallback();
+}
+
+function isCodedFailure(
+	cause: unknown
+): cause is { code: string; message?: string; blockedTerm?: string } {
+	return (
+		cause instanceof ApiRequestError ||
+		(typeof cause === 'object' && cause !== null && typeof Reflect.get(cause, 'code') === 'string')
+	);
 }
 
 /** Moves focus to the form's first field marked invalid, once the errors have rendered. */

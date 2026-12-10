@@ -31,6 +31,12 @@ describe('ErrorPresentation', () => {
 		expect(describeRequestFailure(new TypeError('offline'), () => 'fallback')).toBe('fallback');
 	});
 
+	it('shows the server message for a code this client does not know yet', () => {
+		const failure = new ApiRequestError(429, 'a-newer-code', 'Wait a minute and try again.');
+
+		expect(describeRequestFailure(failure, () => 'fallback')).toBe('Wait a minute and try again.');
+	});
+
 	it('treats an unknown code as invalid input', () => {
 		expect(describeErrorCode('not-a-real-code')).toBe('Check what you entered and try again.');
 	});

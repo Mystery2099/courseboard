@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { useClerkContext } from 'svelte-clerk';
@@ -7,6 +7,9 @@
 	import { setRealtimeConnectionAccessor } from '#lib/client/realtime/RealtimeConnectionContext.ts';
 	import FloatingDock from '#lib/components/FloatingDock.svelte';
 	import MentionNotice from '#lib/components/MentionNotice.svelte';
+	import ConnectionStatusBanner from '#lib/components/ConnectionStatusBanner.svelte';
+	import { useQueryClient } from '@tanstack/svelte-query';
+	import { mentionQueryKeys } from '#lib/client/content/MentionApiClient.ts';
 	import { PhoneDock, setPhoneDock } from '#lib/client/navigation/PhoneDock.svelte.ts';
 	import { setMessageDisplayPreferences } from '#lib/client/content/MessageDisplayPreferences.ts';
 	import { BrowserTimeZone } from '#lib/client/time/BrowserTimeZone.ts';
@@ -84,6 +87,20 @@
 			connection.close();
 		};
 	});
+
+	// Mentions sent while the socket was down never arrive as events, so the list catches up instead.
+	// An open course catches up on its own when it subscribes again.
+	const queryClient = useQueryClient();
+	let wasRealtimeDisconnected = false;
+	$effect(() => {
+		const status = realtimeConnection?.status;
+		if (status === 'disconnected') {
+			wasRealtimeDisconnected = true;
+		} else if (status === 'connected' && wasRealtimeDisconnected) {
+			wasRealtimeDisconnected = false;
+			void queryClient.invalidateQueries({ queryKey: mentionQueryKeys.list() });
+		}
+	});
 </script>
 
 <HotkeysProvider appHotkeys={KEYBOARD_SHORTCUTS}>
@@ -121,7 +138,9 @@
 					!isDockReplacedByReplyBar && 'pb-[calc(7rem+env(safe-area-inset-bottom))]'
 				]}
 			>
-				{@render children()}
+				<ConnectionStatusBanner realtimeStatus={realtimeConnection?.status ?? null} />
+				<!-- Busy only around the page, so the banner's announcements aren't held back. -->
+				<div aria-busy={navigating.to ? 'true' : undefined}>{@render children()}</div>
 			</div>
 			<div class={['desktop:hidden', isDockReplacedByReplyBar && 'hidden']}>
 				<FloatingDock

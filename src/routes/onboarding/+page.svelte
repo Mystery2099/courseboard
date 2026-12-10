@@ -2,9 +2,11 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { tick } from 'svelte';
 	import Search from 'lucide-svelte/icons/search';
 	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -16,7 +18,17 @@
 	let primaryInstitutionId = $state('');
 	let username = $state('');
 	let displayName = $state('');
-	let isSubmitting = $state(false);
+	// A refused field gets focus, so its error is read out with it. Radios can't be marked invalid,
+	// so a refused school focuses its first choice, which the error describes.
+	const onboardingSubmission = new FormActionSubmission({
+		afterResult: async (result, form) => {
+			if (result.type !== 'failure') return;
+			await tick();
+			form
+				.querySelector<HTMLElement>('[aria-invalid="true"], [aria-describedby="school-error"]')
+				?.focus();
+		}
+	});
 
 	$effect(() => {
 		if (!form) return;
@@ -61,13 +73,7 @@
 		method="POST"
 		action="?/completeOnboarding"
 		class="mt-8 flex flex-1 flex-col"
-		use:enhance={() => {
-			isSubmitting = true;
-			return async ({ update }) => {
-				await update({ reset: false });
-				isSubmitting = false;
-			};
-		}}
+		use:enhance={onboardingSubmission.submit}
 	>
 		<input type="hidden" name="primaryInstitutionId" value={primaryInstitutionId} />
 
@@ -91,7 +97,8 @@
 						class="mt-4"
 						type="submit"
 						formaction="?/loadDemoCatalog"
-						formnovalidate>{m.onboarding_load_demo_catalog()}</Button
+						formnovalidate
+						disabled={onboardingSubmission.isPending}>{m.onboarding_load_demo_catalog()}</Button
 					>
 				{:else}
 					<p class="mt-6 text-on-surface-variant" role="status">
@@ -127,6 +134,7 @@
 									name="institutionChoice"
 									value={institution.id}
 									bind:group={primaryInstitutionId}
+									aria-describedby={form?.errors.primaryInstitutionId ? 'school-error' : undefined}
 								/>
 							</label>
 						{:else}
@@ -138,7 +146,7 @@
 				</fieldset>
 			{/if}
 			{#if form?.errors.primaryInstitutionId}
-				<p class="mt-3 text-sm text-error" role="alert">
+				<p id="school-error" class="mt-3 text-sm text-error" role="alert">
 					{describeErrorCode(form.errors.primaryInstitutionId)}
 				</p>
 			{/if}
@@ -191,7 +199,9 @@
 						spellcheck="false"
 						required
 						aria-invalid={form?.errors.username ? 'true' : undefined}
-						aria-describedby="username-help"
+						aria-describedby={form?.errors.username
+							? 'username-error username-help'
+							: 'username-help'}
 						class="min-h-12 w-full border-0 bg-transparent py-3 pl-1 text-base focus:ring-0 focus:outline-none"
 					/>
 				</span>
@@ -200,16 +210,24 @@
 				{m.onboarding_username_help()}
 			</p>
 			{#if form?.errors.username}
-				<p class="mt-1 text-sm text-error" role="alert">
+				<p id="username-error" class="mt-1 text-sm text-error" role="alert">
 					{describeErrorCode(form.errors.username, form.blockedTerm)}
 				</p>
 			{/if}
 
 			<div class="mt-auto pt-8">
-				<Button variant="filled" class="w-full" type="submit" disabled={isSubmitting}
-					>{isSubmitting ? m.common_saving() : m.common_continue()}</Button
+				<Button
+					variant="filled"
+					class="w-full"
+					type="submit"
+					disabled={onboardingSubmission.isPending}
+					>{onboardingSubmission.isPending ? m.common_saving() : m.common_continue()}</Button
 				>
 			</div>
+		{/if}
+		<!-- Either step can submit, the school step through Load demo catalog. -->
+		{#if onboardingSubmission.failureMessage}
+			<p class="mt-3 text-sm text-error" role="alert">{onboardingSubmission.failureMessage}</p>
 		{/if}
 	</form>
 </main>

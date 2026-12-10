@@ -57,7 +57,7 @@ The [verification log](verification-log.md) records the evidence and distinguish
 ## Stage 4: polish and demonstrate
 
 - [ ] Finish checking core flows at 360 × 640, larger phones, tablet, and desktop with keyboard and touch access. *The log records responsive layout, keyboard focus, automated accessibility, and Android checks for specific flows.*
-- [ ] Complete loading, empty, offline, validation, permission, upload-failure, and failed-submission states.
+- [x] Complete loading, empty, offline, validation, permission, upload-failure, and failed-submission states. *The [verification log](verification-log.md) has the audit; admin form actions still open the error page when a submit gets no result.*
 - [ ] Verify privacy and permissions with separate accounts. At minimum:
   - Another student can't retrieve my private course or note through a direct ID, profile, search result, or statistic, and neither can an administrator.
   - Following a course doesn't create a history entry or expose one that already exists, and publishing a review doesn't change a history entry's visibility.

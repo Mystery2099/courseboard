@@ -6,6 +6,8 @@
 	import { resolve } from '$app/paths';
 	import ArrowRight from 'lucide-svelte/icons/arrow-right';
 	import SearchIcon from 'lucide-svelte/icons/search';
+	import SearchX from 'lucide-svelte/icons/search-x';
+	import StateMessage from '#lib/components/StateMessage.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
 	import { formatRelativeTime, THREAD_KIND_LABELS } from '#lib/client/content/PostPresentation.ts';
 	import {
@@ -186,29 +188,28 @@
 	{#if !hasSearched}
 		<p class="mt-8 text-on-surface-variant">{m.search_prompt()}</p>
 	{:else if !hasResults}
-		<div class="mt-8 text-center">
-			<p class="font-heading text-xl font-bold">
-				{#if query.scope === 'people' && !query.q}
-					{m.search_no_people()}
-				{:else if search.institution && !query.courseId}
-					{m.search_no_results_at_school({ query: query.q, school: search.institution.name })}
-				{:else}
-					{m.search_no_results({ query: query.q })}
-				{/if}
-			</p>
-			{#if search.institution}
-				<Button
-					variant="outlined"
-					class="mt-4"
-					href="{resolve('/(app)/search')}?{searchQueryString({
-						institutionId: '',
-						page: undefined,
-						courseId: undefined
-					})}">{m.search_try_all_schools()}</Button
-				>
-			{/if}
-		</div>
+		<StateMessage
+			icon={SearchX}
+			title={query.scope === 'people' && !query.q
+				? m.search_no_people()
+				: search.institution && !query.courseId
+					? m.search_no_results_at_school({ query: query.q, school: search.institution.name })
+					: m.search_no_results({ query: query.q })}
+			detail={query.q ? m.search_no_results_detail() : undefined}
+			actions={search.institution ? searchAllSchoolsAction : undefined}
+		/>
 	{/if}
+
+	{#snippet searchAllSchoolsAction()}
+		<Button
+			variant="outlined"
+			href="{resolve('/(app)/search')}?{searchQueryString({
+				institutionId: '',
+				page: undefined,
+				courseId: undefined
+			})}">{m.search_try_all_schools()}</Button
+		>
+	{/snippet}
 
 	{#snippet sectionHeading(title: string, scope: SearchScope, hasMore: boolean)}
 		<div class="mt-8 flex items-center justify-between gap-3">
