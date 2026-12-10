@@ -29,6 +29,7 @@
 
 	async function stopEditingDisplayName() {
 		isEditingDisplayName = false;
+		displayNameSubmission.failureMessage = null;
 		await tick();
 		editDisplayNameButton?.focus();
 	}
@@ -59,8 +60,7 @@
 
 	const keyboardShortcutsDialog = getKeyboardShortcutsDialogOpener();
 	const displayNameError = $derived(
-		displayNameSubmission.failureMessage ??
-			(form?.displayNameError ? describeErrorCode(form.displayNameError, form.blockedTerm) : null)
+		form?.displayNameError ? describeErrorCode(form.displayNameError, form.blockedTerm) : null
 	);
 
 	// Rows sit in a rounded, clipped list, so their focus ring is drawn inside the row.
@@ -119,7 +119,12 @@
 							>
 						</div>
 					</form>
-					{#if displayNameError}
+					<!-- A send that got no answer isn't the name's fault, so it doesn't mark the field. -->
+					{#if displayNameSubmission.failureMessage}
+						<p class="mt-2 text-sm text-error" role="alert">
+							{displayNameSubmission.failureMessage}
+						</p>
+					{:else if displayNameError}
 						<p id="display-name-error" class="mt-2 text-sm text-error" role="alert">
 							{displayNameError}
 						</p>

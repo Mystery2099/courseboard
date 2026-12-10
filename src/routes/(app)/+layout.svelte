@@ -98,7 +98,7 @@
 			wasRealtimeDisconnected = true;
 		} else if (status === 'connected' && wasRealtimeDisconnected) {
 			wasRealtimeDisconnected = false;
-			void queryClient.invalidateQueries({ queryKey: mentionQueryKeys.all });
+			void queryClient.invalidateQueries({ queryKey: mentionQueryKeys.list() });
 		}
 	});
 </script>
@@ -133,14 +133,14 @@
 			<div
 				id="main-content"
 				tabindex="-1"
-				aria-busy={navigating.to ? 'true' : undefined}
 				class={[
 					'min-w-0 flex-1 outline-none desktop:pb-0',
 					!isDockReplacedByReplyBar && 'pb-[calc(7rem+env(safe-area-inset-bottom))]'
 				]}
 			>
 				<ConnectionStatusBanner realtimeStatus={realtimeConnection?.status ?? null} />
-				{@render children()}
+				<!-- Busy only around the page, so the banner's announcements aren't held back. -->
+				<div aria-busy={navigating.to ? 'true' : undefined}>{@render children()}</div>
 			</div>
 			<div class={['desktop:hidden', isDockReplacedByReplyBar && 'hidden']}>
 				<FloatingDock

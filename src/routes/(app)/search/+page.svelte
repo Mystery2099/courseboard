@@ -196,21 +196,20 @@
 					? m.search_no_results_at_school({ query: query.q, school: search.institution.name })
 					: m.search_no_results({ query: query.q })}
 			detail={query.q ? m.search_no_results_detail() : undefined}
-		>
-			{#snippet actions()}
-				{#if search.institution}
-					<Button
-						variant="outlined"
-						href="{resolve('/(app)/search')}?{searchQueryString({
-							institutionId: '',
-							page: undefined,
-							courseId: undefined
-						})}">{m.search_try_all_schools()}</Button
-					>
-				{/if}
-			{/snippet}
-		</StateMessage>
+			actions={search.institution ? searchAllSchoolsAction : undefined}
+		/>
 	{/if}
+
+	{#snippet searchAllSchoolsAction()}
+		<Button
+			variant="outlined"
+			href="{resolve('/(app)/search')}?{searchQueryString({
+				institutionId: '',
+				page: undefined,
+				courseId: undefined
+			})}">{m.search_try_all_schools()}</Button
+		>
+	{/snippet}
 
 	{#snippet sectionHeading(title: string, scope: SearchScope, hasMore: boolean)}
 		<div class="mt-8 flex items-center justify-between gap-3">

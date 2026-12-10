@@ -59,10 +59,11 @@
 <!-- Announced from here, so the banner appearing and changing is read out once. -->
 <p class="sr-only" role="status">{message}</p>
 {#if message}
-	<div class="mx-auto max-w-3xl px-4 pt-3" aria-hidden="true">
+	<!-- Sticky, so a reader scrolled down a thread still sees it. -->
+	<div class="pointer-events-none sticky top-0 z-30 mx-auto max-w-3xl px-4 pt-3" aria-hidden="true">
 		<p
 			class={[
-				'flex items-start gap-3 rounded-card px-4 py-3 text-sm',
+				'flex items-start gap-3 rounded-card px-4 py-3 text-sm shadow-raised',
 				offlineSince
 					? 'bg-warning-container text-on-warning-container'
 					: showsReconnecting
