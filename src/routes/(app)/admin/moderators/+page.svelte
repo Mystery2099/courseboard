@@ -61,7 +61,9 @@
 			class="mt-1 min-h-11 rounded-field px-3 text-base"
 		/>
 	</label>
-	<Button type="submit" variant="filled" size="compact">{m.admin_moderators_assign()}</Button>
+	<Button type="submit" disabled={adminFormSubmission.isPending} variant="filled" size="compact"
+		>{m.admin_moderators_assign()}</Button
+	>
 </form>
 {#if form?.assignError}
 	<p id="assign-moderator-error" class="mt-2 text-sm text-error" role="alert">
@@ -117,6 +119,7 @@
 							<input type="hidden" name="assignmentId" value={assignment.id} />
 							<Button
 								type="submit"
+								disabled={adminFormSubmission.isPending}
 								variant="destructive-text"
 								size="compact"
 								aria-label={m.admin_moderators_remove_label({

@@ -61,7 +61,7 @@ erDiagram
     REPLIES |o--o{ IMAGES : "attached to"
     USERS ||--o{ MODERATOR_ASSIGNMENTS : holds
     COURSES ||--o{ MODERATOR_ASSIGNMENTS : "moderated by"
-    USERS ||--o| INVITATIONS : redeems
+    USERS |o--o| INVITATIONS : redeems
 
     USERS {
         ObjectId _id PK
@@ -133,7 +133,7 @@ Pages, API routes, image requests, and socket subscriptions all go through the s
 
 ```mermaid
 flowchart TD
-    request["Request: page, API, image, or socket handshake"]
+    request["Protected request: page, API, image, or socket handshake<br/>(not sign-in, invitation pages, or /api/health)"]
     session{"Valid Clerk session?"}
     profile{"Admitted application user<br/>linked by clerkUserId?"}
     suspended{"Suspended?"}

@@ -89,7 +89,9 @@
 					class="mt-1 min-h-11 rounded-field px-3 text-base"
 				/>
 			</label>
-			<Button type="submit" variant="filled" size="compact">{section.addLabel()}</Button>
+			<Button type="submit" disabled={adminFormSubmission.isPending} variant="filled" size="compact"
+				>{section.addLabel()}</Button
+			>
 		</form>
 		{#if addError}
 			<p id="{section.kind}-terms-error" class="mt-2 text-sm text-error" role="alert">
@@ -112,6 +114,7 @@
 						<input type="hidden" name="termId" value={term.id} />
 						<Button
 							type="submit"
+							disabled={adminFormSubmission.isPending}
 							variant="destructive-text"
 							size="compact"
 							aria-label={m.admin_word_filter_remove_label({ text: term.text })}

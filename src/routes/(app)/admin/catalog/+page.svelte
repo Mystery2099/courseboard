@@ -15,7 +15,7 @@
 <div class="flex flex-wrap items-center justify-between gap-4">
 	<h1 class="text-headline font-bold">{m.admin_section_catalog()}</h1>
 	<form method="POST" action="?/loadDemoCatalog" use:enhance={adminFormSubmission.submit}>
-		<Button variant="filled" type="submit">
+		<Button variant="filled" type="submit" disabled={adminFormSubmission.isPending}>
 			{m.onboarding_load_demo_catalog()}
 		</Button>
 	</form>

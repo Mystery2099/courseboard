@@ -125,6 +125,7 @@
 								<input type="hidden" name="postId" value={action.post.id} />
 								<Button
 									type="submit"
+									disabled={adminFormSubmission.isPending}
 									variant="outlined"
 									size="compact"
 									aria-label={m.admin_moderation_log_restore_label({ title: action.post.title })}

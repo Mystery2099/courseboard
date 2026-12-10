@@ -84,7 +84,7 @@ Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pn
 | [Student feature research](docs/planning/student-feature-research.md) | What students use in course discussion tools, the interface conventions they expect, and how both compare with Courseboard |
 | [Product spec](docs/product/product-spec.md) | Current behavior, privacy and permissions, moderation, and first-release scope |
 | [Architecture](docs/technical/architecture.md) | Client/server structure, the HTTP API, caching, and realtime behavior |
-| [MongoDB model](docs/technical/mongodb-model.md) | Candidate documents, indexes, queries, and aggregation work |
+| [MongoDB model](docs/technical/mongodb-model.md) | The collections, indexes, queries, and review aggregation as built, and why history and reactions are separate collections |
 | [Data model simplification](docs/technical/data-model-simplification.md) | Why courses no longer have a separate space, and the migration that removed it |
 | [Security and recovery](docs/technical/security-and-recovery.md) | OWASP Top 10 coverage, abuse limits, backups, and recovery |
 | [Diagrams](docs/technical/diagrams.md) | System context, collections, request checks, admission, realtime, post lifecycle, and review eligibility |
