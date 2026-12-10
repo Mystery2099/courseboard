@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import ThreadKindBadge from '#lib/components/content/ThreadKindBadge.svelte';
+	import StateMessage from '#lib/components/StateMessage.svelte';
+	import AtSign from 'lucide-svelte/icons/at-sign';
 	import { m } from '#lib/paraglide/messages.js';
 	import { MentionApiClient, mentionQueryKeys } from '#lib/client/content/MentionApiClient.ts';
 	import { formatAuthorName, formatRelativeTime } from '#lib/client/content/PostPresentation.ts';
@@ -49,7 +51,13 @@
 			>
 		</p>
 	{:else if mentions.length === 0}
-		<p class="mt-6 text-sm text-on-surface-variant">{m.mentions_empty()}</p>
+		<StateMessage icon={AtSign} title={m.mentions_empty_title()} detail={m.mentions_empty()}>
+			{#snippet actions()}
+				<Button variant="outlined" href={resolve('/(app)/explore')}
+					>{m.mentions_empty_action()}</Button
+				>
+			{/snippet}
+		</StateMessage>
 	{:else}
 		<ul class="mt-6 divide-y overflow-hidden rounded-card border bg-surface">
 			{#each mentions as mention (mention.id)}
