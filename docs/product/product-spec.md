@@ -60,7 +60,7 @@ Don't expose the number of hidden history entries, hint at private courses anywh
 | Write a review | Requires a Taking/Took entry | Same | Same |
 | Edit/delete own posts | Yes, except editing moderator-removed content | Same | Same |
 | Remove content, lock discussions | No | Only assigned courses | Across the platform |
-| Inspect removed content | No | Only assigned courses | Yes |
+| See removed content | No | No | Title, reason, and actor in the moderation log |
 | Restore removed content | No | Only assigned courses, through the API | Yes, from the moderation log |
 | Assign moderators, manage invitations | No | No | Yes |
 | Manage the course catalog and profanity list | No | No | Yes |
@@ -101,7 +101,7 @@ Course moderators can lock discussions, preventing new replies, and remove posts
 
 Admins manage a short profanity list and exception list. Block submissions with clear validation feedback and preserve drafts. Match whole words case-insensitively in titles, prose, usernames, and display names. Exempt fenced/inline code, web and email addresses, private notes, and passwords. Changes apply to future submissions and edits, without rewriting existing content.
 
-Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for review and restoration. Assigned-course moderators and admins may inspect and restore it; permanent deletion of removed content is deferred. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
+Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for review and restoration. Admins see each removal in the moderation log and can restore it there; an assigned-course moderator can restore one by its id through the API. Nobody can open a removed thread, and permanent deletion of removed content is deferred. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
 
 Limit how fast one person can create things, so a stolen session or a script can't flood the platform: 10 posts an hour (questions, discussions, and reviews together), 60 replies an hour, 30 image uploads an hour, and 10 invitation redemption attempts an hour per account, failed ones included. The limits are well above what a student in a small invitation-only class needs. Edits aren't limited. A refused submission keeps its text and says to try again later. Reports will need a limit if they're built.
 

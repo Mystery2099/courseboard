@@ -48,7 +48,10 @@
 			class="mt-1 min-h-11 rounded-field px-3 text-base"
 		/>
 	</label>
-	<Button type="submit" variant="filled" size="compact">{m.admin_invitations_create()}</Button>
+	<!-- One submission at a time, so a revoke can't discard a new link that can't be shown again. -->
+	<Button type="submit" variant="filled" size="compact" disabled={adminFormSubmission.isPending}
+		>{m.admin_invitations_create()}</Button
+	>
 </form>
 {#if form?.createError}<p class="mt-2 text-sm" role="alert">
 		{describeErrorCode(form.createError)}
@@ -105,8 +108,11 @@
 				<td>
 					<form method="POST" action="?/revoke" use:enhance={adminFormSubmission.submit}>
 						<input type="hidden" name="invitationId" value={invitation.id} />
-						<Button type="submit" variant="destructive-text" size="compact"
-							>{m.admin_invitations_revoke()}</Button
+						<Button
+							type="submit"
+							variant="destructive-text"
+							size="compact"
+							disabled={adminFormSubmission.isPending}>{m.admin_invitations_revoke()}</Button
 						>
 					</form>
 				</td>

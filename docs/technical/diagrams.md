@@ -57,8 +57,8 @@ erDiagram
     USERS ||--o{ POSTS : authors
     POSTS ||--o{ REPLIES : has
     REPLIES |o--o{ REPLIES : "one level of nesting"
-    POSTS ||--o{ IMAGES : "up to two"
-    REPLIES ||--o{ IMAGES : "up to two"
+    POSTS |o--o{ IMAGES : "up to two"
+    REPLIES |o--o{ IMAGES : "up to two"
     USERS ||--o{ MODERATOR_ASSIGNMENTS : holds
     COURSES ||--o{ MODERATOR_ASSIGNMENTS : "moderated by"
     USERS ||--o| INVITATIONS : redeems
@@ -79,7 +79,7 @@ erDiagram
         ObjectId userId FK
         ObjectId courseId FK
         string status "Planning, Taking, Took"
-        string term "season and year"
+        object term "season and year; null while Planning"
         string visibility "Private, Visible"
         string privateNote "owner only"
     }
@@ -95,7 +95,7 @@ erDiagram
         ObjectId courseId FK
         ObjectId authorId FK
         string kind "question, discussion, review"
-        array images "imageId, altText, size"
+        array images "imageId, altText, width, height"
         string title
         string bodyMarkdown
         object reviewData "workload, takeAgain, snapshot"
@@ -111,8 +111,8 @@ erDiagram
         ObjectId parentReplyId FK
         ObjectId authorId FK
         string bodyMarkdown
-        array images "imageId, altText, size"
-        string submissionId UK "prevents duplicate retries"
+        array images "imageId, altText, width, height"
+        string submissionId UK "unique per author; prevents duplicate retries"
     }
     IMAGES {
         ObjectId _id PK
@@ -154,7 +154,7 @@ flowchart TD
     permission -- yes --> projection
 ```
 
-Owner-only data, meaning private history entries and notes, fails the permission check for everyone else, administrators included.
+Owner-only data, meaning private history entries and notes, fails the permission check for everyone else, administrators included. The sign-in page, invitation pages, and `/api/health` are the only public routes. A socket's session is checked once, at the handshake; each course subscription then rechecks admission and the course.
 
 ## Invitation and admission
 
@@ -237,12 +237,13 @@ stateDiagram-v2
     end note
     note left of Removed
         Reason logged. Hidden from readers, search, statistics,
-        and image delivery. Visible to assigned
-        moderators and admins. The author can't edit.
+        and image delivery. Listed in the admin
+        moderation log. The author can't edit.
     end note
     note right of Deleted
         Body and images erased. A "Post deleted"
-        placeholder keeps the existing replies.
+        placeholder keeps the existing replies,
+        unless the post had been removed.
         Excluded from search and statistics.
     end note
 ```

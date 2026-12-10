@@ -14,7 +14,7 @@ When we settle something, add it here with what we chose, what we rejected, and 
 | Name | **Courseboard**, at courseboard.mathewtech.us, with its own favicon (named November 16, 2026; was open question D01) | Replaces the placeholder in branding, page titles, and URLs |
 | Professor requirements | WebSockets and Markdown | Professor Enke expects both; everything else is my own scope. See [professor approval](assignment-and-scope.md#professor-approval) |
 | Discussion format | Questions and discussions stay threads, each with a title and its own replies, and course views list threads rather than one running chat feed (November 19, 2026) | In the Discord comparison, participants found Discord harder to search, and most scrolled instead. In the course study, one time-sorted feed was hard to keep up with "unless you are looking at it 24/7." A thread keeps a question and its answers together. See the [student feature research](student-feature-research.md) |
-| Navigation | Each course gets one **space** with fixed Overview, Questions, Reviews, and Discussion views; general communities are deferred | Familiar navigation without becoming a chat clone. Overview combines activity so a quieter course doesn't look empty |
+| Navigation | Each course is one **space** with fixed Overview, Questions, Reviews, and Discussion views; general communities are deferred | Familiar navigation without becoming a chat clone. Overview combines activity so a quieter course doesn't look empty |
 | Profile and settings | Settings merged into your own profile, which became a space with a sidebar: Profile, Activity, Account, and Preferences, as tabs on phones. `/settings` redirects to Account (December 10, 2026) | One navigation pattern across courses, admin, and your profile; settings no longer sit one Edit profile click away on a separate screen with its own back button |
 | Institutions | Primary school informs discovery; multiple current/past schools supported | Institutions are metadata and filters, not navigation layers |
 | History vs membership | Recording a course and following its space are independent | Following can't imply enrollment, and old courses shouldn't flood the sidebar |
@@ -89,7 +89,7 @@ When we settle something, add it here with what we chose, what we rejected, and 
 | ID | Question | Current leaning / what it affects |
 | --- | --- | --- |
 | D07 | On desktop, does a new post use a dialog or a full page? | Both were explored; mobile is full screen either way |
-| D13 | Do moderators need a separate escalation flow? | Reports and a course-scoped queue only; no escalation planned |
+| D13 | Do moderators need a separate escalation flow? | No escalation planned. Reports themselves are [delegated](../implementation/delegated-work.md) |
 | D17 | Google login? | Undecided; email/password comes first |
 | D20 | When can the hosted app come down? | At least about a month, provisionally one month after grading; confirm the date once it's known |
 | D21 | Should Clerk move from its development instance to a production instance? | Leaning yes now that the app has its own domain; development instances show a badge and cap users. Needs Clerk's DNS records on `mathewtech.us` and new keys in Render. Members carried over to production need Clerk self-deletion turned off, since only admission does that automatically |
