@@ -13,6 +13,7 @@ import {
 	type InstitutionRepository
 } from '#lib/server/catalog/InstitutionRepository.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
+import { profanityFilter, type ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 import type { ApplicationUser, ApplicationUserProfile } from './ApplicationUser.ts';
 import {
 	applicationUserRepository,
@@ -40,7 +41,8 @@ export class UserProfileService {
 	constructor(
 		private readonly users: ApplicationUserRepository,
 		private readonly institutions: InstitutionRepository,
-		private readonly profilePhotos: ProfilePhotoLookup
+		private readonly profilePhotos: ProfilePhotoLookup,
+		private readonly wordFilter: ProfanityFilter
 	) {}
 
 	async completeOnboarding(
@@ -52,6 +54,9 @@ export class UserProfileService {
 		if (UserProfileService.RESERVED_USERNAMES.has(request.username)) {
 			return { kind: 'username-unavailable' };
 		}
+		await this.wordFilter.requireAllowed({
+			plainTextFields: { username: request.username, displayName: request.displayName }
+		});
 		const institution = await this.institutions.findById(
 			new ObjectId(request.primaryInstitutionId)
 		);
@@ -94,6 +99,7 @@ export class UserProfileService {
 	): Promise<OwnProfileResponse | null> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
 		if (!user.profile) return null;
+		await this.wordFilter.requireAllowed({ plainTextFields: { displayName } });
 		const updated = await this.users.updateProfile(new ObjectId(user.id), {
 			...(displayName !== undefined && { displayName }),
 			...(isPrimaryInstitutionHidden !== undefined && {
@@ -162,5 +168,6 @@ export class UserProfileService {
 export const userProfileService = new UserProfileService(
 	applicationUserRepository,
 	institutionRepository,
-	profilePhotoLookup
+	profilePhotoLookup,
+	profanityFilter
 );

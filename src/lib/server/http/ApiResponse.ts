@@ -4,6 +4,7 @@ import type { ApiErrorResponse } from '#lib/contracts/ApiContract.ts';
 import type { RequestErrorCode } from '#lib/contracts/ErrorContract.ts';
 import { AccessDeniedError, AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { RateLimitExceededError } from '#lib/server/limits/RateLimitExceededError.ts';
+import { BlockedTermError } from '#lib/server/profanity/ProfanityFilter.ts';
 import { BoundedRequestBody, RequestBodyTimeoutError } from './BoundedRequestBody.ts';
 
 /** Far above any JSON write, while the image route's body limit applies to every route. */
@@ -14,8 +15,13 @@ const ACCESS_DENIED_STATUSES: Partial<Record<AccessDeniedError['code'], number>>
 	'onboarding-required': 409
 };
 
-export function apiError(status: number, code: RequestErrorCode, message: string): Response {
-	const body: ApiErrorResponse = { error: { code, message } };
+export function apiError(
+	status: number,
+	code: RequestErrorCode,
+	message: string,
+	details: Pick<ApiErrorResponse['error'], 'blockedTerm'> = {}
+): Response {
+	const body: ApiErrorResponse = { error: { code, message, ...details } };
 	return json(body, { status, headers: { 'cache-control': 'no-store' } });
 }
 
@@ -36,6 +42,9 @@ export async function apiResponse(operation: () => Promise<Response>): Promise<R
 			const response = apiError(429, cause.code, cause.message);
 			response.headers.set('retry-after', String(cause.retryAfterSeconds));
 			return response;
+		}
+		if (cause instanceof BlockedTermError) {
+			return apiError(422, 'blocked-term', cause.message, { blockedTerm: cause.term });
 		}
 		if (cause instanceof RequestBodyTimeoutError) {
 			return apiError(408, 'invalid-input', 'The request took too long to arrive.');

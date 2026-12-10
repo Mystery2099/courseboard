@@ -12,6 +12,8 @@ import type { PostDetail } from './Post.ts';
 import { PostRepository } from './PostRepository.ts';
 import { ReviewRepository } from './ReviewRepository.ts';
 import { ReviewService } from './ReviewService.ts';
+import { ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
+import { ProfanityTermRepository } from '#lib/server/profanity/ProfanityTermRepository.ts';
 
 const author: ApplicationUser = {
 	id: '000000000000000000000001',
@@ -56,6 +58,12 @@ function createEventPublisher() {
 	};
 }
 
+function createProfanityFilterWithoutTerms() {
+	const terms = new ProfanityTermRepository();
+	vi.spyOn(terms, 'findAll').mockResolvedValue([]);
+	return new ProfanityFilter(terms);
+}
+
 function createService() {
 	const reviews = new ReviewRepository();
 	const posts = new PostRepository();
@@ -78,7 +86,8 @@ function createService() {
 			courses,
 			events,
 			new CourseModerationAccess(assignments),
-			new FixedWindowRateLimiter(100, 60_000)
+			new FixedWindowRateLimiter(100, 60_000),
+			createProfanityFilterWithoutTerms()
 		),
 		reviews,
 		posts,

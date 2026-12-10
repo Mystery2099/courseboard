@@ -91,6 +91,19 @@ export class MarkdownRenderer {
 	}
 
 	/**
+	 * The prose the word filter reads, as separate runs of text: like `toPlainText`, but without inline
+	 * code or bare web and email addresses either. Each one left out, like each block, ends a run, so
+	 * a phrase is never read across it. An image's description reads as it renders, as plain text.
+	 */
+	static toFilteredProse(markdown: string): string[] {
+		return MarkdownRenderer.parser
+			.parse(markdown, {})
+			.filter((token) => !MarkdownRenderer.SKIPPED_PLAIN_TEXT_BLOCKS.has(token.type))
+			.flatMap((token) => MarkdownRenderer.proseRuns(token.children ?? []))
+			.filter((run) => run.trim());
+	}
+
+	/**
 	 * The links `toHtml` keeps, in reading order. `text` is null for a bare address, whose text is
 	 * the address itself.
 	 */
@@ -323,6 +336,27 @@ export class MarkdownRenderer {
 	/** Usernames are stored lowercase, so `@Alex_M` mentions `alex_m`. */
 	private static mentionedUsername(mentionToken: Token): string {
 		return mentionToken.content.slice(1).toLowerCase();
+	}
+
+	private static proseRuns(tokens: Token[]): string[] {
+		const runs = [''];
+		let bareLinkDepth = 0;
+		for (const token of tokens) {
+			const isBareLink = token.markup === 'linkify' || token.markup === 'autolink';
+			if (token.type === 'link_open' && isBareLink) {
+				bareLinkDepth += 1;
+				runs.push('');
+			} else if (token.type === 'link_close' && isBareLink) bareLinkDepth -= 1;
+			else if (bareLinkDepth > 0) continue;
+			else if (token.type === 'code_inline') runs.push('');
+			else if (token.type === 'softbreak' || token.type === 'hardbreak')
+				runs[runs.length - 1] += ' ';
+			else if (token.type === 'text' || token.type === 'mention')
+				runs[runs.length - 1] += token.content;
+			else if (token.type === 'image')
+				runs[runs.length - 1] += MarkdownRenderer.inlineText(token.children ?? []);
+		}
+		return runs;
 	}
 
 	private static inlineText(tokens: Token[]): string {

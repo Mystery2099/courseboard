@@ -23,6 +23,7 @@ import { imageService, type ImageService } from '#lib/server/media/ImageService.
 import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
 import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
 import type { ParsedRemovePostRequest } from '#lib/contracts/ModerationContract.ts';
 import {
@@ -68,7 +69,8 @@ export class PostService {
 		private readonly mentions: MentionService,
 		private readonly images: ImageService,
 		private readonly moderationActions: ModerationActionRepository,
-		private readonly postsByAuthor: FixedWindowRateLimiter
+		private readonly postsByAuthor: FixedWindowRateLimiter,
+		private readonly wordFilter: ProfanityFilter
 	) {}
 
 	/** Returns null when the course doesn't exist or the id is malformed. */
@@ -124,6 +126,13 @@ export class PostService {
 		const author = AccessPolicy.requireOnboardedUser(actor);
 		const course = await this.findCourse(courseId);
 		if (!course) return { kind: 'course-not-found' };
+		await this.wordFilter.requireAllowed({
+			plainTextFields: {
+				title: request.title,
+				...ProfanityFilter.imageDescriptionFields(request.images)
+			},
+			markdownFields: { bodyMarkdown: request.bodyMarkdown }
+		});
 		this.postsByAuthor.acquireOrThrow(author.id, 'too-many-posts');
 		// Read before the insert, so a failed lookup can't fail a saved post and invite a duplicate retry.
 		const authorCanModerate = await this.moderation.canModerate(author, course.courseId);
@@ -449,5 +458,6 @@ export const postService = new PostService(
 	mentionService,
 	imageService,
 	moderationActionRepository,
-	postCreationRateLimiter
+	postCreationRateLimiter,
+	profanityFilter
 );

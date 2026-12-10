@@ -26,6 +26,7 @@ import { replyCreationRateLimiter } from './ContentCreationRateLimits.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import type { ReplyDocument, ReplyWithAuthor } from './Reply.ts';
 import { replyRepository, type ReplyRepository } from './ReplyRepository.ts';
+import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 
 /** Replies to questions and discussions, nested one level at most. */
 export class ReplyService {
@@ -37,7 +38,8 @@ export class ReplyService {
 		private readonly events: ContentEventPublisher,
 		private readonly mentions: MentionService,
 		private readonly images: ImageService,
-		private readonly repliesByAuthor: FixedWindowRateLimiter
+		private readonly repliesByAuthor: FixedWindowRateLimiter,
+		private readonly wordFilter: ProfanityFilter
 	) {}
 
 	/** Returns null when the post doesn't exist or the id is malformed. */
@@ -126,6 +128,10 @@ export class ReplyService {
 			}
 		}
 
+		await this.wordFilter.requireAllowed({
+			plainTextFields: ProfanityFilter.imageDescriptionFields(request.images),
+			markdownFields: { bodyMarkdown: request.bodyMarkdown }
+		});
 		// After the stored-submission check, so retrying a reply that was already stored isn't counted.
 		try {
 			this.repliesByAuthor.acquireOrThrow(author.id, 'too-many-replies');
@@ -238,5 +244,6 @@ export const replyService = new ReplyService(
 	contentEventPublisher,
 	mentionService,
 	imageService,
-	replyCreationRateLimiter
+	replyCreationRateLimiter,
+	profanityFilter
 );

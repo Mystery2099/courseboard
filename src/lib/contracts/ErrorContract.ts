@@ -42,7 +42,11 @@ export const REQUEST_ERROR_CODES = [
 	'too-many-uploads',
 	'too-many-posts',
 	'too-many-replies',
-	'too-many-redemption-attempts'
+	'too-many-redemption-attempts',
+	'blocked-term',
+	'profanity-term-exists',
+	'profanity-term-limit-reached',
+	'profanity-term-not-found'
 ] as const;
 
 export type RequestErrorCode = (typeof REQUEST_ERROR_CODES)[number];
@@ -64,7 +68,9 @@ export const VALIDATION_ERROR_CODES = [
 	'cursor-order-mismatch',
 	'profile-change-required',
 	'alt-text-required',
-	'removal-note-required'
+	'removal-note-required',
+	'filter-word-required',
+	'filter-word-format'
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

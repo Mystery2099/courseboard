@@ -26,6 +26,11 @@
 			label: m.admin_section_moderation_log,
 			routeId: '/(app)/admin/moderation-log',
 			href: resolve('/(app)/admin/moderation-log')
+		},
+		{
+			label: m.admin_section_word_filter,
+			routeId: '/(app)/admin/word-filter',
+			href: resolve('/(app)/admin/word-filter')
 		}
 	];
 </script>
