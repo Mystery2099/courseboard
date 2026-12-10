@@ -1,6 +1,6 @@
 # MongoDB model and the queries it needs to support
 
-**Candidate design, not a finalized schema.** I want to be able to explain *why* I modeled the data this way when I demonstrate the lab, so the decisions should come from the actual queries and privacy rules rather than copying a relational schema into MongoDB or embedding absolutely everything.
+**Status:** Describes the built model as of December 10, 2026; sections marked **built** record what the code does. I want to be able to explain *why* I modeled the data this way, so the decisions come from the actual queries and privacy rules rather than copying a relational schema into MongoDB or embedding absolutely everything.
 
 ## A few rules before choosing collections
 
@@ -8,7 +8,7 @@ A course belongs to a particular institution, and its code alone isn't necessari
 
 Embedding can be useful when the data is small, bounded, and really owned by one document. If entries need their own visibility, filtering, independent lifecycle, or frequent updates, a referenced collection may make more sense. I want the final design to justify those tradeoffs, not just say 'MongoDB is document-oriented.'
 
-## Collections we're considering
+## Collections
 
 | Collection | Likely fields | What to watch |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Embedding can be useful when the data is small, bounded, and really owned by one
 
 These are starting points; I don't plan on creating all eleven right away. Invitations also have a small collection of their own.
 
-## Indexes worth considering
+## Indexes
 
 - **Users (built):** unique `clerkUserId` linking the application profile to Clerk, and a unique `username`, stored lowercase. The username index is partial, covering only documents that have one, because accounts that haven't finished onboarding don't. Clerk owns credentials and authentication email.
 - **Institutions (built):** unique `normalizedName`.
@@ -50,7 +50,7 @@ These are starting points; I don't plan on creating all eleven right away. Invit
 
 I don't want every imaginable index created 'just in case.' Seed believable fictional data, look at the actual query shapes and plans, and add indexes that solve real problems.
 
-## Queries the app will actually make
+## Queries the app makes
 
 1. **Course overview:** show recent activity across the course's Questions, Reviews, and Discussion views, with stable pagination. (The Home feed across followed courses is deferred.)
 2. **Course view:** list one kind of post for a course, newest activity first, with an Unanswered filter for questions.
@@ -85,7 +85,7 @@ Each index was checked with `explain()` against the demo data, and the plans are
 
 ## Review aggregation example
 
-A useful lab demonstration would match visible, nonremoved posts where `kind = review` and `courseId` matches the chosen course, then group those reviews to calculate the review count, average workload (1 to 5), and percentage of people who said they'd take it again (yes/no). If a field can ever be missing, exclude it from that average and show the actual denominator rather than pretending everybody answered. **Private history and notes must never be involved.**
+The statistics match visible, nonremoved posts where `kind = review` and `courseId` matches the chosen course, then group those reviews to calculate the review count, average workload (1 to 5), and percentage of people who said they'd take it again (yes/no). If a field can ever be missing, exclude it from that average and show the actual denominator rather than pretending everybody answered. **Private history and notes must never be involved.**
 
 **Built:** `ReviewRepository.getStatistics()` matches `courseId`, `kind: review`, and `state: published`, then groups for count, average workload, and the average of 100/0 for would-take-again. Every review requires both ratings. An empty result returns count 0 and null averages. It doesn't join users, so a deleted account's published reviews keep counting.
 
@@ -130,6 +130,12 @@ The username sits beside the id so a thread renders mention links without a look
 
 A student might take the same course twice or change a status from Planning to Taking to Took. Two institutions can have identically named courses; there may also be cross-listed classes. The [product spec](../product/product-spec.md) now settles deleted accounts, removed posts, and review snapshots when a history entry changes. Uploads nobody publishes within a day are deleted by a sweep that runs every hour and after each upload, bytes first and then the record, so a failed deletion is retried. Losing moderator permission takes effect on the next request, since every lock checks the assignment; an open page keeps showing the button until it reloads.
 
-## What I want to show Professor Enke
+## Talking through the database with Professor Enke
 
-I want to be able to open real example documents, explain the boundaries between them, run indexed queries and at least one useful aggregation, and show why embedding or referencing made sense. I'd also like to demonstrate an actual post/reply update after a database write, plus a query or projection that proves private history isn't exposed. If the deployment uses transactions or change streams, I'll need to explain the topology and why those features are available, not simply claim MongoDB handles everything automatically.
+He evaluates the deployed site with his own account rather than a scripted demo, so this is what I'd point to when we discuss it:
+
+- **Documents and boundaries:** the collections table above, and why [history](#why-academic-history-has-its-own-collection) and [reactions](#why-reactions-have-their-own-collection) are separate collections while [mentions](#why-mentions-live-on-posts-and-replies), review details, and attached images are embedded.
+- **Indexes:** every index above exists for a query the app makes, and the [verification log](../implementation/verification-log.md) records `explain()` plans from Atlas showing them used.
+- **Privacy in queries:** people search reads only `visibility: 'visible'` history entries, so a private entry can't match, count, or appear, for anyone, administrators included.
+- **Aggregation:** the [review statistics](#review-aggregation-example), which read published reviews only.
+- **Transactions:** Atlas Free is a replica set, so redeeming an invitation, moderation actions with their log entries, and account deletion each run in one transaction. Realtime doesn't use change streams: the server publishes a Socket.IO notice after its own write succeeds.

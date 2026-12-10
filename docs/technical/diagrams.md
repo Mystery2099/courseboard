@@ -1,12 +1,12 @@
 # Diagrams
 
-**Status:** Drawn from the planning docs, November 5, 2026. These diagrams show the plan, not a verified implementation. If a diagram disagrees with the [product spec](../product/product-spec.md) or the [decision register](../planning/decision-register.md), those documents win, and the diagram needs fixing.
+**Status:** Updated December 10, 2026 to match the code. If a diagram disagrees with the [product spec](../product/product-spec.md) or the [decision register](../planning/decision-register.md), those documents win, and the diagram needs fixing.
 
 ## System context
 
 What runs where, and which service owns what. Clerk owns identity, MongoDB owns everything the application decides, and the browser never talks to MongoDB directly.
 
-Updated November 7, 2026: one repository and one deployable application, with an HTTP API in front of the server services. The native clients below are possible future additions, not part of the assignment. So far only invitations use the API.
+One repository and one deployable application, with an HTTP API in front of the server services. The native clients below are possible future additions, not part of the assignment. Image bytes live in a private Cloudflare R2 bucket; MongoDB keeps each image's record, and the app is the only way to read the bytes.
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,8 @@ flowchart LR
     end
 
     clerk["Clerk<br/>accounts, sessions,<br/>email verification"]
-    atlas[("MongoDB Atlas Free<br/>profiles, histories, content,<br/>permissions, images")]
+    atlas[("MongoDB Atlas Free<br/>profiles, histories, content,<br/>permissions, image records")]
+    r2[("Cloudflare R2<br/>private image bytes")]
     dns["Cloudflare DNS"]
 
     dns -. domain .-> app
@@ -35,13 +36,14 @@ flowchart LR
     app -- "API handlers and web adapters" --> services
     services --> repositories
     repositories -- "official Node.js driver" --> atlas
+    services -- "store and stream images" --> r2
     sockets -. "shared permission policy" .-> services
     sockets -. "notices published after a successful write" .- app
 ```
 
 ## Collections and relationships
 
-Candidate model from the [MongoDB model](mongodb-model.md). `ACADEMIC_HISTORY` is its own collection rather than an array embedded in `USERS`; the [model](mongodb-model.md#why-academic-history-has-its-own-collection) explains why.
+The collections as built; the [MongoDB model](mongodb-model.md) has the fields and indexes. `ACADEMIC_HISTORY` is its own collection rather than an array embedded in `USERS`; the [model](mongodb-model.md#why-academic-history-has-its-own-collection) explains why.
 
 ```mermaid
 erDiagram
@@ -57,8 +59,6 @@ erDiagram
     REPLIES |o--o{ REPLIES : "one level of nesting"
     POSTS ||--o{ IMAGES : "up to two"
     REPLIES ||--o{ IMAGES : "up to two"
-    USERS ||--o{ REPORTS : files
-    COURSES ||--o{ REPORTS : "scoped to"
     USERS ||--o{ MODERATOR_ASSIGNMENTS : holds
     COURSES ||--o{ MODERATOR_ASSIGNMENTS : "moderated by"
     USERS ||--o| INVITATIONS : redeems
@@ -72,7 +72,7 @@ erDiagram
         boolean primaryInstitutionHidden
         boolean mediaLinksShown
         string role
-        string state
+        string status "active, suspended, deleted"
     }
     ACADEMIC_HISTORY {
         ObjectId _id PK
@@ -95,6 +95,7 @@ erDiagram
         ObjectId courseId FK
         ObjectId authorId FK
         string kind "question, discussion, review"
+        array images "imageId, altText, size"
         string title
         string bodyMarkdown
         object reviewData "workload, takeAgain, snapshot"
@@ -110,19 +111,21 @@ erDiagram
         ObjectId parentReplyId FK
         ObjectId authorId FK
         string bodyMarkdown
+        array images "imageId, altText, size"
         string submissionId UK "prevents duplicate retries"
     }
     IMAGES {
         ObjectId _id PK
+        ObjectId uploaderId FK
         ObjectId postId FK
-        binary data
-        string mimeType
+        ObjectId replyId FK
+        string state "uploading, pending, attached, deleting"
+        string objectKey "R2 key"
         int byteSize
-        string altText
     }
 ```
 
-Collections not drawn: `institutions`, `memberships`, `reports`, and `moderatorAssignments` are small and shown only as relationships. `moderationActions` (audit log) and `profanityTerms` don't relate to content by key.
+`institutions`, `memberships`, `invitations`, and `moderatorAssignments` are small and shown only as relationships. Not drawn: `reactions` (one per person, post or reply, and emoji), `moderationActions` (the audit log), `profanityTerms` (the word filter), and `imageStorageUsage` (one counter for the R2 quota). Reports are [delegated](../implementation/delegated-work.md), so there's no `reports` collection.
 
 ## Every request passes the same checks
 
@@ -223,12 +226,10 @@ How moderator removal and author deletion interact, from the [product spec](../p
 stateDiagram-v2
     [*] --> Published
     Published --> Removed: Moderator removes
-    Removed --> Published: Admin restores
-    Removed --> Purged: Admin permanently deletes
+    Removed --> Published: Admin or course moderator restores
     Published --> Deleted: Author deletes
     Removed --> Deleted: Author deletes
     Deleted --> [*]
-    Purged --> [*]
 
     note left of Published
         The author can edit; the post
