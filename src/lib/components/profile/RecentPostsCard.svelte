@@ -11,6 +11,7 @@
 	import type { ProfileActivityPageResponse } from '#lib/contracts/ProfileActivityContract.ts';
 
 	const SHOWN_POST_COUNT = 3;
+	const MAX_PAGES_SEARCHED_FOR_VISIBLE_POSTS = 5;
 
 	// The Activity page's first page of posts, so both read one cache.
 	const postsQuery = createInfiniteQuery(() => ({
@@ -28,6 +29,21 @@
 	const recentPosts = $derived(
 		loadedPosts.filter((post) => !post.isRemoved).slice(0, SHOWN_POST_COUNT)
 	);
+
+	// A page of only removed posts hides older visible ones, so look a few pages further.
+	$effect(() => {
+		const pageCount = postsQuery.data?.pages.length ?? 0;
+		if (
+			pageCount > 0 &&
+			pageCount < MAX_PAGES_SEARCHED_FOR_VISIBLE_POSTS &&
+			recentPosts.length === 0 &&
+			postsQuery.hasNextPage &&
+			!postsQuery.isFetchingNextPage &&
+			!postsQuery.isError
+		) {
+			void postsQuery.fetchNextPage();
+		}
+	});
 </script>
 
 <section
