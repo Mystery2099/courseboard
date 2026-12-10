@@ -32,9 +32,7 @@
 	const isExploreCurrent = $derived(page.route.id === '/(app)/explore');
 	const isSearchCurrent = $derived(page.route.id === '/(app)/search');
 	const isMentionsCurrent = $derived(page.route.id === '/(app)/mentions');
-	const isProfileCurrent = $derived(
-		page.route.id === '/(app)/profile' || page.route.id === '/(app)/settings'
-	);
+	const isProfileCurrent = $derived(page.route.id?.startsWith('/(app)/profile') === true);
 	// Phones swap the dock for a thread's reply bar while one is on the page. Until the page is
 	// interactive, the thread's data says whether it will be, so the dock doesn't flash.
 	const phoneDock = new PhoneDock();

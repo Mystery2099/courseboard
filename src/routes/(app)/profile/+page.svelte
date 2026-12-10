@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { resolve } from '$app/paths';
 	import { useClerkContext } from 'svelte-clerk';
 	import ProfileHeader from '#lib/components/profile/ProfileHeader.svelte';
+	import ProfileSummaryTiles from '#lib/components/profile/ProfileSummaryTiles.svelte';
+	import FollowedCoursesCard from '#lib/components/profile/FollowedCoursesCard.svelte';
+	import RecentPostsCard from '#lib/components/profile/RecentPostsCard.svelte';
 	import AcademicHistorySection from '#lib/components/history/AcademicHistorySection.svelte';
-	import ProfileActivitySection from '#lib/components/profile/ProfileActivitySection.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -17,35 +17,32 @@
 <svelte:head><title>{m.profile_title()}</title></svelte:head>
 
 <!--
-	One column like other people's profiles, widening at 1280px so history and activity sit side by side
-	instead of leaving the sides empty.
+	A dashboard: summary tiles, recent posts beside followed courses, then the history across the width,
+	its terms in columns on wide screens. Columns follow the width left beside the sidebar, not the window.
 -->
-<main class="mx-auto max-w-3xl pb-8 wide:max-w-7xl">
+<main class="@container mx-auto max-w-[96rem] pb-8">
 	<ProfileHeader
 		username={data.profile.username}
 		displayName={data.profile.displayName}
 		{imageUrl}
 		subtitle={data.profile.primaryInstitution.name}
-	>
-		{#snippet actions()}
-			<Button
-				variant="outlined"
-				size="compact"
-				class="text-on-surface"
-				href={resolve('/(app)/settings')}>{m.profile_edit_profile()}</Button
-			>
-		{/snippet}
-	</ProfileHeader>
+	/>
 
-	<div
-		class="px-4 pt-6 desktop:px-8 wide:grid wide:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] wide:items-start wide:gap-8"
-	>
+	<div class="flex flex-col gap-8 px-4 pt-6 desktop:px-8">
+		<ProfileSummaryTiles
+			initialHistory={data.history}
+			initialHistoryLoadedAt={data.historyLoadedAt}
+			followedCourseCount={data.followedCourses.length}
+		/>
+		<div class="grid gap-6 @2xl:grid-cols-2 @2xl:items-start">
+			<RecentPostsCard />
+			<FollowedCoursesCard courses={data.followedCourses} />
+		</div>
 		<AcademicHistorySection
 			initialHistory={data.history}
 			initialHistoryLoadedAt={data.historyLoadedAt}
 			username={data.profile.username}
 			primaryInstitutionId={data.profile.primaryInstitution.id}
 		/>
-		<ProfileActivitySection />
 	</div>
 </main>

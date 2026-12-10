@@ -59,7 +59,7 @@
 	const ownGroups = $derived(groupHistoryEntries(ownHistoryQuery.data.entries));
 </script>
 
-<section aria-labelledby="history-heading">
+<section class="@container" aria-labelledby="history-heading">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h2 id="history-heading" class="text-xl font-semibold">{m.history_heading()}</h2>
 		<div class="flex flex-wrap gap-2">
@@ -115,46 +115,54 @@
 				</p>
 			</div>
 		{:else}
-			{#each ownGroups as group (group.key)}
-				<div class="mt-4 overflow-hidden rounded-card border bg-surface">
-					<h3 class="border-b px-4 py-3 text-overline text-on-surface-variant">
-						{group.heading}
-					</h3>
-					<ul class="divide-y">
-						{#each group.entries as entry (entry.id)}
-							<li>
-								<button
-									type="button"
-									class="flex min-h-16 w-full items-center gap-3 list-row px-4 py-3 text-left [--state-base:var(--surface)]"
-									aria-label={m.history_edit_entry_label({
-										courseCode: entry.course.code,
-										courseTitle: entry.course.title
-									})}
-									onclick={() => openEditor(entry)}
-								>
-									<HistoryCourseLabel course={entry.course} />
-									<span
-										class="flex flex-col items-end gap-1 desktop:w-64 desktop:flex-row desktop:items-center desktop:gap-4"
+			<!--
+				Terms flow into two columns when the section is wide, so a long history doesn't run on and
+				terms of different lengths leave no gaps. They still read newest first, down each column.
+			-->
+			<div class="mt-4 gap-4 @5xl:columns-2">
+				{#each ownGroups as group (group.key)}
+					<div
+						class="@container mb-4 break-inside-avoid overflow-hidden rounded-card border bg-surface last:mb-0 @5xl:last:mb-4"
+					>
+						<h3 class="border-b px-4 py-3 text-overline text-on-surface-variant">
+							{group.heading}
+						</h3>
+						<ul class="divide-y">
+							{#each group.entries as entry (entry.id)}
+								<li>
+									<button
+										type="button"
+										class="flex min-h-16 w-full items-center gap-3 list-row px-4 py-3 text-left [--state-base:var(--surface)]"
+										aria-label={m.history_edit_entry_label({
+											courseCode: entry.course.code,
+											courseTitle: entry.course.title
+										})}
+										onclick={() => openEditor(entry)}
 									>
-										<HistoryStatusBadge status={entry.status} />
-										<span class="text-sm text-on-surface-variant desktop:flex-1">
-											{entry.visibility === 'visible'
-												? m.history_visibility_visible()
-												: m.history_visibility_private()}{entry.privateNote
-												? m.history_note_suffix()
-												: ''}
+										<HistoryCourseLabel course={entry.course} />
+										<span
+											class="flex flex-col items-end gap-1 @2xl:w-64 @2xl:flex-row @2xl:items-center @2xl:gap-4"
+										>
+											<HistoryStatusBadge status={entry.status} />
+											<span class="text-sm text-on-surface-variant @2xl:flex-1">
+												{entry.visibility === 'visible'
+													? m.history_visibility_visible()
+													: m.history_visibility_private()}{entry.privateNote
+													? m.history_note_suffix()
+													: ''}
+											</span>
 										</span>
-									</span>
-									<Ellipsis
-										size={20}
-										class="hidden shrink-0 text-on-surface-variant desktop:block"
-									/>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/each}
+										<Ellipsis
+											size={20}
+											class="hidden shrink-0 text-on-surface-variant @2xl:block"
+										/>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/each}
+			</div>
 		{/if}
 	{/if}
 </section>
