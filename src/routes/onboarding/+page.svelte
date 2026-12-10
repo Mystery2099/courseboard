@@ -3,6 +3,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
 	import { tick } from 'svelte';
+	import { SignOutButton } from 'svelte-clerk';
 	import Search from 'lucide-svelte/icons/search';
 	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
@@ -18,6 +19,7 @@
 	let primaryInstitutionId = $state('');
 	let username = $state('');
 	let displayName = $state('');
+	let stepHeading = $state<HTMLElement>();
 	// A refused field gets focus, so its error is read out with it. Radios can't be marked invalid,
 	// so a refused school focuses its first choice, which the error describes.
 	const onboardingSubmission = new FormActionSubmission({
@@ -44,6 +46,16 @@
 		)
 	);
 	const stepNumber = $derived(step === 'school' ? 1 : 2);
+	const selectedInstitutionName = $derived(
+		data.institutions.find((institution) => institution.id === primaryInstitutionId)?.name
+	);
+
+	// The control that changed the step is gone, so focus moves to the new step's heading.
+	async function showStep(nextStep: OnboardingStep) {
+		step = nextStep;
+		await tick();
+		stepHeading?.focus();
+	}
 </script>
 
 <svelte:head><title>{m.onboarding_title()}</title></svelte:head>
@@ -55,7 +67,7 @@
 				type="button"
 				class={[buttonVariants({ variant: 'ghost', size: 'icon' }), '-ml-2']}
 				aria-label={m.onboarding_back_to_school()}
-				onclick={() => (step = 'school')}><ChevronLeft size={24} /></button
+				onclick={() => showStep('school')}><ChevronLeft size={24} /></button
 			>
 		{/if}
 		<div class="flex flex-1 gap-2" aria-hidden="true">
@@ -67,6 +79,9 @@
 				></span>
 			{/each}
 		</div>
+		<SignOutButton class={buttonVariants({ variant: 'text', size: 'compact', class: '-mr-4' })}
+			>{m.auth_sign_out()}</SignOutButton
+		>
 	</div>
 
 	<form
@@ -82,7 +97,9 @@
 		</p>
 
 		{#if step === 'school'}
-			<h1 class="mt-2 text-headline font-bold">{m.onboarding_school_heading()}</h1>
+			<h1 class="mt-2 text-headline font-bold outline-none" tabindex="-1" bind:this={stepHeading}>
+				{m.onboarding_school_heading()}
+			</h1>
 			<p class="mt-2 text-on-surface-variant">
 				{m.onboarding_school_detail()}
 			</p>
@@ -115,6 +132,10 @@
 					<input
 						type="search"
 						bind:value={institutionQuery}
+						onkeydown={(event) => {
+							// The only text field on this step; Enter would otherwise submit the whole form.
+							if (event.key === 'Enter') event.preventDefault();
+						}}
 						placeholder={m.onboarding_search_schools()}
 						class="min-h-13 w-full rounded-full py-3 pr-4 pl-12 text-base"
 					/>
@@ -138,7 +159,7 @@
 								/>
 							</label>
 						{:else}
-							<p class="text-on-surface-variant">
+							<p class="text-on-surface-variant" role="status">
 								{m.onboarding_no_matching_schools({ query: institutionQuery })}
 							</p>
 						{/each}
@@ -156,14 +177,21 @@
 					variant="filled"
 					class="w-full"
 					disabled={!primaryInstitutionId}
-					onclick={() => (step = 'profile')}>{m.common_continue()}</Button
+					onclick={() => showStep('profile')}>{m.common_continue()}</Button
 				>
 			</div>
 		{:else}
-			<h1 class="mt-2 text-headline font-bold">{m.onboarding_profile_heading()}</h1>
+			<h1 class="mt-2 text-headline font-bold outline-none" tabindex="-1" bind:this={stepHeading}>
+				{m.onboarding_profile_heading()}
+			</h1>
 			<p class="mt-2 text-on-surface-variant">
 				{m.onboarding_profile_detail()}
 			</p>
+			{#if selectedInstitutionName}
+				<p class="mt-4 font-semibold">
+					{m.onboarding_selected_school({ school: selectedInstitutionName })}
+				</p>
+			{/if}
 
 			<label class="mt-6 block">
 				<span class="font-semibold">{m.onboarding_display_name()}</span>

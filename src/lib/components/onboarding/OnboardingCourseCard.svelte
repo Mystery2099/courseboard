@@ -7,6 +7,7 @@
 	import { CourseFollowingMutations } from '#lib/client/catalog/CourseFollowingMutations.ts';
 	import { AcademicHistoryMutations } from '#lib/client/history/AcademicHistoryMutations.ts';
 	import { currentTerm } from '#lib/client/history/AcademicHistoryPresentation.ts';
+	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import type { OwnHistoryEntryResponse } from '#lib/contracts/AcademicHistoryContract.ts';
 	import type { CourseSummaryResponse } from '#lib/contracts/CourseCatalogContract.ts';
 
@@ -30,15 +31,13 @@
 	// note or be visible, so it is changed from the profile.
 	let createdEntryId = $state<string | null>(null);
 
-	// Earlier attempts in other terms don't count: the step asks about this term only. The created
-	// entry counts before the history list refreshes, so a second click can't record a duplicate.
-	const isTakingThisTerm = $derived(
+	// Earlier attempts in other terms don't count: the step asks about this term only. Any status
+	// counts, since a course holds one entry per term. The created entry counts before the history
+	// list refreshes, so a second click can't record a duplicate.
+	const isRecordedThisTerm = $derived(
 		createdEntryId !== null ||
 			historyEntries.some(
-				(entry) =>
-					entry.status === 'taking' &&
-					entry.term?.season === term.season &&
-					entry.term.year === term.year
+				(entry) => entry.term?.season === term.season && entry.term.year === term.year
 			)
 	);
 
@@ -69,13 +68,13 @@
 	<p class="font-semibold">{course.title}</p>
 	<div class="mt-3 flex flex-wrap gap-2">
 		<Button
-			variant={isTakingThisTerm ? 'tonal' : 'outlined'}
+			variant={isRecordedThisTerm ? 'tonal' : 'outlined'}
 			size="compact"
-			aria-pressed={isTakingThisTerm}
-			disabled={historyMutation.isPending || (isTakingThisTerm && !createdEntryId)}
+			aria-pressed={isRecordedThisTerm}
+			disabled={historyMutation.isPending || (isRecordedThisTerm && !createdEntryId)}
 			onclick={() => historyMutation.mutate()}
 		>
-			{#if isTakingThisTerm}<Check size={16} /> {m.onboarding_course_in_history()}{:else}<Plus
+			{#if isRecordedThisTerm}<Check size={16} /> {m.onboarding_course_in_history()}{:else}<Plus
 					size={16}
 				/>
 				{m.onboarding_course_add_to_history()}{/if}
@@ -91,7 +90,12 @@
 				{m.course_space_following()}{:else}{m.course_space_follow()}{/if}
 		</Button>
 	</div>
-	{#if historyMutation.isError || followingMutation.isError}
-		<p class="mt-2 text-sm text-error" role="alert">{m.onboarding_course_change_failed()}</p>
+	{#if historyMutation.error || followingMutation.error}
+		<p class="mt-2 text-sm text-error" role="alert">
+			{describeRequestFailure(
+				historyMutation.error ?? followingMutation.error,
+				m.onboarding_course_change_failed
+			)}
+		</p>
 	{/if}
 </li>
