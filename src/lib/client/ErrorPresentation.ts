@@ -115,7 +115,9 @@ export function describeRequestFailure(cause: unknown, fallback: () => string): 
 	return globalThis.navigator?.onLine === false ? m.error_offline() : fallback();
 }
 
-function isCodedFailure(cause: unknown): cause is { code: string; message?: string } {
+function isCodedFailure(
+	cause: unknown
+): cause is { code: string; message?: string; blockedTerm?: string } {
 	return (
 		cause instanceof ApiRequestError ||
 		(typeof cause === 'object' && cause !== null && typeof Reflect.get(cause, 'code') === 'string')
