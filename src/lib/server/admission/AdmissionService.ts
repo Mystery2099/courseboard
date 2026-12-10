@@ -119,8 +119,8 @@ export class AdmissionService {
 	 */
 	async redeemInvitation(token: string, identity: string | null): Promise<RedemptionResult> {
 		const clerkUserId = AccessPolicy.requireIdentity(identity);
-		this.redemptionsByAccount.acquireOrThrow(clerkUserId, 'too-many-redemption-attempts');
 		invitationTokenSchema.parse(token);
+		this.redemptionsByAccount.acquireOrThrow(clerkUserId, 'too-many-redemption-attempts');
 		const verifiedEmails = await this.findVerifiedEmailAddresses(clerkUserId);
 		const tokenHash = hashInvitationToken(token);
 		// The unique clerkUserId index is what prevents concurrent redemptions from admitting twice.
