@@ -6,7 +6,7 @@
 	import Plus from 'lucide-svelte/icons/plus';
 	import type { PostListResponse, ThreadKind } from '#lib/contracts/PostContract.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
-	import PostComposerDialog from './PostComposerDialog.svelte';
+	import type PostComposerDialogType from './PostComposerDialog.svelte';
 	import PostList from './PostList.svelte';
 
 	let {
@@ -22,7 +22,23 @@
 	} = $props();
 
 	let isComposerOpen = $state(false);
+	let PostComposerDialog = $state<typeof PostComposerDialogType | null>(null);
 	const isQuestionChannel = $derived(kind === 'question');
+
+	function preloadComposer() {
+		if (PostComposerDialog) return;
+		void import('./PostComposerDialog.svelte').then(
+			(module) => (PostComposerDialog = module.default)
+		);
+	}
+
+	async function openComposer() {
+		if (!PostComposerDialog) {
+			const module = await import('./PostComposerDialog.svelte');
+			PostComposerDialog = module.default;
+		}
+		isComposerOpen = true;
+	}
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -33,7 +49,9 @@
 		variant="filled"
 		size="compact"
 		class="max-w-full whitespace-normal"
-		onclick={() => (isComposerOpen = true)}
+		onpointerenter={preloadComposer}
+		onfocus={preloadComposer}
+		onclick={openComposer}
 		><Plus size={18} />
 		{isQuestionChannel
 			? m.post_composer_ask_question()
@@ -51,9 +69,11 @@
 		: m.thread_channel_discussion_empty()}
 />
 
-<PostComposerDialog
-	bind:open={isComposerOpen}
-	{courseId}
-	{kind}
-	onCreated={(post) => goto(resolve(THREAD_ROUTE_IDS[kind], { courseId, postId: post.id }))}
-/>
+{#if PostComposerDialog}
+	<PostComposerDialog
+		bind:open={isComposerOpen}
+		{courseId}
+		{kind}
+		onCreated={(post) => goto(resolve(THREAD_ROUTE_IDS[kind], { courseId, postId: post.id }))}
+	/>
+{/if}

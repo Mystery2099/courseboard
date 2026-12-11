@@ -188,5 +188,19 @@ describe('Markdown renderer', () => {
 		expect(render(`look at ${gif} lol`)).toMatchObject({ removedLinkAddresses: [] });
 		expect(render(`[a cat](${gif})`).html).toContain('a cat</a>');
 		expect(render(`- ${gif}`).html).toContain(`href="${gif}"`);
+
+		const singlePass = MarkdownRenderer.renderWithLinks(
+			`look at this\n${gif}\n\n[docs](https://example.org)`,
+			2,
+			[],
+			(links) => new Set(links.filter((link) => link.text === null).map((link) => link.address))
+		);
+		expect(singlePass.links).toEqual([
+			{ address: gif, text: null },
+			{ address: 'https://example.org', text: 'docs' }
+		]);
+		expect(singlePass.removedLinkAddresses).toEqual([gif]);
+		expect(singlePass.html).toContain('look at this');
+		expect(singlePass.html).not.toContain(`href="${gif}"`);
 	});
 });

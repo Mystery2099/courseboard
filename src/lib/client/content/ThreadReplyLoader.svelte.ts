@@ -35,11 +35,15 @@ export class ThreadReplyLoader {
 		const linkedBranch = linkedReply
 			? [linkedReply.parentReply, linkedReply.reply].filter((reply) => reply !== null)
 			: [];
-		const unloadedReplies = [...this.storedReplies(), ...linkedBranch].filter(
-			(reply, index, replies) =>
-				!loadedReplyIds.has(reply.id) &&
-				replies.findIndex((other) => other.id === reply.id) === index
-		);
+		// Ephemeral deduplication set rebuilt inside $derived.by.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const seenUnloadedIds = new Set<string>();
+		const unloadedReplies: ReplyResponse[] = [];
+		for (const reply of [...this.storedReplies(), ...linkedBranch]) {
+			if (loadedReplyIds.has(reply.id) || seenUnloadedIds.has(reply.id)) continue;
+			seenUnloadedIds.add(reply.id);
+			unloadedReplies.push(reply);
+		}
 		return [...this.#loadedReplies, ...unloadedReplies];
 	});
 	readonly replyBranches = $derived(groupReplies(this.shownReplies));

@@ -119,10 +119,20 @@
 		() => submissionQueue.storedReplies
 	);
 
+	const pendingRepliesByParent = $derived.by(() => {
+		// Rebuilt inside $derived.by; never mutated reactively.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
+		const grouped = new Map<string, typeof submissionQueue.pendingReplies>();
+		for (const pendingReply of submissionQueue.pendingReplies) {
+			if (!pendingReply.parentReplyId) continue;
+			const list = grouped.get(pendingReply.parentReplyId);
+			if (list) list.push(pendingReply);
+			else grouped.set(pendingReply.parentReplyId, [pendingReply]);
+		}
+		return grouped;
+	});
 	function pendingRepliesUnder(parentReplyId: string) {
-		return submissionQueue.pendingReplies.filter(
-			(pendingReply) => pendingReply.parentReplyId === parentReplyId
-		);
+		return pendingRepliesByParent.get(parentReplyId) ?? [];
 	}
 	const threadLevelPendingReplies = $derived(
 		submissionQueue.pendingReplies.filter(

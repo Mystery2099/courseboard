@@ -11,10 +11,10 @@
 	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
 	import type { CourseReviewContextResponse } from '#lib/contracts/ReviewContract.ts';
 	import { ReviewMutations } from '#lib/client/content/ReviewMutations.ts';
-	import HistoryEntryEditorDialog from '#lib/components/history/HistoryEntryEditorDialog.svelte';
+	import type HistoryEntryEditorDialogType from '#lib/components/history/HistoryEntryEditorDialog.svelte';
 	import PostList from './PostList.svelte';
 	import RemovedPostDeletion from './RemovedPostDeletion.svelte';
-	import ReviewForm from './ReviewForm.svelte';
+	import type ReviewFormType from './ReviewForm.svelte';
 
 	let {
 		course,
@@ -40,8 +40,22 @@
 	let removedReviewNotice = $state<HTMLParagraphElement | null>(null);
 	const statistics = $derived(context.statistics);
 	let isComposerOpen = $state(false);
+	let ReviewForm = $state<typeof ReviewFormType | null>(null);
 	let composerToggle = $state<HTMLElement | null>(null);
 	let publishedNotice = $state<HTMLElement | null>(null);
+
+	function preloadReviewForm() {
+		if (ReviewForm) return;
+		void import('./ReviewForm.svelte').then((module) => (ReviewForm = module.default));
+	}
+
+	async function toggleComposer() {
+		if (!isComposerOpen && !ReviewForm) {
+			const module = await import('./ReviewForm.svelte');
+			ReviewForm = module.default;
+		}
+		isComposerOpen = !isComposerOpen;
+	}
 
 	/** Closes the composer and returns focus to the button that opened it. */
 	function closeComposer() {
@@ -49,6 +63,20 @@
 		composerToggle?.focus();
 	}
 	let isHistoryEditorOpen = $state(false);
+	let HistoryEntryEditorDialog = $state<typeof HistoryEntryEditorDialogType | null>(null);
+	function preloadHistoryEditor() {
+		if (HistoryEntryEditorDialog) return;
+		void import('#lib/components/history/HistoryEntryEditorDialog.svelte').then(
+			(module) => (HistoryEntryEditorDialog = module.default)
+		);
+	}
+	async function openHistoryEditor() {
+		if (!HistoryEntryEditorDialog) {
+			const module = await import('#lib/components/history/HistoryEntryEditorDialog.svelte');
+			HistoryEntryEditorDialog = module.default;
+		}
+		isHistoryEditorOpen = true;
+	}
 	let savedReviewId = $state<string | null>(null);
 	const decimalFormat = new Intl.NumberFormat(getLocale(), {
 		minimumFractionDigits: 1,
@@ -96,7 +124,9 @@
 			class="max-w-full whitespace-normal"
 			aria-expanded={isComposerOpen}
 			aria-controls="review-composer"
-			onclick={() => (isComposerOpen = !isComposerOpen)}
+			onpointerenter={preloadReviewForm}
+			onfocus={preloadReviewForm}
+			onclick={toggleComposer}
 			><Plus size={18} />
 			{m.reviews_write()}</Button
 		>
@@ -172,9 +202,11 @@
 			<Button
 				variant="outlined"
 				class="mt-3 max-w-full whitespace-normal"
-				onclick={() => (isHistoryEditorOpen = true)}>{m.common_add_to_history()}</Button
+				onpointerenter={preloadHistoryEditor}
+				onfocus={preloadHistoryEditor}
+				onclick={openHistoryEditor}>{m.common_add_to_history()}</Button
 			>
-		{:else}
+		{:else if ReviewForm}
 			<div>
 				<ReviewForm
 					courseId={course.id}
@@ -205,4 +237,6 @@
 	The form refreshes this context when it saves, so an entry that makes the course reviewable swaps
 	the open disclosure's explanation for the review form. A Planning entry doesn't, so it stays.
 -->
-<HistoryEntryEditorDialog bind:open={isHistoryEditorOpen} presetCourse={course} />
+{#if HistoryEntryEditorDialog}
+	<HistoryEntryEditorDialog bind:open={isHistoryEditorOpen} presetCourse={course} />
+{/if}

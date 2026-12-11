@@ -21,7 +21,7 @@
 	import MarkdownBody from './MarkdownBody.svelte';
 	import ReactionBar from './ReactionBar.svelte';
 	import ReviewFacts from './ReviewFacts.svelte';
-	import ReviewForm from './ReviewForm.svelte';
+	import type ReviewFormType from './ReviewForm.svelte';
 	import ThreadKindBadge from './ThreadKindBadge.svelte';
 	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
 
@@ -60,6 +60,14 @@
 	} = $props();
 
 	let isReviewEditorOpen = $state(false);
+	let ReviewForm = $state<typeof ReviewFormType | null>(null);
+	function loadReviewForm() {
+		if (ReviewForm) return;
+		void import('./ReviewForm.svelte').then((module) => (ReviewForm = module.default));
+	}
+	$effect(() => {
+		if (isReviewEditorOpen) loadReviewForm();
+	});
 	let isConfirmingRemoval = $state(false);
 	let isConfirmingDeletion = $state(false);
 	let keepOwnPostButton = $state<HTMLButtonElement | null>(null);
@@ -139,6 +147,8 @@
 	{#if post.viewerPermissions.canEditReview && !isRemoved}
 		<details bind:open={isReviewEditorOpen} class="group/disclosure mt-4 rounded-card border p-4">
 			<summary
+				onpointerenter={loadReviewForm}
+				onfocus={loadReviewForm}
 				class="-mx-3 flex min-h-11 items-center rounded-full state-layer-primary px-3 font-semibold text-primary transition-colors duration-150"
 				>{m.thread_edit_review()}
 				<ChevronDown
@@ -147,7 +157,7 @@
 					aria-hidden="true"
 				/></summary
 			>
-			{#if isReviewEditorOpen}
+			{#if isReviewEditorOpen && ReviewForm}
 				<div class="mt-4">
 					<ReviewForm
 						courseId={post.courseId}

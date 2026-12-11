@@ -43,6 +43,7 @@
 				width={image.width}
 				height={image.height}
 				loading="lazy"
+				decoding="async"
 			/>
 			<span class="sr-only">{m.thread_image_view_full_size()}</span>
 		</a>
