@@ -14,7 +14,11 @@ export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnecte
 
 /** Sent by the server while it is still starting. */
 const SERVER_UNAVAILABLE_ERROR = 'unavailable';
+/** Sent by the server when this account already has the maximum number of open sockets. */
+const TOO_MANY_CONNECTIONS_ERROR = 'too-many-connections';
 const RETRY_DELAY_MILLISECONDS = 5_000;
+const CAP_RETRY_DELAY_MILLISECONDS = 30_000;
+const MAX_CAP_RETRIES = 3;
 
 /** Receives the events of the one course this tab listens to. */
 export interface CourseActivityListener {
@@ -48,6 +52,7 @@ export class RealtimeConnection {
 
 	private readonly socket: Socket;
 	private retryTimer: ReturnType<typeof setTimeout> | undefined;
+	private capRetryCount = 0;
 	private lastTokenRequestFailed = false;
 	private courseSubscription: CourseSubscription | null = null;
 	// Listeners are callbacks, not state anything renders.
@@ -71,6 +76,7 @@ export class RealtimeConnection {
 			}
 		});
 		this.socket.on('connect', () => {
+			this.capRetryCount = 0;
 			this.status = 'connected';
 			if (this.courseSubscription) this.requestCourseSubscription(this.courseSubscription);
 		});
@@ -166,7 +172,15 @@ export class RealtimeConnection {
 		// or unadmitted session stays rejected.
 		if (error.message === SERVER_UNAVAILABLE_ERROR || this.lastTokenRequestFailed) {
 			this.status = 'disconnected';
+			clearTimeout(this.retryTimer);
 			this.retryTimer = setTimeout(() => this.socket.connect(), RETRY_DELAY_MILLISECONDS);
+			return;
+		}
+		if (error.message === TOO_MANY_CONNECTIONS_ERROR && this.capRetryCount < MAX_CAP_RETRIES) {
+			this.capRetryCount += 1;
+			this.status = 'disconnected';
+			clearTimeout(this.retryTimer);
+			this.retryTimer = setTimeout(() => this.socket.connect(), CAP_RETRY_DELAY_MILLISECONDS);
 			return;
 		}
 		this.status = 'rejected';

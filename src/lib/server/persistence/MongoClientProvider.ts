@@ -42,7 +42,12 @@ class MongoClientProvider {
 		const client = new MongoClient(MONGODB_URI, {
 			appName: 'courseboard',
 			// Fail fast so unreachable-cluster errors surface quickly instead of hanging requests.
-			serverSelectionTimeoutMS: 5000
+			serverSelectionTimeoutMS: 5_000,
+			connectTimeoutMS: 5_000,
+			socketTimeoutMS: 30_000,
+			maxPoolSize: 20,
+			maxIdleTimeMS: 60_000,
+			compressors: ['zlib']
 		});
 		this.client = client;
 		client.connect().then(

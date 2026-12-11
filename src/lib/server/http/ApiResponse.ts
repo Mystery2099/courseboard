@@ -29,7 +29,10 @@ export function apiError(
 export async function apiResponse(operation: () => Promise<Response>): Promise<Response> {
 	try {
 		const response = await operation();
-		response.headers.set('cache-control', 'no-store');
+		// Endpoints default to no-store; immutable authorized assets may opt into private revalidation.
+		if (!response.headers.has('cache-control')) {
+			response.headers.set('cache-control', 'no-store');
+		}
 		return response;
 	} catch (cause) {
 		if (cause instanceof ApiInputError) {
@@ -63,9 +66,29 @@ export function requireApiIdentity(locals: App.Locals): string {
 
 /** No cross-origin cookie API is enabled, so writes from another origin are rejected. */
 export function requireSameOriginWrite(request: Request): void {
-	const origin = request.headers.get('origin');
-	if (origin && origin !== new URL(request.url).origin) {
+	const expectedOrigin = new URL(request.url).origin;
+	const fetchSite = request.headers.get('sec-fetch-site')?.toLowerCase();
+	if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
 		throw new ApiInputError(403, 'Cross-origin writes are not allowed.');
+	}
+	const origin = request.headers.get('origin');
+	if (origin) {
+		if (origin !== expectedOrigin) {
+			throw new ApiInputError(403, 'Cross-origin writes are not allowed.');
+		}
+		return;
+	}
+	const referer = request.headers.get('referer');
+	if (referer) {
+		let refererOrigin: string;
+		try {
+			refererOrigin = new URL(referer).origin;
+		} catch {
+			throw new ApiInputError(403, 'Cross-origin writes are not allowed.');
+		}
+		if (refererOrigin !== expectedOrigin) {
+			throw new ApiInputError(403, 'Cross-origin writes are not allowed.');
+		}
 	}
 }
 
