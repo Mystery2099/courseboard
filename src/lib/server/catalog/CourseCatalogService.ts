@@ -56,20 +56,22 @@ export class CourseCatalogService {
 		actor: ApplicationUser | null
 	): Promise<CourseBrowseResponse | null> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
-		const institution = await this.institutions.findById(new ObjectId(query.institutionId));
+		const institutionId = new ObjectId(query.institutionId);
+		const pageSize = CourseCatalogService.COURSE_PAGE_SIZE;
+		const [institution, courses] = await Promise.all([
+			this.institutions.findById(institutionId),
+			this.courses.findPageByInstitution(institutionId, query.after, pageSize + 1)
+		]);
 		if (!institution) return null;
 
-		const pageSize = CourseCatalogService.COURSE_PAGE_SIZE;
-		const courses = await this.courses.findPageByInstitution(
-			institution._id,
-			query.after,
-			pageSize + 1
-		);
 		const page = courses.slice(0, pageSize);
-		const followedCourseIds = await this.memberships.findFollowedCourseIds(
-			new ObjectId(user.id),
-			page.map((course) => course._id)
-		);
+		const followedCourseIds =
+			page.length === 0
+				? new Set<string>()
+				: await this.memberships.findFollowedCourseIds(
+						new ObjectId(user.id),
+						page.map((course) => course._id)
+					);
 		return {
 			institution: { id: institution._id.toHexString(), name: institution.name },
 			courses: page.map((course) => ({
@@ -82,6 +84,73 @@ export class CourseCatalogService {
 		};
 	}
 
+	/**
+	 * Loads the Explore page's institution list and default catalog page together, overlapping the
+	 * likely institution's course query with the institution list instead of waiting sequentially.
+	 */
+	async loadExploreCatalog(
+		requestedInstitutionId: string | undefined,
+		after: string | undefined,
+		actor: ApplicationUser | null
+	): Promise<{
+		institutions: InstitutionListResponse['institutions'];
+		catalog: CourseBrowseResponse | null;
+	}> {
+		const user = AccessPolicy.requireAdmittedUser(actor);
+		const pageSize = CourseCatalogService.COURSE_PAGE_SIZE;
+		const speculativeId =
+			requestedInstitutionId && ObjectId.isValid(requestedInstitutionId)
+				? new ObjectId(requestedInstitutionId)
+				: null;
+
+		const [institutionDocs, speculativeCourses] = await Promise.all([
+			this.institutions.findAll(CourseCatalogService.INSTITUTION_LIMIT),
+			speculativeId
+				? this.courses.findPageByInstitution(speculativeId, after, pageSize + 1)
+				: Promise.resolve(null)
+		]);
+		const institutions = institutionDocs.map((institution) => ({
+			id: institution._id.toHexString(),
+			name: institution.name
+		}));
+		if (institutions.length === 0) return { institutions, catalog: null };
+
+		const chosenInstitution =
+			institutions.find((institution) => institution.id === requestedInstitutionId) ??
+			institutions[0];
+		const courses =
+			speculativeId &&
+			speculativeCourses !== null &&
+			chosenInstitution.id === speculativeId.toHexString()
+				? speculativeCourses
+				: await this.courses.findPageByInstitution(
+						new ObjectId(chosenInstitution.id),
+						after,
+						pageSize + 1
+					);
+		const page = courses.slice(0, pageSize);
+		const followedCourseIds =
+			page.length === 0
+				? new Set<string>()
+				: await this.memberships.findFollowedCourseIds(
+						new ObjectId(user.id),
+						page.map((course) => course._id)
+					);
+		return {
+			institutions,
+			catalog: {
+				institution: chosenInstitution,
+				courses: page.map((course) => ({
+					id: course._id.toHexString(),
+					code: course.code,
+					title: course.title,
+					isFollowed: followedCourseIds.has(course._id.toHexString())
+				})),
+				nextCursor: courses.length > pageSize ? page[page.length - 1].normalizedCode : null
+			}
+		};
+	}
+
 	/** Returns null when the course doesn't exist or the id is malformed. */
 	async getCourse(
 		courseId: string,
@@ -90,20 +159,19 @@ export class CourseCatalogService {
 		const user = AccessPolicy.requireAdmittedUser(actor);
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return null;
-		const course = await this.courses.findById(new ObjectId(parsedCourseId.data));
-		if (!course) return null;
+		const courseObjectId = new ObjectId(parsedCourseId.data);
 
-		const [institution, isFollowed] = await Promise.all([
-			this.institutions.findById(course.institutionId),
-			this.memberships.exists(new ObjectId(user.id), course._id)
+		const [course, isFollowed] = await Promise.all([
+			this.courses.findDetailWithInstitution(courseObjectId),
+			this.memberships.exists(new ObjectId(user.id), courseObjectId)
 		]);
-		if (!institution) return null;
+		if (!course) return null;
 		return {
 			id: course._id.toHexString(),
 			code: course.code,
 			title: course.title,
 			description: course.description,
-			institution: { id: institution._id.toHexString(), name: institution.name },
+			institution: { id: course.institutionId.toHexString(), name: course.institutionName },
 			isFollowed
 		};
 	}

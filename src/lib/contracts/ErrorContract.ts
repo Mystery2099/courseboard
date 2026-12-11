@@ -43,6 +43,7 @@ export const REQUEST_ERROR_CODES = [
 	'too-many-posts',
 	'too-many-replies',
 	'too-many-redemption-attempts',
+	'too-many-requests',
 	'blocked-term',
 	'profanity-term-exists',
 	'profanity-term-limit-reached',

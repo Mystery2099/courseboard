@@ -130,7 +130,7 @@ export class ReactionService {
 		});
 	}
 
-	private static toResponse(counts: ReactionCount[]): ThreadReactionsResponse {
+	static toResponse(counts: ReactionCount[]): ThreadReactionsResponse {
 		const response: ThreadReactionsResponse = { post: [], replies: {} };
 		const sortedCounts = counts.toSorted(
 			(first, second) =>

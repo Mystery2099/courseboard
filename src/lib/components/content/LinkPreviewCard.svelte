@@ -83,6 +83,7 @@
 					src={preview.imageUrl}
 					alt=""
 					loading="lazy"
+					decoding="async"
 					referrerpolicy="no-referrer"
 					{@attach reportLoadFailure(() => (hasFailedToLoad = true))}
 				/>
@@ -135,6 +136,7 @@
 								src={preview.thumbnailUrl}
 								alt=""
 								loading="lazy"
+								decoding="async"
 								referrerpolicy="no-referrer"
 								{@attach reportLoadFailure(() => (hasThumbnailFailedToLoad = true))}
 							/>
@@ -153,6 +155,7 @@
 				src={preview.playerUrl}
 				title={preview.linkText ?? m.link_preview_spotify_player()}
 				loading="lazy"
+				referrerpolicy="strict-origin-when-cross-origin"
 				allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
 			></iframe>
 		{/if}

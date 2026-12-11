@@ -10,8 +10,7 @@ import {
 import type { ThreadReactionsResponse } from '#lib/contracts/ReactionContract.ts';
 import { AccessGuard } from '#lib/server/access/AccessGuard.ts';
 import { postService } from '#lib/server/content/PostService.ts';
-import { reactionService } from '#lib/server/content/ReactionService.ts';
-import { replyService } from '#lib/server/content/ReplyService.ts';
+import { threadPageService } from '#lib/server/content/ThreadPageService.ts';
 
 export interface PostListPageData {
 	postPage: PostListResponse;
@@ -57,21 +56,14 @@ export class CoursePostPageLoader {
 		linkedReplyId: string | null
 	): Promise<ThreadPageData> {
 		const user = AccessGuard.requireAdmittedUser(locals);
-		const [post, replies, reactions, linkedReply] = await Promise.all([
-			postService.getPost(params.postId, user),
-			replyService.listReplies(params.postId, {}, user),
-			reactionService.listThreadReactions(params.postId, user),
-			linkedReplyId ? replyService.findLinkedReply(params.postId, linkedReplyId, user) : null
-		]);
-		if (!post || !replies || post.courseId !== params.courseId || post.kind !== kind) {
-			error(404, 'This post does not exist.', { code: 'post-not-found' });
-		}
-		return {
-			post,
-			replies,
-			linkedReply,
-			reactions: reactions.kind === 'found' ? reactions.reactions : null,
-			threadLoadedAt: Date.now()
-		};
+		const thread = await threadPageService.loadThread(
+			params.courseId,
+			params.postId,
+			kind,
+			linkedReplyId,
+			user
+		);
+		if (!thread) error(404, 'This post does not exist.', { code: 'post-not-found' });
+		return { ...thread, threadLoadedAt: Date.now() };
 	}
 }

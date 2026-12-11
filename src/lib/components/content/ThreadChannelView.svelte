@@ -4,9 +4,10 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Plus from 'lucide-svelte/icons/plus';
+	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import type { PostListResponse, ThreadKind } from '#lib/contracts/PostContract.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
-	import PostComposerDialog from './PostComposerDialog.svelte';
+	import type PostComposerDialogType from './PostComposerDialog.svelte';
 	import PostList from './PostList.svelte';
 
 	let {
@@ -22,7 +23,30 @@
 	} = $props();
 
 	let isComposerOpen = $state(false);
+	let PostComposerDialog = $state<typeof PostComposerDialogType | null>(null);
+	let composerLoadError = $state<string | null>(null);
 	const isQuestionChannel = $derived(kind === 'question');
+
+	function preloadComposer() {
+		if (PostComposerDialog) return;
+		void import('./PostComposerDialog.svelte')
+			.then((module) => (PostComposerDialog = module.default))
+			.catch(() => undefined);
+	}
+
+	async function openComposer() {
+		composerLoadError = null;
+		if (!PostComposerDialog) {
+			try {
+				const module = await import('./PostComposerDialog.svelte');
+				PostComposerDialog = module.default;
+			} catch (cause) {
+				composerLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
+		}
+		isComposerOpen = true;
+	}
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -33,13 +57,18 @@
 		variant="filled"
 		size="compact"
 		class="max-w-full whitespace-normal"
-		onclick={() => (isComposerOpen = true)}
+		onpointerenter={preloadComposer}
+		onfocus={preloadComposer}
+		onclick={openComposer}
 		><Plus size={18} />
 		{isQuestionChannel
 			? m.post_composer_ask_question()
 			: m.post_composer_start_discussion()}</Button
 	>
 </div>
+{#if composerLoadError}
+	<p class="mt-2 text-sm text-error" role="alert">{composerLoadError}</p>
+{/if}
 
 <PostList
 	{courseId}
@@ -51,9 +80,11 @@
 		: m.thread_channel_discussion_empty()}
 />
 
-<PostComposerDialog
-	bind:open={isComposerOpen}
-	{courseId}
-	{kind}
-	onCreated={(post) => goto(resolve(THREAD_ROUTE_IDS[kind], { courseId, postId: post.id }))}
-/>
+{#if PostComposerDialog}
+	<PostComposerDialog
+		bind:open={isComposerOpen}
+		{courseId}
+		{kind}
+		onCreated={(post) => goto(resolve(THREAD_ROUTE_IDS[kind], { courseId, postId: post.id }))}
+	/>
+{/if}

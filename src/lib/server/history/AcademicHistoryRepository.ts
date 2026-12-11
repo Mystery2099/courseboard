@@ -38,6 +38,8 @@ export class AcademicHistoryRepository {
 		// Repeated attempts give one user several entries for a course, but only one per term. A null
 		// term is a value too, so a course can also be planned without a term only once.
 		await this.collection().createIndex({ userId: 1, courseId: 1, term: 1 }, { unique: true });
+		// Serves own and public profile histories ordered newest first without an in-memory sort.
+		await this.collection().createIndex({ userId: 1, createdAt: -1 });
 	}
 
 	/** Returns false when the user already has an entry for that course and term. */

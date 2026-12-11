@@ -6,15 +6,16 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { ReviewApiClient, reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import type { HistoryCourseResponse } from '#lib/contracts/AcademicHistoryContract.ts';
 	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
 	import type { CourseReviewContextResponse } from '#lib/contracts/ReviewContract.ts';
 	import { ReviewMutations } from '#lib/client/content/ReviewMutations.ts';
-	import HistoryEntryEditorDialog from '#lib/components/history/HistoryEntryEditorDialog.svelte';
+	import type HistoryEntryEditorDialogType from '#lib/components/history/HistoryEntryEditorDialog.svelte';
 	import PostList from './PostList.svelte';
 	import RemovedPostDeletion from './RemovedPostDeletion.svelte';
-	import ReviewForm from './ReviewForm.svelte';
+	import type ReviewFormType from './ReviewForm.svelte';
 
 	let {
 		course,
@@ -40,8 +41,31 @@
 	let removedReviewNotice = $state<HTMLParagraphElement | null>(null);
 	const statistics = $derived(context.statistics);
 	let isComposerOpen = $state(false);
+	let ReviewForm = $state<typeof ReviewFormType | null>(null);
+	let formLoadError = $state<string | null>(null);
 	let composerToggle = $state<HTMLElement | null>(null);
 	let publishedNotice = $state<HTMLElement | null>(null);
+
+	function preloadReviewForm() {
+		if (ReviewForm) return;
+		void import('./ReviewForm.svelte')
+			.then((module) => (ReviewForm = module.default))
+			.catch(() => undefined);
+	}
+
+	async function toggleComposer() {
+		formLoadError = null;
+		if (!isComposerOpen && !ReviewForm) {
+			try {
+				const module = await import('./ReviewForm.svelte');
+				ReviewForm = module.default;
+			} catch (cause) {
+				formLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
+		}
+		isComposerOpen = !isComposerOpen;
+	}
 
 	/** Closes the composer and returns focus to the button that opened it. */
 	function closeComposer() {
@@ -49,6 +73,26 @@
 		composerToggle?.focus();
 	}
 	let isHistoryEditorOpen = $state(false);
+	let HistoryEntryEditorDialog = $state<typeof HistoryEntryEditorDialogType | null>(null);
+	function preloadHistoryEditor() {
+		if (HistoryEntryEditorDialog) return;
+		void import('#lib/components/history/HistoryEntryEditorDialog.svelte')
+			.then((module) => (HistoryEntryEditorDialog = module.default))
+			.catch(() => undefined);
+	}
+	async function openHistoryEditor() {
+		formLoadError = null;
+		if (!HistoryEntryEditorDialog) {
+			try {
+				const module = await import('#lib/components/history/HistoryEntryEditorDialog.svelte');
+				HistoryEntryEditorDialog = module.default;
+			} catch (cause) {
+				formLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
+		}
+		isHistoryEditorOpen = true;
+	}
 	let savedReviewId = $state<string | null>(null);
 	const decimalFormat = new Intl.NumberFormat(getLocale(), {
 		minimumFractionDigits: 1,
@@ -96,7 +140,9 @@
 			class="max-w-full whitespace-normal"
 			aria-expanded={isComposerOpen}
 			aria-controls="review-composer"
-			onclick={() => (isComposerOpen = !isComposerOpen)}
+			onpointerenter={preloadReviewForm}
+			onfocus={preloadReviewForm}
+			onclick={toggleComposer}
 			><Plus size={18} />
 			{m.reviews_write()}</Button
 		>
@@ -129,6 +175,9 @@
 	</div>
 </dl>
 <p class="mt-1 text-sm text-on-surface-variant">{m.reviews_statistics_basis()}</p>
+{#if formLoadError}
+	<p class="mt-3 text-sm text-error" role="alert">{formLoadError}</p>
+{/if}
 {#if contextQuery.isError}
 	<p class="mt-3 text-sm text-error" role="alert">
 		{m.reviews_context_refresh_failed()}
@@ -172,9 +221,11 @@
 			<Button
 				variant="outlined"
 				class="mt-3 max-w-full whitespace-normal"
-				onclick={() => (isHistoryEditorOpen = true)}>{m.common_add_to_history()}</Button
+				onpointerenter={preloadHistoryEditor}
+				onfocus={preloadHistoryEditor}
+				onclick={openHistoryEditor}>{m.common_add_to_history()}</Button
 			>
-		{:else}
+		{:else if ReviewForm}
 			<div>
 				<ReviewForm
 					courseId={course.id}
@@ -205,4 +256,6 @@
 	The form refreshes this context when it saves, so an entry that makes the course reviewable swaps
 	the open disclosure's explanation for the review form. A Planning entry doesn't, so it stays.
 -->
-<HistoryEntryEditorDialog bind:open={isHistoryEditorOpen} presetCourse={course} />
+{#if HistoryEntryEditorDialog}
+	<HistoryEntryEditorDialog bind:open={isHistoryEditorOpen} presetCourse={course} />
+{/if}

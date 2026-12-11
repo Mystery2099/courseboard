@@ -7,7 +7,7 @@
 	import Check from 'lucide-svelte/icons/check';
 	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
 	import SearchIcon from 'lucide-svelte/icons/search';
-	import HistoryEntryEditorDialog from '#lib/components/history/HistoryEntryEditorDialog.svelte';
+	import type HistoryEntryEditorDialogType from '#lib/components/history/HistoryEntryEditorDialog.svelte';
 	import {
 		COURSE_CHANNELS,
 		COURSE_CHANNEL_ICONS,
@@ -16,7 +16,7 @@
 		findCourseChannel
 	} from '#lib/client/navigation/CourseChannel.ts';
 	import { CourseNavigationApiClient } from '#lib/client/catalog/CourseNavigationApiClient.ts';
-	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
+	import { describeErrorCode, describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { untrack } from 'svelte';
 	import { useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
@@ -35,7 +35,29 @@
 	let { data, children }: LayoutProps = $props();
 
 	let isHistoryEditorOpen = $state(false);
+	let HistoryEntryEditorDialog = $state<typeof HistoryEntryEditorDialogType | null>(null);
+	let historyEditorLoadError = $state<string | null>(null);
 	let wasAddedToHistory = $state(false);
+	function preloadHistoryEditor() {
+		if (HistoryEntryEditorDialog) return;
+		void import('#lib/components/history/HistoryEntryEditorDialog.svelte')
+			.then((module) => (HistoryEntryEditorDialog = module.default))
+			.catch(() => undefined);
+	}
+	async function openHistoryEditor() {
+		wasAddedToHistory = false;
+		historyEditorLoadError = null;
+		if (!HistoryEntryEditorDialog) {
+			try {
+				const module = await import('#lib/components/history/HistoryEntryEditorDialog.svelte');
+				HistoryEntryEditorDialog = module.default;
+			} catch (cause) {
+				historyEditorLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
+		}
+		isHistoryEditorOpen = true;
+	}
 	const historyCourse = $derived({
 		id: data.course.id,
 		code: data.course.code,
@@ -80,11 +102,17 @@
 			// Counts change in place without moving anything, so they refresh without a notice.
 			onReactionChanged: (event) =>
 				void queryClient.invalidateQueries({ queryKey: reactionQueryKeys.thread(event.postId) }),
-			// Catches up on anything sent before the room was joined. Only queries on screen refetch,
-			// and the notices then clear themselves.
+			// Catches up on anything sent before the room was joined. Scoped to this course so other
+			// courses' cached lists remain warm for instant back-and-forth navigation.
 			onSubscribed: () => {
-				void queryClient.invalidateQueries({ queryKey: postQueryKeys.all });
-				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all });
+				void queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
+				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(courseId) });
+				const activePostId = page.params.postId;
+				if (activePostId) {
+					void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(activePostId) });
+					void queryClient.invalidateQueries({ queryKey: postQueryKeys.replies(activePostId) });
+					void queryClient.invalidateQueries({ queryKey: reactionQueryKeys.thread(activePostId) });
+				}
 			}
 		});
 	});
@@ -155,10 +183,9 @@
 			variant="outlined"
 			size="compact"
 			class="max-w-full whitespace-normal"
-			onclick={() => {
-				wasAddedToHistory = false;
-				isHistoryEditorOpen = true;
-			}}>{m.course_space_add_to_history()}</Button
+			onpointerenter={preloadHistoryEditor}
+			onfocus={preloadHistoryEditor}
+			onclick={openHistoryEditor}>{m.course_space_add_to_history()}</Button
 		>
 	</div>
 	{#if followSubmission.failureMessage}
@@ -167,6 +194,9 @@
 		<p class="mt-2 text-sm text-error" role="alert">
 			{describeErrorCode(page.form.followingError)}
 		</p>
+	{/if}
+	{#if historyEditorLoadError}
+		<p class="mt-2 text-sm text-error" role="alert">{historyEditorLoadError}</p>
 	{/if}
 	{#if wasAddedToHistory}
 		<p class="mt-2 text-sm text-on-surface-variant" role="status">
@@ -361,8 +391,10 @@
 	</div>
 </div>
 
-<HistoryEntryEditorDialog
-	bind:open={isHistoryEditorOpen}
-	presetCourse={historyCourse}
-	onSaved={() => (wasAddedToHistory = true)}
-/>
+{#if HistoryEntryEditorDialog}
+	<HistoryEntryEditorDialog
+		bind:open={isHistoryEditorOpen}
+		presetCourse={historyCourse}
+		onSaved={() => (wasAddedToHistory = true)}
+	/>
+{/if}

@@ -22,6 +22,12 @@ describe('profanity matcher', () => {
 		expect(matcher.findBlockedTerm('What the heck, darn tough')).toBeNull();
 		expect(matcher.findBlockedTerm('darn tough, darn it')).toBe('darn');
 		expect(new ProfanityMatcher(['darn'], ['darn']).findBlockedTerm('darn')).toBe('darn');
+		expect(new ProfanityMatcher(['darn', 'darn it'], ['darn it']).findBlockedTerm('darn it')).toBe(
+			'darn it'
+		);
+		expect(
+			new ProfanityMatcher(['darn', 'darn it'], ['darn it all']).findBlockedTerm('darn it all')
+		).toBeNull();
 	});
 
 	it('exempts Markdown code and bare addresses, but not formatted prose or link text', () => {

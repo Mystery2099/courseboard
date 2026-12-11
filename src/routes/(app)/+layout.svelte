@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { useClerkContext } from 'svelte-clerk';
-	import { RealtimeConnection } from '#lib/client/realtime/RealtimeConnection.svelte.ts';
+	import type { RealtimeConnection } from '#lib/client/realtime/RealtimeConnection.svelte.ts';
 	import { setRealtimeConnectionAccessor } from '#lib/client/realtime/RealtimeConnectionContext.ts';
 	import FloatingDock from '#lib/components/FloatingDock.svelte';
 	import MentionNotice from '#lib/components/MentionNotice.svelte';
@@ -76,13 +76,22 @@
 	setRealtimeConnectionAccessor(() => realtimeConnection);
 	$effect(() => {
 		if (!isSignedIn) return;
-		const connection = new RealtimeConnection(
-			async () => (await clerkContext.session?.getToken()) ?? null
-		);
-		realtimeConnection = connection;
+		let isCancelled = false;
+		let connection: RealtimeConnection | null = null;
+		// Loaded lazily once signed in so socket.io-client stays out of the initial layout bundle.
+		void import('#lib/client/realtime/RealtimeConnection.svelte.ts')
+			.then(({ RealtimeConnection: RealtimeConnectionClass }) => {
+				if (isCancelled) return;
+				connection = new RealtimeConnectionClass(
+					async () => (await clerkContext.session?.getToken()) ?? null
+				);
+				realtimeConnection = connection;
+			})
+			.catch((cause) => console.warn('Could not load realtime client:', cause));
 		return () => {
+			isCancelled = true;
 			realtimeConnection = null;
-			connection.close();
+			connection?.close();
 		};
 	});
 

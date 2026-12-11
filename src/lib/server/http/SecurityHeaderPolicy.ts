@@ -9,7 +9,13 @@ export class SecurityHeaderPolicy {
 		headers.set('X-Content-Type-Options', 'nosniff');
 		headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 		headers.set('X-Frame-Options', 'DENY');
-		headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+		headers.set('X-Permitted-Cross-Domain-Policies', 'none');
+		// Keeps Clerk OAuth/Account Portal popups working while isolating cross-origin browsing contexts.
+		headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+		headers.set(
+			'Permissions-Policy',
+			'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
+		);
 		if (isSecureRequest) {
 			headers.set('Strict-Transport-Security', `max-age=${ONE_YEAR_IN_SECONDS}`);
 		}
