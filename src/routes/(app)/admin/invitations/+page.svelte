@@ -53,7 +53,7 @@
 		>{m.admin_invitations_create()}</Button
 	>
 </form>
-{#if form?.createError}<p class="mt-2 text-sm" role="alert">
+{#if adminFormSubmission.canShowResult && form?.createError}<p class="mt-2 text-sm" role="alert">
 		{describeErrorCode(form.createError)}
 	</p>{/if}
 {#if form?.createdInvitation}
@@ -79,7 +79,7 @@
 		>
 	</div>
 {/if}
-{#if form?.revokeError}<p class="mt-4 text-sm" role="alert">
+{#if adminFormSubmission.canShowResult && form?.revokeError}<p class="mt-4 text-sm" role="alert">
 		{describeErrorCode(form.revokeError)}
 	</p>{/if}
 

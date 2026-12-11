@@ -117,7 +117,7 @@ erDiagram
     IMAGES {
         ObjectId _id PK
         ObjectId uploaderId FK
-        ObjectId postId FK
+        ObjectId postId FK "null until attached"
         ObjectId replyId FK
         string state "uploading, pending, attached, deleting"
         string objectKey "R2 key"

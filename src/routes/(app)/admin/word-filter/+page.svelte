@@ -50,17 +50,20 @@
 {#if adminFormSubmission.failureMessage}
 	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
 {/if}
-{#if form?.removeError}
+{#if adminFormSubmission.canShowResult && form?.removeError}
 	<p class="mt-4 text-sm text-error" role="alert">{describeErrorCode(form.removeError)}</p>
 {/if}
-{#if form?.removedText}
+{#if adminFormSubmission.canShowResult && form?.removedText}
 	<p class="mt-4 text-sm" role="status">
 		{m.admin_word_filter_removed({ text: form.removedText })}
 	</p>
 {/if}
 
 {#each termSections as section (section.kind)}
-	{@const addError = form?.addError && form.kind === section.kind ? form.addError : null}
+	{@const addError =
+		adminFormSubmission.canShowResult && form?.addError && form.kind === section.kind
+			? form.addError
+			: null}
 	{@const terms = data.terms.filter((term) => term.kind === section.kind)}
 	<section aria-labelledby="{section.kind}-terms-heading" class="mt-8">
 		<h2 id="{section.kind}-terms-heading" class="text-lg font-semibold">{section.heading()}</h2>
@@ -81,7 +84,7 @@
 					autocomplete="off"
 					autocapitalize="none"
 					spellcheck="false"
-					value={addError ? (form?.text ?? '') : ''}
+					value={form?.addError && form.kind === section.kind ? (form?.text ?? '') : ''}
 					aria-invalid={addError ? 'true' : undefined}
 					aria-describedby={addError
 						? `${section.kind}-terms-hint ${section.kind}-terms-error`
@@ -98,7 +101,7 @@
 				{describeErrorCode(addError)}
 			</p>
 		{/if}
-		{#if form?.addedTerm?.kind === section.kind}
+		{#if adminFormSubmission.canShowResult && form?.addedTerm?.kind === section.kind}
 			<p class="mt-2 text-sm" role="status">
 				{m.admin_word_filter_added({ text: form.addedTerm.text })}
 			</p>

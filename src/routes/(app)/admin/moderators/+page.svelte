@@ -56,8 +56,10 @@
 			autocapitalize="none"
 			spellcheck="false"
 			value={form?.username ?? ''}
-			aria-invalid={form?.assignError ? 'true' : undefined}
-			aria-describedby={form?.assignError ? 'assign-moderator-error' : undefined}
+			aria-invalid={adminFormSubmission.canShowResult && form?.assignError ? 'true' : undefined}
+			aria-describedby={adminFormSubmission.canShowResult && form?.assignError
+				? 'assign-moderator-error'
+				: undefined}
 			class="mt-1 min-h-11 rounded-field px-3 text-base"
 		/>
 	</label>
@@ -65,12 +67,12 @@
 		>{m.admin_moderators_assign()}</Button
 	>
 </form>
-{#if form?.assignError}
+{#if adminFormSubmission.canShowResult && form?.assignError}
 	<p id="assign-moderator-error" class="mt-2 text-sm text-error" role="alert">
 		{describeErrorCode(form.assignError)}
 	</p>
 {/if}
-{#if form?.assignedModerator}
+{#if adminFormSubmission.canShowResult && form?.assignedModerator}
 	<p class="mt-2 text-sm" role="status">
 		{m.admin_moderators_assigned({
 			moderator: `@${form.assignedModerator.moderator.username}`,
@@ -78,7 +80,7 @@
 		})}
 	</p>
 {/if}
-{#if form?.removeError}
+{#if adminFormSubmission.canShowResult && form?.removeError}
 	<p class="mt-4 text-sm text-error" role="alert">{describeErrorCode(form.removeError)}</p>
 {/if}
 

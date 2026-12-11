@@ -51,10 +51,10 @@
 	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
 {/if}
 
-{#if form?.restoreError}
+{#if adminFormSubmission.canShowResult && form?.restoreError}
 	<p class="mt-4 text-sm text-error" role="alert">{describeErrorCode(form.restoreError)}</p>
 {/if}
-{#if form?.restoredPostId}
+{#if adminFormSubmission.canShowResult && form?.restoredPostId}
 	<p class="mt-4 text-sm" role="status">{m.admin_moderation_log_restored()}</p>
 {/if}
 {#if data.hasMoreActions}

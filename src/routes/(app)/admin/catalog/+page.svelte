@@ -26,7 +26,7 @@
 {#if adminFormSubmission.failureMessage}
 	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
 {/if}
-{#if form?.demoCatalogLoad}
+{#if adminFormSubmission.canShowResult && form?.demoCatalogLoad}
 	<p class="mt-4 text-sm" role="status">
 		{m.admin_catalog_demo_loaded({
 			institutionCount: form.demoCatalogLoad.institutionsCreated,
