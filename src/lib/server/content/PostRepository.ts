@@ -31,11 +31,20 @@ export class PostRepository {
 	}
 
 	async ensureIndexes(): Promise<void> {
-		// Serves a course view ordered by activity. With `kind` as an `$in`, MongoDB merges the sorted
-		// runs of each kind, so the overview uses it too.
+		// Serves a course overview ordered by activity in one index scan instead of merging kinds.
+		await this.collection().createIndex({ courseId: 1, lastActivityAt: -1, _id: -1 });
+		// Serves a course view ordered by activity.
 		await this.collection().createIndex({ courseId: 1, kind: 1, lastActivityAt: -1, _id: -1 });
-		// Newest and Unanswered order by creation; without this they sort every post of the kind.
+		// Newest orders by creation; without this it sorts every post of the kind.
 		await this.collection().createIndex({ courseId: 1, kind: 1, createdAt: -1, _id: -1 });
+		// Unanswered lists questions with zero replies newest first without scanning answered ones.
+		await this.collection().createIndex(
+			{ courseId: 1, createdAt: -1, _id: -1 },
+			{
+				partialFilterExpression: { kind: 'question', replyCount: 0 },
+				name: 'unanswered_questions_by_createdAt'
+			}
+		);
 		// The same two on `spaceId`, from before spaces were removed.
 		for (const replacedIndexName of [
 			'spaceId_1_kind_1_lastActivityAt_-1__id_-1',

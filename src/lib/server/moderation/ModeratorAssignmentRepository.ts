@@ -65,6 +65,8 @@ export class ModeratorAssignmentRepository {
 	async ensureIndexes(): Promise<void> {
 		// One assignment per user and course; also serves the permission check.
 		await this.collection().createIndex({ courseId: 1, userId: 1 }, { unique: true });
+		// Speeds up account deletion cleanup.
+		await this.collection().createIndex({ userId: 1 });
 	}
 
 	/** Idempotent: assigning again keeps the original assignment. Returns its id either way. */

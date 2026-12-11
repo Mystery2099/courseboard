@@ -51,6 +51,8 @@ export class ReactionRepository {
 		return this.collection()
 			.aggregate<ReactionCount>([
 				{ $match: { postId } },
+				// Projects only indexed fields so MongoDB can satisfy the aggregation from the compound index.
+				{ $project: { _id: 0, replyId: 1, emoji: 1, userId: 1 } },
 				{
 					$group: {
 						_id: { replyId: '$replyId', emoji: '$emoji' },

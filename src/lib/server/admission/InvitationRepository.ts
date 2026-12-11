@@ -25,7 +25,8 @@ export class InvitationRepository {
 	async ensureIndexes(): Promise<void> {
 		await this.collection().createIndexes([
 			{ key: { tokenHash: 1 }, unique: true },
-			{ key: { createdAt: -1 } }
+			{ key: { createdAt: -1 } },
+			{ key: { email: 1 } }
 		]);
 	}
 

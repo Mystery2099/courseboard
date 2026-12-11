@@ -17,6 +17,7 @@ import {
 	type InstitutionRepository
 } from '#lib/server/catalog/InstitutionRepository.ts';
 import { postRepository, type PostRepository } from '#lib/server/content/PostRepository.ts';
+import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import {
@@ -30,6 +31,8 @@ const COURSE_CODE_PATTERN = /^[A-Z]{2,6}\d{1,5}[A-Z]?$/;
 
 /** A school's whole catalog bounds the course IDs a school filter can expand to. */
 const INSTITUTION_COURSE_LIMIT = 2_000;
+const SEARCHES_PER_MINUTE = 120;
+const MINUTE_IN_MILLISECONDS = 60_000;
 
 interface ResolvedScope {
 	institutionId: ObjectId | null;
@@ -42,7 +45,11 @@ export class SearchService {
 		private readonly institutions: InstitutionRepository,
 		private readonly courses: CourseRepository,
 		private readonly posts: PostRepository,
-		private readonly people: PeopleSearchRepository
+		private readonly people: PeopleSearchRepository,
+		private readonly searchesByUser: FixedWindowRateLimiter = new FixedWindowRateLimiter(
+			SEARCHES_PER_MINUTE,
+			MINUTE_IN_MILLISECONDS
+		)
 	) {}
 
 	async search(
@@ -50,12 +57,25 @@ export class SearchService {
 		actor: ApplicationUser | null
 	): Promise<SearchResponse> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
+		this.searchesByUser.acquireOrThrow(user.id, 'too-many-requests');
 		await DatabaseIndexInitializer.ensureIndexes();
 
-		const institution = await this.resolveInstitution(requestedQuery, user);
-		const institutionCourses = institution
-			? await this.courses.findOptionsByInstitution(institution._id, INSTITUTION_COURSE_LIMIT)
-			: null;
+		const requestedInstitutionId = SearchService.resolveRequestedInstitutionId(
+			requestedQuery,
+			user
+		);
+		// Courses-only search and empty Everything previews never use course IDs or course options.
+		const needsInstitutionCourses =
+			requestedInstitutionId !== null &&
+			requestedQuery.scope !== 'courses' &&
+			(requestedQuery.scope !== 'everything' || Boolean(requestedQuery.q));
+		const [institution, loadedInstitutionCourses] = await Promise.all([
+			requestedInstitutionId ? this.institutions.findById(requestedInstitutionId) : null,
+			needsInstitutionCourses
+				? this.courses.findOptionsByInstitution(requestedInstitutionId, INSTITUTION_COURSE_LIMIT)
+				: null
+		]);
+		const institutionCourses = institution ? loadedInstitutionCourses : null;
 		const scope: ResolvedScope = {
 			institutionId: institution?._id ?? null,
 			institutionCourseIds: institutionCourses?.map((course) => course._id) ?? null
@@ -101,11 +121,14 @@ export class SearchService {
 	}
 
 	/** Left out means the searcher's primary school; an empty string means every school. */
-	private async resolveInstitution(query: ParsedSearchQuery, user: ApplicationUser) {
+	private static resolveRequestedInstitutionId(
+		query: ParsedSearchQuery,
+		user: ApplicationUser
+	): ObjectId | null {
 		const requestedId =
 			query.institutionId === undefined ? user.profile?.primaryInstitutionId : query.institutionId;
 		if (!requestedId || !ObjectId.isValid(requestedId)) return null;
-		return this.institutions.findById(new ObjectId(requestedId));
+		return new ObjectId(requestedId);
 	}
 
 	private async searchCourses(

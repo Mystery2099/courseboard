@@ -30,7 +30,7 @@ import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/Profanit
 
 /** Replies to questions and discussions, nested one level at most. */
 export class ReplyService {
-	private static readonly PAGE_SIZE = 30;
+	static readonly PAGE_SIZE = 30;
 
 	constructor(
 		private readonly replies: ReplyRepository,
@@ -52,14 +52,13 @@ export class ReplyService {
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return null;
 		const postObjectId = new ObjectId(parsedPostId.data);
-		if (!(await this.posts.isReadable(postObjectId))) return null;
 
 		const pageSize = ReplyService.PAGE_SIZE;
-		const replies = await this.replies.findPage(
-			postObjectId,
-			after ? new ObjectId(after) : null,
-			pageSize + 1
-		);
+		const [isReadable, replies] = await Promise.all([
+			this.posts.isReadable(postObjectId),
+			this.replies.findPage(postObjectId, after ? new ObjectId(after) : null, pageSize + 1)
+		]);
+		if (!isReadable) return null;
 		const page = replies.slice(0, pageSize);
 		const lastReply = page.at(-1);
 		return {
@@ -110,22 +109,20 @@ export class ReplyService {
 		if (!parsedPostId.success) return { kind: 'post-not-found' };
 		const postObjectId = new ObjectId(parsedPostId.data);
 		const authorId = new ObjectId(author.id);
+		const parentReplyId = request.parentReplyId ? new ObjectId(request.parentReplyId) : null;
 
-		const storedEarlier = await this.replies.findBySubmission(authorId, request.submissionId);
+		const [storedEarlier, post, parent] = await Promise.all([
+			this.replies.findBySubmission(authorId, request.submissionId),
+			this.posts.findById(postObjectId),
+			parentReplyId ? this.replies.findPlacement(parentReplyId) : null
+		]);
 		if (storedEarlier) return { kind: 'created', reply: ReplyService.toResponse(storedEarlier) };
-
-		const post = await this.posts.findById(postObjectId);
 		if (!post) return { kind: 'post-not-found' };
 		if (post.lockedAt) {
 			return this.refuseUnlessStored(authorId, request.submissionId, { kind: 'post-locked' });
 		}
-
-		const parentReplyId = request.parentReplyId ? new ObjectId(request.parentReplyId) : null;
-		if (parentReplyId) {
-			const parent = await this.replies.findPlacement(parentReplyId);
-			if (!parent?.postId.equals(postObjectId) || parent.parentReplyId) {
-				return { kind: 'parent-reply-unavailable' };
-			}
+		if (parentReplyId && (!parent?.postId.equals(postObjectId) || parent.parentReplyId)) {
+			return { kind: 'parent-reply-unavailable' };
 		}
 
 		await this.wordFilter.requireAllowed({
@@ -224,7 +221,7 @@ export class ReplyService {
 		return stored ? { kind: 'created', reply: ReplyService.toResponse(stored) } : refusal;
 	}
 
-	private static toResponse(reply: ReplyWithAuthor): ReplyResponse {
+	static toResponse(reply: ReplyWithAuthor): ReplyResponse {
 		return {
 			id: reply._id.toHexString(),
 			postId: reply.postId.toHexString(),

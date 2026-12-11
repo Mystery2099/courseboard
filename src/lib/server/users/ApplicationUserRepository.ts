@@ -66,6 +66,8 @@ export class ApplicationUserRepository {
 			{ unique: true, partialFilterExpression: { username: { $type: 'string' } } }
 		);
 		await this.collection().createIndex({ deletionRequestedAt: 1 }, { sparse: true });
+		// Serves people search and mention suggestions ordered by display name without scanning all users.
+		await this.collection().createIndex({ status: 1, displayName: 1, _id: 1 });
 	}
 
 	async findByClerkUserId(

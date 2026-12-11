@@ -7,6 +7,10 @@ export type CourseSummary = Pick<CourseDocument, '_id' | 'code' | 'normalizedCod
 
 export type CourseDetail = CourseSummary & Pick<CourseDocument, 'institutionId' | 'description'>;
 
+export interface CourseDetailWithInstitution extends CourseDetail {
+	institutionName: string;
+}
+
 export interface CatalogCourse {
 	_id: ObjectId;
 	code: string;
@@ -24,6 +28,9 @@ export interface CourseSearchRow {
 	institutionName: string;
 }
 
+const COURSE_CACHE_TTL_MILLISECONDS = 30_000;
+const MAX_CACHED_COURSES = 2_000;
+
 export class CourseRepository {
 	private static readonly SUMMARY_PROJECTION = {
 		code: 1,
@@ -31,8 +38,19 @@ export class CourseRepository {
 		title: 1
 	} as const;
 
+	/** Positive-hit cache for immutable course catalog metadata, keyed by database and course id. */
+	private readonly detailCache = new Map<
+		string,
+		{ detail: CourseDetailWithInstitution; expiresAt: number }
+	>();
+	private readonly existenceCache = new Map<string, number>();
+
+	private database() {
+		return mongoClientProvider.getDatabase();
+	}
+
 	private collection(): Collection<CourseDocument> {
-		return mongoClientProvider.getDatabase().collection<CourseDocument>(COURSES_COLLECTION_NAME);
+		return this.database().collection<CourseDocument>(COURSES_COLLECTION_NAME);
 	}
 
 	async ensureIndexes(): Promise<void> {
@@ -164,9 +182,78 @@ export class CourseRepository {
 		);
 	}
 
+	/** Fetches a course with its institution's name in a single round-trip. */
+	async findDetailWithInstitution(courseId: ObjectId): Promise<CourseDetailWithInstitution | null> {
+		const dbName = this.database().databaseName;
+		const cacheKey = `${dbName}:${courseId.toHexString()}`;
+		const now = Date.now();
+		const cached = this.detailCache.get(cacheKey);
+		if (cached) {
+			if (cached.expiresAt > now) {
+				this.detailCache.delete(cacheKey);
+				this.detailCache.set(cacheKey, cached);
+				return cached.detail;
+			}
+			this.detailCache.delete(cacheKey);
+		}
+		const [course] = await this.collection()
+			.aggregate<CourseDetailWithInstitution>([
+				{ $match: { _id: courseId } },
+				{
+					$lookup: {
+						from: INSTITUTIONS_COLLECTION_NAME,
+						localField: 'institutionId',
+						foreignField: '_id',
+						as: 'institution',
+						pipeline: [{ $project: { _id: 0, name: 1 } }]
+					}
+				},
+				{ $unwind: '$institution' },
+				{
+					$project: {
+						...CourseRepository.SUMMARY_PROJECTION,
+						institutionId: 1,
+						description: 1,
+						institutionName: '$institution.name'
+					}
+				}
+			])
+			.toArray();
+		if (course) {
+			const expiresAt = now + COURSE_CACHE_TTL_MILLISECONDS;
+			if (this.detailCache.size >= MAX_CACHED_COURSES) {
+				const oldestKey = this.detailCache.keys().next().value;
+				if (oldestKey !== undefined) this.detailCache.delete(oldestKey);
+			}
+			this.detailCache.set(cacheKey, { detail: course, expiresAt });
+			this.rememberExists(cacheKey, expiresAt);
+		}
+		return course ?? null;
+	}
+
 	async exists(courseId: ObjectId): Promise<boolean> {
+		const dbName = this.database().databaseName;
+		const cacheKey = `${dbName}:${courseId.toHexString()}`;
+		const now = Date.now();
+		const expiresAt = this.existenceCache.get(cacheKey);
+		if (expiresAt !== undefined) {
+			if (expiresAt > now) return true;
+			this.existenceCache.delete(cacheKey);
+		}
 		const course = await this.collection().findOne({ _id: courseId }, { projection: { _id: 1 } });
-		return course !== null;
+		if (course !== null) {
+			this.rememberExists(cacheKey, now + COURSE_CACHE_TTL_MILLISECONDS);
+			return true;
+		}
+		return false;
+	}
+
+	private rememberExists(cacheKey: string, expiresAt: number): void {
+		if (this.existenceCache.size >= MAX_CACHED_COURSES) {
+			const oldestKey = this.existenceCache.keys().next().value;
+			if (oldestKey !== undefined) this.existenceCache.delete(oldestKey);
+		}
+		this.existenceCache.set(cacheKey, expiresAt);
 	}
 
 	/** Leaves an existing course with the same normalized code at the institution unchanged. */

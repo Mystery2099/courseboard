@@ -1,10 +1,5 @@
 import { MarkdownRenderer } from '#lib/markdown/MarkdownRenderer.ts';
 
-interface CompiledPhrase {
-	text: string;
-	pattern: RegExp;
-}
-
 /**
  * Finds blocked terms used as whole words, ignoring case. Letters and combining marks make up words,
  * so `class` doesn't contain `ass`, while digits and underscores separate them, so `bad_word1`
@@ -21,12 +16,12 @@ export class ProfanityMatcher {
 	private static readonly EMAIL_ADDRESS_PATTERN =
 		/[\p{L}\p{N}!#$%&'*+/=?^_`{|}~.-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/u;
 
-	private readonly blockedTerms: CompiledPhrase[];
-	private readonly allowedPhrases: CompiledPhrase[];
+	private readonly blockedPattern: RegExp | null;
+	private readonly allowedPattern: RegExp | null;
 
 	constructor(blockedTerms: readonly string[], allowedPhrases: readonly string[]) {
-		this.blockedTerms = blockedTerms.map(ProfanityMatcher.compile);
-		this.allowedPhrases = allowedPhrases.map(ProfanityMatcher.compile);
+		this.blockedPattern = ProfanityMatcher.compileCombined(blockedTerms);
+		this.allowedPattern = ProfanityMatcher.compileCombined(allowedPhrases);
 	}
 
 	/**
@@ -44,7 +39,7 @@ export class ProfanityMatcher {
 
 	/** The first blocked term `text` uses outside an allowed phrase, or null. */
 	findBlockedTerm(text: string): string | null {
-		if (this.blockedTerms.length === 0) return null;
+		if (!this.blockedPattern) return null;
 		const normalizedText = ProfanityMatcher.normalize(text);
 		// Looking for addresses only where there's an `@` keeps long text without one quick.
 		const runs = normalizedText.includes('@')
@@ -59,7 +54,7 @@ export class ProfanityMatcher {
 
 	/** Like `findBlockedTerm`, reading only the prose: code and bare web addresses are exempt too. */
 	findBlockedTermInMarkdown(markdown: string): string | null {
-		if (this.blockedTerms.length === 0) return null;
+		if (!this.blockedPattern) return null;
 		for (const run of MarkdownRenderer.toFilteredProse(markdown)) {
 			const term = this.findBlockedTerm(run);
 			if (term) return term;
@@ -68,30 +63,39 @@ export class ProfanityMatcher {
 	}
 
 	private findBlockedTermInRun(normalizedText: string): string | null {
-		const allowedRanges = this.allowedPhrases.flatMap((phrase) =>
-			ProfanityMatcher.findRanges(phrase.pattern, normalizedText)
-		);
-		// Only a longer allowed phrase covers an occurrence, so a word on both lists stays blocked.
-		const isCovered = ([start, end]: [number, number]) =>
-			allowedRanges.some(
+		if (!this.blockedPattern) return null;
+		let allowedRanges: [number, number][] | null = null;
+		for (const match of normalizedText.matchAll(this.blockedPattern)) {
+			const term = match[1];
+			const start = match.index;
+			const end = start + term.length;
+			if (!this.allowedPattern) return term;
+			// Allowed phrases are scanned only when a blocked term actually occurs in this run.
+			allowedRanges ??= ProfanityMatcher.findRanges(this.allowedPattern, normalizedText);
+			// Only a longer allowed phrase covers an occurrence, so a word on both lists stays blocked.
+			const isCovered = allowedRanges.some(
 				([allowedStart, allowedEnd]) =>
 					allowedStart <= start && end <= allowedEnd && allowedEnd - allowedStart > end - start
 			);
-		for (const term of this.blockedTerms) {
-			const ranges = ProfanityMatcher.findRanges(term.pattern, normalizedText);
-			if (ranges.some((range) => !isCovered(range))) return term.text;
+			if (!isCovered) return term;
 		}
 		return null;
 	}
 
-	private static compile(phrase: string): CompiledPhrase {
-		const text = ProfanityMatcher.normalize(phrase.trim());
-		const escaped = text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-		return {
-			text,
-			// A lookahead finds overlapping occurrences too.
-			pattern: new RegExp(`(?<![\\p{L}\\p{M}])(?=(${escaped})(?![\\p{L}\\p{M}]))`, 'gu')
-		};
+	/**
+	 * Combines every phrase into one alternation, longest first, so a single pass checks the whole
+	 * list and a longer phrase at the same position always wins over its prefix.
+	 */
+	private static compileCombined(phrases: readonly string[]): RegExp | null {
+		const normalized = [
+			...new Set(phrases.map((phrase) => ProfanityMatcher.normalize(phrase.trim())).filter(Boolean))
+		].sort((first, second) => second.length - first.length);
+		if (normalized.length === 0) return null;
+		const alternation = normalized
+			.map((text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'))
+			.join('|');
+		// A lookahead finds overlapping occurrences too.
+		return new RegExp(`(?<![\\p{L}\\p{M}])(?=((?:${alternation}))(?![\\p{L}\\p{M}]))`, 'gu');
 	}
 
 	private static findRanges(pattern: RegExp, text: string): [number, number][] {
