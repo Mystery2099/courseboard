@@ -61,12 +61,21 @@
 
 	let isReviewEditorOpen = $state(false);
 	let ReviewForm = $state<typeof ReviewFormType | null>(null);
-	function loadReviewForm() {
+	let reviewFormLoadError = $state<string | null>(null);
+	function loadReviewForm(reportFailure = false) {
 		if (ReviewForm) return;
-		void import('./ReviewForm.svelte').then((module) => (ReviewForm = module.default));
+		if (reportFailure) reviewFormLoadError = null;
+		void import('./ReviewForm.svelte')
+			.then((module) => {
+				ReviewForm = module.default;
+				reviewFormLoadError = null;
+			})
+			.catch((cause) => {
+				if (reportFailure) reviewFormLoadError = describeRequestFailure(cause, m.error_unavailable);
+			});
 	}
 	$effect(() => {
-		if (isReviewEditorOpen) loadReviewForm();
+		if (isReviewEditorOpen) loadReviewForm(true);
 	});
 	let isConfirmingRemoval = $state(false);
 	let isConfirmingDeletion = $state(false);
@@ -147,8 +156,8 @@
 	{#if post.viewerPermissions.canEditReview && !isRemoved}
 		<details bind:open={isReviewEditorOpen} class="group/disclosure mt-4 rounded-card border p-4">
 			<summary
-				onpointerenter={loadReviewForm}
-				onfocus={loadReviewForm}
+				onpointerenter={() => loadReviewForm()}
+				onfocus={() => loadReviewForm()}
 				class="-mx-3 flex min-h-11 items-center rounded-full state-layer-primary px-3 font-semibold text-primary transition-colors duration-150"
 				>{m.thread_edit_review()}
 				<ChevronDown
@@ -169,6 +178,15 @@
 						onCancel={() => (isReviewEditorOpen = false)}
 					/>
 				</div>
+			{:else if isReviewEditorOpen && reviewFormLoadError}
+				<p class="mt-3 text-sm text-error" role="alert">
+					{reviewFormLoadError}
+					<button
+						type="button"
+						class="font-semibold underline underline-offset-2 hover:decoration-2"
+						onclick={() => loadReviewForm(true)}>{m.common_try_again()}</button
+					>
+				</p>
 			{/if}
 		</details>
 	{/if}

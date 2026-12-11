@@ -6,6 +6,7 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { ReviewApiClient, reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import type { HistoryCourseResponse } from '#lib/contracts/AcademicHistoryContract.ts';
 	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
@@ -41,18 +42,27 @@
 	const statistics = $derived(context.statistics);
 	let isComposerOpen = $state(false);
 	let ReviewForm = $state<typeof ReviewFormType | null>(null);
+	let formLoadError = $state<string | null>(null);
 	let composerToggle = $state<HTMLElement | null>(null);
 	let publishedNotice = $state<HTMLElement | null>(null);
 
 	function preloadReviewForm() {
 		if (ReviewForm) return;
-		void import('./ReviewForm.svelte').then((module) => (ReviewForm = module.default));
+		void import('./ReviewForm.svelte')
+			.then((module) => (ReviewForm = module.default))
+			.catch(() => undefined);
 	}
 
 	async function toggleComposer() {
+		formLoadError = null;
 		if (!isComposerOpen && !ReviewForm) {
-			const module = await import('./ReviewForm.svelte');
-			ReviewForm = module.default;
+			try {
+				const module = await import('./ReviewForm.svelte');
+				ReviewForm = module.default;
+			} catch (cause) {
+				formLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
 		}
 		isComposerOpen = !isComposerOpen;
 	}
@@ -66,14 +76,20 @@
 	let HistoryEntryEditorDialog = $state<typeof HistoryEntryEditorDialogType | null>(null);
 	function preloadHistoryEditor() {
 		if (HistoryEntryEditorDialog) return;
-		void import('#lib/components/history/HistoryEntryEditorDialog.svelte').then(
-			(module) => (HistoryEntryEditorDialog = module.default)
-		);
+		void import('#lib/components/history/HistoryEntryEditorDialog.svelte')
+			.then((module) => (HistoryEntryEditorDialog = module.default))
+			.catch(() => undefined);
 	}
 	async function openHistoryEditor() {
+		formLoadError = null;
 		if (!HistoryEntryEditorDialog) {
-			const module = await import('#lib/components/history/HistoryEntryEditorDialog.svelte');
-			HistoryEntryEditorDialog = module.default;
+			try {
+				const module = await import('#lib/components/history/HistoryEntryEditorDialog.svelte');
+				HistoryEntryEditorDialog = module.default;
+			} catch (cause) {
+				formLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
 		}
 		isHistoryEditorOpen = true;
 	}
@@ -159,6 +175,9 @@
 	</div>
 </dl>
 <p class="mt-1 text-sm text-on-surface-variant">{m.reviews_statistics_basis()}</p>
+{#if formLoadError}
+	<p class="mt-3 text-sm text-error" role="alert">{formLoadError}</p>
+{/if}
 {#if contextQuery.isError}
 	<p class="mt-3 text-sm text-error" role="alert">
 		{m.reviews_context_refresh_failed()}

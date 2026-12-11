@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Plus from 'lucide-svelte/icons/plus';
+	import { describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import type { PostListResponse, ThreadKind } from '#lib/contracts/PostContract.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
 	import type PostComposerDialogType from './PostComposerDialog.svelte';
@@ -23,19 +24,26 @@
 
 	let isComposerOpen = $state(false);
 	let PostComposerDialog = $state<typeof PostComposerDialogType | null>(null);
+	let composerLoadError = $state<string | null>(null);
 	const isQuestionChannel = $derived(kind === 'question');
 
 	function preloadComposer() {
 		if (PostComposerDialog) return;
-		void import('./PostComposerDialog.svelte').then(
-			(module) => (PostComposerDialog = module.default)
-		);
+		void import('./PostComposerDialog.svelte')
+			.then((module) => (PostComposerDialog = module.default))
+			.catch(() => undefined);
 	}
 
 	async function openComposer() {
+		composerLoadError = null;
 		if (!PostComposerDialog) {
-			const module = await import('./PostComposerDialog.svelte');
-			PostComposerDialog = module.default;
+			try {
+				const module = await import('./PostComposerDialog.svelte');
+				PostComposerDialog = module.default;
+			} catch (cause) {
+				composerLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
 		}
 		isComposerOpen = true;
 	}
@@ -58,6 +66,9 @@
 			: m.post_composer_start_discussion()}</Button
 	>
 </div>
+{#if composerLoadError}
+	<p class="mt-2 text-sm text-error" role="alert">{composerLoadError}</p>
+{/if}
 
 <PostList
 	{courseId}

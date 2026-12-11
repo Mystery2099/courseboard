@@ -16,7 +16,7 @@
 		findCourseChannel
 	} from '#lib/client/navigation/CourseChannel.ts';
 	import { CourseNavigationApiClient } from '#lib/client/catalog/CourseNavigationApiClient.ts';
-	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
+	import { describeErrorCode, describeRequestFailure } from '#lib/client/ErrorPresentation.ts';
 	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { untrack } from 'svelte';
 	import { useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
@@ -36,18 +36,25 @@
 
 	let isHistoryEditorOpen = $state(false);
 	let HistoryEntryEditorDialog = $state<typeof HistoryEntryEditorDialogType | null>(null);
+	let historyEditorLoadError = $state<string | null>(null);
 	let wasAddedToHistory = $state(false);
 	function preloadHistoryEditor() {
 		if (HistoryEntryEditorDialog) return;
-		void import('#lib/components/history/HistoryEntryEditorDialog.svelte').then(
-			(module) => (HistoryEntryEditorDialog = module.default)
-		);
+		void import('#lib/components/history/HistoryEntryEditorDialog.svelte')
+			.then((module) => (HistoryEntryEditorDialog = module.default))
+			.catch(() => undefined);
 	}
 	async function openHistoryEditor() {
 		wasAddedToHistory = false;
+		historyEditorLoadError = null;
 		if (!HistoryEntryEditorDialog) {
-			const module = await import('#lib/components/history/HistoryEntryEditorDialog.svelte');
-			HistoryEntryEditorDialog = module.default;
+			try {
+				const module = await import('#lib/components/history/HistoryEntryEditorDialog.svelte');
+				HistoryEntryEditorDialog = module.default;
+			} catch (cause) {
+				historyEditorLoadError = describeRequestFailure(cause, m.error_unavailable);
+				return;
+			}
 		}
 		isHistoryEditorOpen = true;
 	}
@@ -187,6 +194,9 @@
 		<p class="mt-2 text-sm text-error" role="alert">
 			{describeErrorCode(page.form.followingError)}
 		</p>
+	{/if}
+	{#if historyEditorLoadError}
+		<p class="mt-2 text-sm text-error" role="alert">{historyEditorLoadError}</p>
 	{/if}
 	{#if wasAddedToHistory}
 		<p class="mt-2 text-sm text-on-surface-variant" role="status">

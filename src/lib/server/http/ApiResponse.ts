@@ -29,8 +29,8 @@ export function apiError(
 export async function apiResponse(operation: () => Promise<Response>): Promise<Response> {
 	try {
 		const response = await operation();
-		// Endpoints default to no-store; immutable authorized assets may opt into private revalidation.
-		if (!response.headers.has('cache-control')) {
+		// Force no-store on all API responses except immutable assets opting into private revalidation.
+		if (response.headers.get('cache-control') !== 'private, no-cache') {
 			response.headers.set('cache-control', 'no-store');
 		}
 		return response;
