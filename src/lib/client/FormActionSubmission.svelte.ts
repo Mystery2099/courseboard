@@ -23,6 +23,10 @@ export class FormActionSubmission {
 	isPending = $state(false);
 	failureMessage = $state<string | null>(null);
 
+	get canShowResult(): boolean {
+		return !this.isPending && !this.failureMessage;
+	}
+
 	/** Counts submissions, so only the latest one that hasn't been abandoned applies its result. */
 	private latestSubmissionNumber = 0;
 

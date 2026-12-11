@@ -2,12 +2,15 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { CatalogCourseResponse } from '#lib/contracts/CourseCatalogContract.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const adminFormSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
 
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
 
@@ -21,8 +24,16 @@
 
 <h1 class="text-headline font-bold">{m.admin_section_moderators()}</h1>
 <p class="mt-2 text-sm text-on-surface-variant">{m.admin_moderators_explanation()}</p>
+{#if adminFormSubmission.failureMessage}
+	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
+{/if}
 
-<form method="POST" action="?/assign" use:enhance class="mt-6 flex flex-wrap items-end gap-2">
+<form
+	method="POST"
+	action="?/assign"
+	use:enhance={adminFormSubmission.submit}
+	class="mt-6 flex flex-wrap items-end gap-2"
+>
 	<label class="flex min-w-0 flex-col text-sm">
 		{m.admin_moderators_course()}
 		<select name="courseId" required class="mt-1 min-h-11 max-w-full rounded-field px-3 text-base">
@@ -45,19 +56,23 @@
 			autocapitalize="none"
 			spellcheck="false"
 			value={form?.username ?? ''}
-			aria-invalid={form?.assignError ? 'true' : undefined}
-			aria-describedby={form?.assignError ? 'assign-moderator-error' : undefined}
+			aria-invalid={adminFormSubmission.canShowResult && form?.assignError ? 'true' : undefined}
+			aria-describedby={adminFormSubmission.canShowResult && form?.assignError
+				? 'assign-moderator-error'
+				: undefined}
 			class="mt-1 min-h-11 rounded-field px-3 text-base"
 		/>
 	</label>
-	<Button type="submit" variant="filled" size="compact">{m.admin_moderators_assign()}</Button>
+	<Button type="submit" disabled={adminFormSubmission.isPending} variant="filled" size="compact"
+		>{m.admin_moderators_assign()}</Button
+	>
 </form>
-{#if form?.assignError}
+{#if adminFormSubmission.canShowResult && form?.assignError}
 	<p id="assign-moderator-error" class="mt-2 text-sm text-error" role="alert">
 		{describeErrorCode(form.assignError)}
 	</p>
 {/if}
-{#if form?.assignedModerator}
+{#if adminFormSubmission.canShowResult && form?.assignedModerator}
 	<p class="mt-2 text-sm" role="status">
 		{m.admin_moderators_assigned({
 			moderator: `@${form.assignedModerator.moderator.username}`,
@@ -65,7 +80,7 @@
 		})}
 	</p>
 {/if}
-{#if form?.removeError}
+{#if adminFormSubmission.canShowResult && form?.removeError}
 	<p class="mt-4 text-sm text-error" role="alert">{describeErrorCode(form.removeError)}</p>
 {/if}
 
@@ -102,10 +117,11 @@
 						{dateFormatter.format(new Date(assignment.assignedAt))}
 					</td>
 					<td class="px-4">
-						<form method="POST" action="?/remove" use:enhance>
+						<form method="POST" action="?/remove" use:enhance={adminFormSubmission.submit}>
 							<input type="hidden" name="assignmentId" value={assignment.id} />
 							<Button
 								type="submit"
+								disabled={adminFormSubmission.isPending}
 								variant="destructive-text"
 								size="compact"
 								aria-label={m.admin_moderators_remove_label({

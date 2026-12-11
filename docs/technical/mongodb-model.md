@@ -1,6 +1,6 @@
 # MongoDB model and the queries it needs to support
 
-**Candidate design, not a finalized schema.** I want to be able to explain *why* I modeled the data this way when I demonstrate the lab, so the decisions should come from the actual queries and privacy rules rather than copying a relational schema into MongoDB or embedding absolutely everything.
+**Status:** Describes the built model as of December 10, 2026; sections marked **built** record what the code does. I want to be able to explain *why* I modeled the data this way, so the decisions come from the actual queries and privacy rules rather than copying a relational schema into MongoDB or embedding absolutely everything.
 
 ## A few rules before choosing collections
 
@@ -8,11 +8,11 @@ A course belongs to a particular institution, and its code alone isn't necessari
 
 Embedding can be useful when the data is small, bounded, and really owned by one document. If entries need their own visibility, filtering, independent lifecycle, or frequent updates, a referenced collection may make more sense. I want the final design to justify those tradeoffs, not just say 'MongoDB is document-oriented.'
 
-## Collections we're considering
+## Collections
 
-| Collection | Likely fields | What to watch |
+| Collection | Fields | What to watch |
 | --- | --- | --- |
-| `users` | `_id`, clerkUserId, role, status, username, displayName, primaryInstitutionId, primaryInstitutionHidden, mediaLinksShown, onboardedAt, lastVisitedCourseId | Application profile linked to Clerk; credentials stay in Clerk. Onboarding sets the username, display name, and primary institution together. `primaryInstitutionHidden` is absent until the user hides their school from other users, and `mediaLinksShown` until they choose to keep image, GIF, and video link addresses above their previews. `lastVisitedCourseId` lets sign-in resume the last course. Deleting an account sets `status` to `deleted` with `deletedAt` and removes every profile field, keeping `_id`, `clerkUserId` (the unique index needs it, and the Clerk identity is deleted in the same transaction), `role`, and `admittedAt`, so retained content joins to a nameless record. Every invitation to the account's email is deleted too. `deletionRequestedAt` is set while a deletion runs, so an hourly sweep can finish one that Clerk completed and MongoDB didn't |
+| `users` | `_id`, clerkUserId, role, status, username, displayName, primaryInstitutionId, primaryInstitutionHidden, mediaLinksShown, onboardedAt, lastVisitedCourseId | Application profile linked to Clerk; credentials stay in Clerk. Onboarding sets the username, display name, and primary institution together. `primaryInstitutionHidden` is absent until the user hides their school from other users, and `mediaLinksShown` until they choose to keep image, GIF, and video link addresses above their previews. `lastVisitedCourseId` lets sign-in resume the last course. Deleting an account sets `status` to `deleted` with `deletedAt` and removes every profile field, keeping `_id`, `clerkUserId` (the unique index needs it; the Clerk identity itself is deleted as the transaction's last step, outside it), `role`, and `admittedAt`, so retained content joins to a nameless record. Every invitation to the account's email is deleted too. `deletionRequestedAt` is set while a deletion runs, so an hourly sweep can finish one that Clerk completed and MongoDB didn't |
 | `institutions` | `_id`, name, normalized name, optional identifiers | Used for course identity and discovery |
 | `courses` | `_id`, institutionId, code, normalizedCode, title, description | Don't identify courses by code alone. A course is also its discussion space: posts, follows, and moderator assignments reference `courseId`. A separate `spaces` collection was removed on December 6, 2026; see [data model simplification](data-model-simplification.md) |
 | `memberships` | `_id`, userId, courseId, followedAt | Following a course; independent of academic history |
@@ -20,16 +20,16 @@ Embedding can be useful when the data is small, bounded, and really owned by one
 | `posts` | `_id`, courseId, kind (`question`/`discussion`/`review`), authorId, title, bodyMarkdown, replyCount, acceptedReplyId, lockedAt, createdAt, lastActivityAt, state, removedAt, removedById, deletedAt, reviewData, editedAt, mentions, images | Questions, discussions, and reviews are built. `replyCount` and `acceptedReplyId` live on the post so lists never read replies. Reviews embed status, term, workload, and would-take-again. New posts have state `published`; older posts without a state remain readable. Moderators remove and restore posts by changing `state`, with `removedAt` and `removedById`. An author deletes a visible or removed post by setting `state` to `deleted` with `deletedAt`, emptying `title` and `bodyMarkdown`, and unsetting `mentions`, `images`, `reviewData`, and `editedAt`; a removal's fields stay, and so do the replies. A deleted post's placeholder and replies stay readable unless it had been removed: `removedAt` keeps a removed thread hidden, so deleting it can't bring its replies back. `mentions` is on questions and discussions only; see [below](#why-mentions-live-on-posts-and-replies) |
 | `replies` | `_id`, postId, parentReplyId, authorId, bodyMarkdown, submissionId, createdAt, mentions, images | Their own collection, because a thread's replies are unbounded and paged. `parentReplyId` is null or a top-level reply of the same post, so nesting stops at one level |
 | `reactions` | `_id`, postId, replyId, userId, emoji, createdAt | Built. One document per person, emoji, and target; `replyId` is null for the post itself. Counts are worked out when a thread is read, never stored on posts or replies; see [below](#why-reactions-have-their-own-collection) |
-| `reports` | `_id`, reporterId, target, courseId, reason, state, actions | Must support course-scoped moderation |
+| `invitations` | `_id`, email, tokenHash, createdByUserId, createdAt, expiresAt, revokedAt, redeemedAt, redeemedByClerkUserId | Built. Only the SHA-256 hash of the token is stored, so a link can't be shown again after it's created. Redeeming matches the email against the account's verified Clerk addresses and marks the invitation used in the same transaction that admits the account |
 | `moderatorAssignments` | `_id`, userId, courseId, assignedBy, assignedAt | Built. Its own collection, because the role in `users` is platform-wide while an assignment covers one course |
 | `moderationActions` | `_id`, kind, actorId, courseId, postId, memberId, reason, note, createdAt | Built. One entry per removal, restoration, lock, unlock, suspension, or reinstatement, written in the same transaction as the change and never edited. Names, titles, and course codes are joined when read, since usernames can't change; a deleted account's actor or member joins to nothing and shows as "Deleted user". A post its author deleted keeps its entries but shows as "Deleted post", since the log keeps no copy of deleted text |
-| `images` | `_id`, uploaderId, postId, replyId, state (`uploading`/`pending`/`attached`/`deleting`), objectKey, byteSize, width, height, createdAt | Built. Records only; the bytes are in a private R2 bucket under `objectKey`. A post or reply copies each image's id, alt text, and dimensions into its own `images`, so a thread renders without reading this collection. Creating a post or reply claims its images in the same transaction. A reply's image also holds the reply's post in `postId`, so removing the post hides every image in its thread. Deleting a post moves its own images to `deleting` in the same transaction and deletes them right after; if that fails, the hourly sweep deletes them once they are a day old. A post's own image loads only while the post is visible, and its replies' images keep loading under a deleted post's placeholder |
+| `images` | `_id`, uploaderId, postId, replyId, state (`uploading`/`pending`/`attached`/`deleting`), objectKey, byteSize, width, height, createdAt | Built. Records only; the bytes are in a private R2 bucket under `objectKey`. A post or reply copies each image's id, alt text, and dimensions into its own `images`, so a thread renders without reading this collection. An upload starts with a null `postId`. Creating a post or reply sets `postId` in the same transaction that claims the image. A reply's image also holds the reply's post in `postId`, so removing the post hides every image in its thread. Deleting a post moves its own images to `deleting` in the same transaction and deletes them right after; if that fails, the hourly sweep deletes them once they are a day old. A post's own image loads only while the post is visible, and its replies' images keep loading under a deleted post's placeholder |
 | `profanityTerms` | `_id`, kind (`blocked`/`allowed`), text, createdById, createdAt | Built. The Word filter list, stored lowercase in the matcher's normalized form. At most 500 entries, read whole into one cached matcher, so it needs no query index beyond the unique `(kind, text)` that refuses a repeat |
 | `imageStorageUsage` | `_id` (`r2`), usedBytes | Built. One counter, changed in the same transaction as image records, so a conditional `$inc` enforces the 9.5 GB limit without overshooting |
 
-These are starting points; I don't plan on creating all eleven right away. Invitations also have a small collection of their own.
+Reports are [delegated](../implementation/delegated-work.md), so there's no `reports` collection.
 
-## Indexes worth considering
+## Indexes
 
 - **Users (built):** unique `clerkUserId` linking the application profile to Clerk, and a unique `username`, stored lowercase. The username index is partial, covering only documents that have one, because accounts that haven't finished onboarding don't. Clerk owns credentials and authentication email.
 - **Institutions (built):** unique `normalizedName`.
@@ -45,12 +45,12 @@ These are starting points; I don't plan on creating all eleven right away. Invit
 - **Moderator assignments (built):** unique `(courseId, userId)`, so a user is assigned to a course once, and the permission check behind locking and `canLock` reads only that index; the local verification used `IXSCAN`. The admin list sorts the whole small collection by `assignedAt` and joins courses, schools, and usernames with `$lookup`.
 - **Profanity terms (built):** unique `(kind, text)`, so a word is listed once as blocked and once at most as allowed.
 - **Moderation actions (built):** `(createdAt, _id)` descending for the log, newest first.
-- **Reports:** `(courseId, state, createdAt)` for moderation queues.
+- **Invitations (built):** unique `tokenHash`, which redemption looks up, and `createdAt` descending for the admin list.
 - **Search:** text indexes on courses (`title`, `code`, `description`) and posts (`title`, `bodyMarkdown`), a `normalizedCode` index for code lookup across schools, and the history indexes above for people filtering. Atlas Search stays deferred.
 
 I don't want every imaginable index created 'just in case.' Seed believable fictional data, look at the actual query shapes and plans, and add indexes that solve real problems.
 
-## Queries the app will actually make
+## Queries the app makes
 
 1. **Course overview:** show recent activity across the course's Questions, Reviews, and Discussion views, with stable pagination. (The Home feed across followed courses is deferred.)
 2. **Course view:** list one kind of post for a course, newest activity first, with an Unanswered filter for questions.
@@ -59,7 +59,7 @@ I don't want every imaginable index created 'just in case.' Seed believable fict
 5. **People search:** filter using visible history, never privately recorded courses or hidden-entry counts.
 6. **Review eligibility:** check whether the author has a qualifying Taking/Took entry, regardless of membership.
 7. **Course statistics:** aggregate published reviews, not grades or history records.
-8. **Moderation:** show a moderator only reports for courses they're permitted to manage.
+8. **Moderation:** check the moderator's assignment for the post's course before a lock, removal, or restore. (Report queues are delegated.)
 9. **Search:** filter posts and courses by context without including private information in matches or snippets.
 10. **My activity:** my own posts, replies, and reviews across courses, newest first, with Load more. Only the owner can ask for this list.
 11. **Filtered reviews:** a course's reviews with one workload or one would-take-again answer, ordered by activity, date, or workload.
@@ -85,7 +85,7 @@ Each index was checked with `explain()` against the demo data, and the plans are
 
 ## Review aggregation example
 
-A useful lab demonstration would match visible, nonremoved posts where `kind = review` and `courseId` matches the chosen course, then group those reviews to calculate the review count, average workload (1 to 5), and percentage of people who said they'd take it again (yes/no). If a field can ever be missing, exclude it from that average and show the actual denominator rather than pretending everybody answered. **Private history and notes must never be involved.**
+The statistics match visible, nonremoved posts where `kind = review` and `courseId` matches the chosen course, then group those reviews to calculate the review count, average workload (1 to 5), and percentage of people who said they'd take it again (yes/no). If a field can ever be missing, exclude it from that average and show the actual denominator rather than pretending everybody answered. **Private history and notes must never be involved.**
 
 **Built:** `ReviewRepository.getStatistics()` matches `courseId`, `kind: review`, and `state: published`, then groups for count, average workload, and the average of 100/0 for would-take-again. Every review requires both ratings. An empty result returns count 0 and null averages. It doesn't join users, so a deleted account's published reviews keep counting.
 
@@ -130,6 +130,12 @@ The username sits beside the id so a thread renders mention links without a look
 
 A student might take the same course twice or change a status from Planning to Taking to Took. Two institutions can have identically named courses; there may also be cross-listed classes. The [product spec](../product/product-spec.md) now settles deleted accounts, removed posts, and review snapshots when a history entry changes. Uploads nobody publishes within a day are deleted by a sweep that runs every hour and after each upload, bytes first and then the record, so a failed deletion is retried. Losing moderator permission takes effect on the next request, since every lock checks the assignment; an open page keeps showing the button until it reloads.
 
-## What I want to show Professor Enke
+## Talking through the database with Professor Enke
 
-I want to be able to open real example documents, explain the boundaries between them, run indexed queries and at least one useful aggregation, and show why embedding or referencing made sense. I'd also like to demonstrate an actual post/reply update after a database write, plus a query or projection that proves private history isn't exposed. If the deployment uses transactions or change streams, I'll need to explain the topology and why those features are available, not simply claim MongoDB handles everything automatically.
+He evaluates the deployed site with his own account rather than a scripted demo, so this is what I'd point to when we discuss it:
+
+- **Documents and boundaries:** the collections table above, and why [history](#why-academic-history-has-its-own-collection) and [reactions](#why-reactions-have-their-own-collection) are separate collections while [mentions](#why-mentions-live-on-posts-and-replies), review details, and attached images are embedded.
+- **Indexes:** every index above exists for a query the app makes. The [verification log](../implementation/verification-log.md) records `explain()` plans for the ones behind the main reads: on Atlas for search and people filtering, and on local copies of the data for history, threads, reviews, mentions, and moderator checks.
+- **Privacy in queries:** people search reads only `visibility: 'visible'` history entries, so a private entry can't match, count, or appear, for anyone, administrators included.
+- **Aggregation:** the [review statistics](#review-aggregation-example), which read published reviews only.
+- **Transactions:** Atlas Free is a replica set, so redeeming an invitation, moderation actions with their log entries, and account deletion's MongoDB changes each run in one transaction. Clerk isn't part of that transaction: account deletion removes the Clerk identity as the transaction's last step, so a Clerk failure leaves everything to retry, and if Clerk succeeds but the commit fails, an hourly sweep finishes any deletion whose Clerk identity is gone. Realtime doesn't use change streams: the server publishes a Socket.IO notice after its own write succeeds.

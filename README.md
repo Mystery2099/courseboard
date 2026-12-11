@@ -73,7 +73,7 @@ Administrators assign course moderators from **Admin → Moderators** and load t
 
 The [setup and access guide](docs/implementation/setup-and-access.md) covers how Professor Enke gets an account, the accounts already on the site, Clerk and MongoDB setup, and the first administrator. To run it locally, copy `.env.example` to `.env`, fill in Clerk and MongoDB values, then run `pnpm install` and `pnpm dev`. For production, use `pnpm build` and `pnpm start`; `render.yaml` describes the Render service. GitHub Actions runs a dependency audit, linting, type checks, server tests, and the build on every pull request and push to `master`; Render deploys `master` only after those checks pass. The app is deployed at https://courseboard.mathewtech.us. `GET /api/health` reports whether MongoDB is reachable.
 
-Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pnpm build`. Browser tests need Chromium installed once with `pnpm exec playwright install chromium`. The review database test is opt-in: point `TEST_MONGODB_URI` at a throwaway replica set on `127.0.0.1`, then run `pnpm exec vitest run --project server src/lib/server/content/ReviewWorkflow.integration.spec.ts`. For example, the URI can be `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`. It uses a randomly named test database, removes it afterward, and never uses the application's configured database.
+Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pnpm build`. CI runs the same checks plus `pnpm i18n:check` and `pnpm audit --prod`, but only the server tests (`--project server`); the component tests run in Chromium, which needs installing once with `pnpm exec playwright install chromium`. The ten MongoDB workflow tests (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a throwaway replica set on `127.0.0.1`, for example `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`; then `pnpm exec vitest run --project server` runs them too. Each uses a randomly named test database, removes it afterward, and never uses the application's configured database. They were last run against MongoDB 8.0.
 
 | Document | What it's for |
 | --- | --- |
@@ -84,7 +84,7 @@ Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pn
 | [Student feature research](docs/planning/student-feature-research.md) | What students use in course discussion tools, the interface conventions they expect, and how both compare with Courseboard |
 | [Product spec](docs/product/product-spec.md) | Current behavior, privacy and permissions, moderation, and first-release scope |
 | [Architecture](docs/technical/architecture.md) | Client/server structure, the HTTP API, caching, and realtime behavior |
-| [MongoDB model](docs/technical/mongodb-model.md) | Candidate documents, indexes, queries, and aggregation work |
+| [MongoDB model](docs/technical/mongodb-model.md) | The collections, indexes, queries, and review aggregation as built, and why history and reactions are separate collections |
 | [Data model simplification](docs/technical/data-model-simplification.md) | Why courses no longer have a separate space, and the migration that removed it |
 | [Security and recovery](docs/technical/security-and-recovery.md) | OWASP Top 10 coverage, abuse limits, backups, and recovery |
 | [Diagrams](docs/technical/diagrams.md) | System context, collections, request checks, admission, realtime, post lifecycle, and review eligibility |

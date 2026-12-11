@@ -2,12 +2,15 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { InvitationStatus } from '#lib/contracts/InvitationContract.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const adminFormSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
 
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
 
@@ -25,8 +28,16 @@
 <p class="mt-2 text-sm text-on-surface-variant">
 	{m.admin_invitations_explanation()}
 </p>
+{#if adminFormSubmission.failureMessage}
+	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
+{/if}
 
-<form method="POST" action="?/create" use:enhance class="mt-6 flex flex-wrap items-end gap-2">
+<form
+	method="POST"
+	action="?/create"
+	use:enhance={adminFormSubmission.submit}
+	class="mt-6 flex flex-wrap items-end gap-2"
+>
 	<label class="flex flex-col text-sm">
 		{m.admin_invitations_email_address()}
 		<input
@@ -37,9 +48,12 @@
 			class="mt-1 min-h-11 rounded-field px-3 text-base"
 		/>
 	</label>
-	<Button type="submit" variant="filled" size="compact">{m.admin_invitations_create()}</Button>
+	<!-- One submission at a time, so a revoke can't discard a new link that can't be shown again. -->
+	<Button type="submit" variant="filled" size="compact" disabled={adminFormSubmission.isPending}
+		>{m.admin_invitations_create()}</Button
+	>
 </form>
-{#if form?.createError}<p class="mt-2 text-sm" role="alert">
+{#if adminFormSubmission.canShowResult && form?.createError}<p class="mt-2 text-sm" role="alert">
 		{describeErrorCode(form.createError)}
 	</p>{/if}
 {#if form?.createdInvitation}
@@ -65,7 +79,7 @@
 		>
 	</div>
 {/if}
-{#if form?.revokeError}<p class="mt-4 text-sm" role="alert">
+{#if adminFormSubmission.canShowResult && form?.revokeError}<p class="mt-4 text-sm" role="alert">
 		{describeErrorCode(form.revokeError)}
 	</p>{/if}
 
@@ -92,10 +106,13 @@
 				<td>{dateFormatter.format(new Date(invitation.createdAt))}</td>
 				<td>{dateFormatter.format(new Date(invitation.expiresAt))}</td>
 				<td>
-					<form method="POST" action="?/revoke" use:enhance>
+					<form method="POST" action="?/revoke" use:enhance={adminFormSubmission.submit}>
 						<input type="hidden" name="invitationId" value={invitation.id} />
-						<Button type="submit" variant="destructive-text" size="compact"
-							>{m.admin_invitations_revoke()}</Button
+						<Button
+							type="submit"
+							variant="destructive-text"
+							size="compact"
+							disabled={adminFormSubmission.isPending}>{m.admin_invitations_revoke()}</Button
 						>
 					</form>
 				</td>

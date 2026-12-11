@@ -2,17 +2,20 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const adminFormSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
 </script>
 
 <svelte:head><title>{m.admin_section_catalog()}</title></svelte:head>
 
 <div class="flex flex-wrap items-center justify-between gap-4">
 	<h1 class="text-headline font-bold">{m.admin_section_catalog()}</h1>
-	<form method="POST" action="?/loadDemoCatalog" use:enhance>
-		<Button variant="filled" type="submit">
+	<form method="POST" action="?/loadDemoCatalog" use:enhance={adminFormSubmission.submit}>
+		<Button variant="filled" type="submit" disabled={adminFormSubmission.isPending}>
 			{m.onboarding_load_demo_catalog()}
 		</Button>
 	</form>
@@ -20,7 +23,10 @@
 <p class="mt-2 text-sm text-on-surface-variant">
 	{m.admin_catalog_demo_explanation()}
 </p>
-{#if form?.demoCatalogLoad}
+{#if adminFormSubmission.failureMessage}
+	<p class="mt-4 text-sm text-error" role="alert">{adminFormSubmission.failureMessage}</p>
+{/if}
+{#if adminFormSubmission.canShowResult && form?.demoCatalogLoad}
 	<p class="mt-4 text-sm" role="status">
 		{m.admin_catalog_demo_loaded({
 			institutionCount: form.demoCatalogLoad.institutionsCreated,
