@@ -7,6 +7,8 @@ import {
 } from './FieldEncryptionMigration.ts';
 
 const RETRY_DELAY_MILLISECONDS = 30_000;
+/** A stalled MongoDB operation would otherwise keep the migration, and readiness, pending forever. */
+const MIGRATION_TIMEOUT_MILLISECONDS = 120_000;
 
 /**
  * Owns the process's FieldCipher. Every caller waits for the database check and migration, so no
@@ -30,23 +32,33 @@ class FieldCipherProvider {
 	 */
 	async getCipher(): Promise<FieldCipher> {
 		const cipher = this.createCipher();
-		this.pendingMigration ??= new FieldEncryptionMigration(
-			mongoClientProvider.getDatabase(),
-			cipher
-		)
-			.run()
-			.then(
-				() => {
-					this.ready = true;
-				},
-				(error: unknown) => {
-					// A refused key stays refused until the process restarts with another.
-					if (error instanceof FieldEncryptionKeyRefusedError) this.keyRefused = true;
-					throw error;
-				}
-			);
+		this.pendingMigration ??= FieldCipherProvider.withTimeout(
+			new FieldEncryptionMigration(mongoClientProvider.getDatabase(), cipher).run()
+		).then(
+			() => {
+				this.ready = true;
+			},
+			(error: unknown) => {
+				// A refused key stays refused until the process restarts with another.
+				if (error instanceof FieldEncryptionKeyRefusedError) this.keyRefused = true;
+				throw error;
+			}
+		);
 		await this.pendingMigration;
 		return cipher;
+	}
+
+	/** The migration is safe to repeat, so a timed-out run that later finishes does no harm. */
+	private static withTimeout(migration: Promise<void>): Promise<void> {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const timeout = new Promise<never>((_, reject) => {
+			timer = setTimeout(
+				() => reject(new Error('The field encryption migration timed out.')),
+				MIGRATION_TIMEOUT_MILLISECONDS
+			);
+			timer.unref();
+		});
+		return Promise.race([migration, timeout]).finally(() => clearTimeout(timer));
 	}
 
 	/** False until the key is verified and the migration has finished. */
