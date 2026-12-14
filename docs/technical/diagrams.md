@@ -81,7 +81,7 @@ erDiagram
         string status "Planning, Taking, Took"
         object term "season and year; may be null only while Planning"
         string visibility "Private, Visible"
-        string privateNote "owner only, encrypted"
+        binary privateNote "owner only, encrypted"
     }
     COURSES {
         ObjectId _id PK

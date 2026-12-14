@@ -75,11 +75,11 @@ Administrators assign course moderators from **Admin → Moderators** and load t
 
 The [setup and access guide](docs/implementation/setup-and-access.md) covers how Professor Enke gets an account, the accounts already on the site, Clerk and MongoDB setup, and the first administrator.
 
-- **Local dev:** copy `.env.example` to `.env`, fill in Clerk and MongoDB values, then run `pnpm install` and `pnpm dev`.
-- **Production:** run `pnpm build` and `pnpm start`; [`render.yaml`](render.yaml) describes the Render service. The live app runs at https://courseboard.mathewtech.us, and `GET /api/health` reports whether MongoDB is reachable.
+- **Local dev:** copy `.env.example` to `.env`, fill in Clerk and MongoDB values, replace `FIELD_ENCRYPTION_KEY` with `openssl rand -base64 32` (or Render's key, against Atlas), then run `pnpm install` and `pnpm dev`.
+- **Production:** run `pnpm build` and `pnpm start`; [`render.yaml`](render.yaml) describes the Render service. The live app runs at https://courseboard.mathewtech.us, and `GET /api/health` reports whether MongoDB is reachable and field encryption is ready.
 - **Local checks:** run `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pnpm build`. Component tests run in Chromium, which needs a one-time `pnpm exec playwright install chromium`.
 - **CI:** GitHub Actions runs `pnpm audit --prod --audit-level high`, `pnpm lint`, `pnpm check`, `pnpm i18n:check`, server tests (`pnpm exec vitest run --project server`), and `pnpm build` on every pull request and push to `master`. Render deploys `master` only after those checks pass.
-- **MongoDB integration tests:** the ten workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a throwaway replica set on `127.0.0.1` (for example `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`). Each uses a random test database, drops it afterward, and never touches the app's configured database. They were last run against MongoDB 8.0.
+- **MongoDB integration tests:** the eleven workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a throwaway replica set on `127.0.0.1` (for example `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`). Each uses a random test database, drops it afterward, and never touches the app's configured database. They were last run against MongoDB 8.0.
 
 ## Documentation
 

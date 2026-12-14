@@ -15,6 +15,7 @@ const RETRY_DELAY_MILLISECONDS = 30_000;
 class FieldCipherProvider {
 	private cipher: FieldCipher | null = null;
 	private pendingMigration: Promise<void> | null = null;
+	private ready = false;
 	private keyRefused = false;
 
 	/** Throws at startup for a malformed or placeholder key, before any request is served. */
@@ -23,7 +24,10 @@ class FieldCipherProvider {
 		return this.cipher;
 	}
 
-	/** Resolves once the key is verified and old plaintext is encrypted. After a failure, the next call tries again. */
+	/**
+	 * Resolves once the key is verified and old plaintext is encrypted. After a failure, callers
+	 * get that failure until the background retry starts again, so an outage isn't retried per request.
+	 */
 	async getCipher(): Promise<FieldCipher> {
 		const cipher = this.createCipher();
 		this.pendingMigration ??= new FieldEncryptionMigration(
@@ -31,18 +35,23 @@ class FieldCipherProvider {
 			cipher
 		)
 			.run()
-			.catch((error: unknown) => {
-				// A refused key stays refused until the process restarts with another.
-				if (error instanceof FieldEncryptionKeyRefusedError) this.keyRefused = true;
-				else this.pendingMigration = null;
-				throw error;
-			});
+			.then(
+				() => {
+					this.ready = true;
+				},
+				(error: unknown) => {
+					// A refused key stays refused until the process restarts with another.
+					if (error instanceof FieldEncryptionKeyRefusedError) this.keyRefused = true;
+					throw error;
+				}
+			);
 		await this.pendingMigration;
 		return cipher;
 	}
 
-	isKeyRefused(): boolean {
-		return this.keyRefused;
+	/** False until the key is verified and the migration has finished. */
+	isReady(): boolean {
+		return this.ready;
 	}
 
 	/** Starts the check and migration at startup, retrying while MongoDB is unreachable. */
@@ -54,7 +63,10 @@ class FieldCipherProvider {
 				return;
 			}
 			console.error(`Field encryption isn't ready; retrying in 30 seconds: ${reason}`);
-			setTimeout(() => this.prepareInBackground(), RETRY_DELAY_MILLISECONDS).unref();
+			setTimeout(() => {
+				this.pendingMigration = null;
+				this.prepareInBackground();
+			}, RETRY_DELAY_MILLISECONDS).unref();
 		});
 	}
 }

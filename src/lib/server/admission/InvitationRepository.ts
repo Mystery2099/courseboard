@@ -50,8 +50,10 @@ export class InvitationRepository {
 			{ _id: invitationId },
 			{ projection: { _id: 0, emailHash: 1 }, session }
 		);
-		// A filter on a missing hash would match every invitation without one.
-		if (!admitting?.emailHash) return;
+		if (!admitting) return;
+		// A filter on a missing hash would match every invitation without one. Failing keeps the
+		// deletion pending, so the sweep retries it after the next start's migration adds the hash.
+		if (!admitting.emailHash) throw new Error('The admitting invitation has no email hash yet.');
 		await this.collection().deleteMany({ emailHash: admitting.emailHash }, { session });
 	}
 

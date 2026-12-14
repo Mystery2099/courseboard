@@ -38,17 +38,18 @@ Disk encryption only protects against someone holding Atlas's drives. Anyone who
 
 At startup, before any note or invitation is read or written, `FieldEncryptionMigration` runs:
 
-1. **Key check.** The first key to reach a database stores an encrypted check value in `encryptionKeyChecks` and logs that it did. A different key, such as a development key pointed at Atlas, fails to decrypt it: `/api/health` answers 503, so Render keeps the previous release, and every note and invitation request fails instead of writing data that production can't read.
+1. **Key check.** The first key to reach a database stores an encrypted check value in `encryptionKeyChecks` and logs that it did. A different key, such as a development key pointed at Atlas, fails to decrypt it, and every note and invitation request then fails instead of writing data that production can't read. `/api/health` answers 503 until the key is verified and the sweep has finished, so Render never promotes a release with the wrong key.
 2. **Plaintext sweep.** Notes and invitation emails still stored as strings, from before this release or restored from an older backup, are encrypted, and each invitation gets its hash. The old plaintext `email` index is dropped.
 
-Both steps are safe to repeat. Account deletion and invitation redemption wait for them before starting their transactions, so neither reads an invitation before its hash exists.
+Both steps are safe to repeat. Account deletion and invitation redemption wait for them before starting their transactions, so neither reads an invitation before its hash exists. If a deletion still finds its admitting invitation without a hash, it fails and stays pending for the hourly sweep instead of skipping the invitations.
 
 The first deploy of this release needs a short cutover, because the release before it can't read encrypted values and writes plaintext:
 
-1. Set `FIELD_ENCRYPTION_KEY` on Render (and in `.env`, with the same value) before merging. Don't run the branch locally against Atlas first: whichever key starts against a database first becomes its key, and the running release can't read what it encrypts.
-2. Suspend any preview built from an older branch.
-3. Merge. While Render switches instances, the old one can still serve for a minute: an owner may see a note as unreadable, and an invitation redeemed then answers that the email doesn't match.
-4. Once the deploy is live, restart the service once, so its sweep encrypts anything the old instance wrote during the switch, and check the log for the encryption counts.
+1. Open the pull request with `[skip preview]` in its title. A preview shares Atlas, so it would encrypt production while the current release still runs.
+2. Set `FIELD_ENCRYPTION_KEY` on Render (and in `.env`, with the same value) before merging. Don't run the branch locally against Atlas first: whichever key starts against a database first becomes its key, and the running release can't read what it encrypts.
+3. Suspend any preview built from an older branch, and stop any local `pnpm dev` against Atlas.
+4. Merge at a quiet time. While Render switches instances, the old one can still serve for a minute. An owner may see a note as unreadable, an invitation redeemed then answers that the email doesn't match, and an account deleted then keeps its other invitations, which have to be deleted by hand.
+5. Once the deploy is live, restart the service once, so its sweep encrypts anything the old instance wrote during the switch, and check the log for the encryption counts.
 
 The rest stays readable to the database: posts, replies, and reviews are shared with other members anyway and need text search; usernames, display names, and history status need queries and sorting; moderation records need to be read by administrators. Composer drafts and unconfirmed replies stay in the browser's `localStorage` as before, scoped to the signed-in account.
 

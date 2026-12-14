@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { MongoClient, ObjectId } from 'mongodb';
+import { Binary, MongoClient, ObjectId } from 'mongodb';
 import { createReplySchema, postListQuerySchema } from '#lib/contracts/PostContract.ts';
 import { createReviewSchema } from '#lib/contracts/ReviewContract.ts';
 import { privateNoteEncryptionContext } from '#lib/server/history/AcademicHistoryEntry.ts';
@@ -151,9 +151,7 @@ it.skipIf(!testMongoDbUri)(
 				.collection('academicHistories')
 				.findOne({ _id: firstEntryId });
 			expect(firstEntry?.visibility).toBe('private');
-			expect(Buffer.from(firstEntry?.privateNote.buffer).toString('utf8')).not.toContain(
-				'disclose'
-			);
+			expect(firstEntry?.privateNote).toBeInstanceOf(Binary);
 			expect(
 				cipher.decrypt(firstEntry?.privateNote, privateNoteEncryptionContext(firstEntryId))
 			).toBe('Never disclose this note');

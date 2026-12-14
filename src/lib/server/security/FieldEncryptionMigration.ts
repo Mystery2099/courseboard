@@ -1,4 +1,4 @@
-import type { Binary, Db, ObjectId } from 'mongodb';
+import { MongoServerError, type Binary, type Db, type ObjectId } from 'mongodb';
 import {
 	INVITATIONS_COLLECTION_NAME,
 	invitationEmailEncryptionContext,
@@ -24,6 +24,7 @@ export class FieldEncryptionKeyRefusedError extends Error {
 const KEY_CHECK_ID = 'fieldEncryption';
 const KEY_CHECK_PLAINTEXT = 'courseboard field encryption key check';
 const PLAINTEXT_EMAIL_INDEX_NAME = 'email_1';
+const NAMESPACE_NOT_FOUND_CODE = 26;
 
 /**
  * Makes a database safe to use with a key: refuses a key other than the one the database was first
@@ -121,7 +122,12 @@ export class FieldEncryptionMigration {
 
 	private async dropPlaintextEmailIndex(): Promise<void> {
 		const invitations = this.database.collection(INVITATIONS_COLLECTION_NAME);
-		const indexNames = (await invitations.indexes().catch(() => [])).map((index) => index.name);
+		const indexes = await invitations.indexes().catch((error: unknown) => {
+			// A database without invitations has no indexes to drop.
+			if (error instanceof MongoServerError && error.code === NAMESPACE_NOT_FOUND_CODE) return [];
+			throw error;
+		});
+		const indexNames = indexes.map((index) => index.name);
 		if (indexNames.includes(PLAINTEXT_EMAIL_INDEX_NAME)) {
 			await invitations.dropIndex(PLAINTEXT_EMAIL_INDEX_NAME);
 		}

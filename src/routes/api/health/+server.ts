@@ -6,10 +6,10 @@ import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts
 
 export const { GET } = ApiRoute.serve(healthEndpoints.getHealth, 'public', async () => {
 	const databaseReachable = await mongoClientProvider.isReachable();
-	// A refused key fails the deploy's health check, so Render keeps the previous release.
-	const encryptionKeyAccepted = !fieldCipherProvider.isKeyRefused();
-	if (databaseReachable && encryptionKeyAccepted) {
-		return { status: 'ok' as const, databaseReachable, encryptionKeyAccepted };
+	// A refused key never becomes ready, so the deploy's health check fails and Render keeps the previous release.
+	const fieldEncryptionReady = fieldCipherProvider.isReady();
+	if (databaseReachable && fieldEncryptionReady) {
+		return { status: 'ok' as const, databaseReachable, fieldEncryptionReady };
 	}
-	return json({ status: 'degraded', databaseReachable, encryptionKeyAccepted }, { status: 503 });
+	return json({ status: 'degraded', databaseReachable, fieldEncryptionReady }, { status: 503 });
 });

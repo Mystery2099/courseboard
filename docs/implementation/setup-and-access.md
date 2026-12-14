@@ -90,8 +90,8 @@ The fictional accounts, histories, and posts in the shared Atlas database were a
 ### Running the tests
 
 - **Type check, lint, and i18n:** `pnpm check`, `pnpm lint`, `pnpm i18n:check`.
-- **Unit and component tests:** `pnpm exec vitest run` runs both the `server` (Node) and `client` (Playwright Chromium) projects defined in `vite.config.ts`. Install Chromium once with `pnpm exec playwright install chromium`. To run only the server suite (as CI does), pass `--project server`. (Playwright is configured for `*.e2e.{ts,js}`, though no standalone end-to-end specs exist yet.)
-- **MongoDB integration tests:** the ten workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a local throwaway replica set on `127.0.0.1`. Each spec creates a random database name and drops it afterward, so never point `TEST_MONGODB_URI` at Atlas. Example setup with Podman (or Docker) and MongoDB 8.0, bound to loopback only:
+- **Unit and component tests:** `pnpm exec vitest run` runs both the `server` (Node) and `client` (Playwright Chromium) projects defined in `vite.config.ts`. Install Chromium once with `pnpm exec playwright install chromium`. To run only the server suite (as CI does), pass `--project server`. (Playwright is configured for `*.e2e.{ts,js}`, though no standalone end-to-end specs exist yet.) While Vitest runs, `vite.config.ts` points `MONGODB_URI` at a closed local port, so a spec that forgets to mock the database fails instead of reaching the one in `.env`.
+- **MongoDB integration tests:** the eleven workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a local throwaway replica set on `127.0.0.1`. Each spec creates a random database name and drops it afterward, so never point `TEST_MONGODB_URI` at Atlas. Example setup with Podman (or Docker) and MongoDB 8.0, bound to loopback only:
 
 ```sh
 podman run -d --name cb-mongo-test -p 127.0.0.1:27017:27017 mongo:8.0 --replSet review-test
