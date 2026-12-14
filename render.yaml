@@ -8,7 +8,8 @@ services:
     branch: master
     # Deploy only after the GitHub Actions checks on the commit pass.
     autoDeployTrigger: checksPass
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    # Run the pinned pnpm directly. Corepack cannot replace /usr/bin/pnpm on Render.
+    buildCommand: corepack pnpm install --frozen-lockfile && corepack pnpm build
     # Start Node directly: `pnpm start` would make Corepack download pnpm on every cold start.
     startCommand: node server/ProductionServer.js
     healthCheckPath: /api/health
