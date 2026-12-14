@@ -2,6 +2,8 @@
 
 `pnpm i18n:translate` sends this guide with every batch of missing messages, and reviewers use it too. English in `en.json` is the source; never edit a translation to change what the English means.
 
+The script only fills messages that are missing or empty in a locale, so after changing an English message, delete its translations to have them redone. It rejects a translation that changes placeholders, edge spaces, or plural structure and leaves that message missing for someone to translate by hand. `pnpm i18n:check` then reports missing or empty translations, placeholders a translation drops or adds, missing plural forms, and unused messages for `en` and `es`, the locales in `project.inlang/settings.json`.
+
 ## The app
 
 A private discussion and review platform for college courses. Students follow courses, ask questions, start discussions, review courses they took, and keep a self-reported academic history that is private unless they choose otherwise. Readers are students, so the tone is plain, friendly, and direct.
@@ -10,7 +12,7 @@ A private discussion and review platform for college courses. Students follow co
 
 - Keep every `{placeholder}` exactly as written. Move it wherever the grammar needs it, but don't translate, rename, add, or drop one.
 - Keep leading and trailing spaces exactly. Some messages are joined to other text, such as `" · note"`, which starts with a space.
-- Plural messages are JSON arrays with `match` cases. Keep the same `declarations` and `selectors`; give each case a translation, and add the plural categories the language needs (such as `few` or `many`) before the final `*` case.
+- Plural messages are JSON arrays with `match` cases. Keep the same `declarations` and `selectors`; give each case a translation, and add the plural categories the language needs (such as `few` or `many`) before the final `*` case. The script sends them as one text per plural category, such as `{ "one": "…", "other": "…" }`, where `other` stands for `*`.
 - Buttons and labels stay short. Instructions and errors are full sentences.
 - Address the reader directly and informally. Use gender-neutral wording where the language allows it without sounding forced.
 - Privacy wording must stay exact. If a message says something is private, visible, shared, or self-reported, the translation must say the same thing, no stronger and no weaker.

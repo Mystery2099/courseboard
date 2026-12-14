@@ -1,6 +1,6 @@
 # Academic course platform
 
-**Status:** Confirmed assignment scope, November 5, 2026. Professor Enke approved the proposal on November 4, 2026, expects WebSockets, and treats Markdown support as a given. Updated December 10, 2026 to describe the built app; anything not built yet says so. The [verification log](../implementation/verification-log.md) records what has been checked, and the [decision register](../planning/decision-register.md) records the reasoning and the remaining open questions.
+**Status:** Confirmed assignment scope, November 5, 2026. Professor Enke approved the proposal on November 4, 2026, expects WebSockets, and treats Markdown support as a given. Updated December 13, 2026 to describe the built app; anything not built yet says so. The [verification log](../implementation/verification-log.md) records what has been checked, and the [decision register](../planning/decision-register.md) records the reasoning and the remaining open questions.
 
 ## Access and accounts
 
@@ -10,7 +10,7 @@ Application access requires an individual, single-use invitation stored in Mongo
 
 The sign-in page briefly explains what the platform is for and that access is by invitation, since logged-out visitors can't see anything else. An authenticated account without admission cannot access academic content. Bootstrap the first administrator using my explicitly configured Clerk user ID. Invitations create regular users. Only existing admins grant elevated permissions.
 
-Onboarding requires username, display name, and primary institution. History and course following are optional. Avatars use the profile photo uploaded through Clerk's account settings, falling back to initials with consistent generated colors. Neither a photo nor a bio is required. Clerk's own first and last name fields are turned off, so the display name is edited only in the app. Users have a unique username and an editable display name. Username changes are deferred. Email addresses stay private. Prepare separate fictional user, moderator, and admin demonstration accounts, and invite the professor to create his own account.
+Onboarding requires username, display name, and primary institution. History and course following are optional, offered on a last step that lists the school's courses. Avatars use the profile photo uploaded through Clerk's account settings, falling back to initials with consistent generated colors. Neither a photo nor a bio is required. Clerk's own first and last name fields are turned off, so the display name is edited only in the app. Users have a unique username and an editable display name. Username changes are deferred. Email addresses stay private. Prepare separate fictional user, moderator, and admin demonstration accounts, and invite the professor to create his own account.
 
 ## Courses and navigation
 
@@ -26,11 +26,11 @@ Discussion lists default to newest activity, with Newest and Unanswered filters 
 
 ## Histories and profiles
 
-History entries are self-reported Planning, Taking, or Took records. Support repeated attempts with independent terms, statuses, and visibility, with at most one entry per course and term. Terms use season and year; Planning may omit a term.
+History entries are self-reported Planning, Taking, or Took records. Support repeated attempts with independent terms, statuses, and visibility, with at most one entry per course and term. Terms use season and year; Planning may omit a term. Each person can keep up to 200 entries.
 
 Entries start Private. Visible on profile exposes permitted course, status, and term fields to other admitted users. Private notes stay private. Grade entry and storage are deferred. Own profiles include all entries and a Preview as others option.
 
-Your own profile also lists your posts, replies, and reviews, newest first, with Load more. Other profiles don't show this list. Other profiles group visible entries by institution and term and show course and status. Profiles with no visible entries show a neutral empty state that doesn't reveal whether private entries exist.
+Your own profile is a space with Profile, Activity, Account, and Preferences pages, and the old `/settings` address redirects to Account. Activity lists your posts, replies, and reviews, newest first, with Load more. Other profiles don't show this list. Other profiles group visible entries by institution and term and show course and status. Profiles with no visible entries show a neutral empty state that doesn't reveal whether private entries exist.
 
 Users can hide their primary institution from profiles and other users' institution filters while retaining it privately for discovery defaults. Show other institutions only when they have visible history entries.
 
@@ -58,7 +58,7 @@ Don't expose the number of hidden history entries, hint at private courses anywh
 | Browse, read, follow courses | Yes | Yes | Yes |
 | Ask, discuss, and reply | Yes; no need to follow the course | Yes | Yes |
 | Write a review | Requires a Taking/Took entry | Same | Same |
-| Edit/delete own posts | Yes, except editing moderator-removed content | Same | Same |
+| Delete own posts, edit own reviews | Yes, except editing moderator-removed content | Same | Same |
 | Remove content, lock discussions | No | Only assigned courses | Across the platform |
 | See removed content | No | No | Title, reason, and actor in the moderation log |
 | Restore removed content | No | Only assigned courses, through the API | Yes, from the moderation log |
@@ -73,7 +73,7 @@ Check sessions, admission, suspension, and permissions on every page, API, image
 
 ## Content and reviews
 
-Initial post types are questions, discussions, and reviews. Defer Experience posts. Replies nest at most one level. The question author can select, replace, or clear one accepted reply. Removing that reply clears acceptance. Questions, discussions, and replies take reactions from a small fixed emoji set, one of each per person. Reactions never rank, sort, or filter anything, and reviews don't take them. Defer votes and reputation.
+Initial post types are questions, discussions, and reviews. Defer Experience posts. Replies nest at most one level. The question author can select, replace, or clear one accepted reply. Removing that reply should clear acceptance once replies can be removed. Questions, discussions, and their replies take reactions from a fixed set of six emoji, one of each per person. Reactions never rank, sort, or filter anything, and review threads don't take them. Authors can delete their own posts and edit their reviews; editing questions, discussions, and replies, and deleting replies, aren't built yet. Defer votes and reputation.
 
 Publishing a review requires a Taking/Took entry; Planning doesn't qualify. Permit one editable review per person per course, even with repeated attempts. Record workload from 1 to 5, would-take-again yes/no, term, participation status, and written feedback. Before publishing, warn that the review discloses self-reported participation even when the history entry is private. Publishing never changes history visibility, and nothing should claim a school verified it.
 
@@ -87,11 +87,11 @@ Allow two images per question, discussion, or reply; reviews may get them later.
 
 Keep image records in MongoDB and the bytes in a private Cloudflare R2 bucket. Serve them through authenticated, authorized endpoints. Require alt text and show upload failures clearly. Show attached images like image link previews; selecting one opens a post's or reply's images in a lightbox over the thread, with zoom and a download button. Media attached to removed content must not remain accessible through direct URLs. Uploads that no post or reply claims within a day are deleted.
 
-At the quota, existing content keeps working and new uploads fail clearly. Admins can inspect usage and use authorized deletion controls. Don't automatically delete published images.
+At the quota, existing content keeps working and new uploads fail clearly. An admin view of usage, with authorized deletion controls, isn't built yet. Don't automatically delete published images.
 
 ## Search and realtime
 
-Search courses, posts, and people with institution context. People filters cover name/username, institution, course, and history status, using visible academic information only. Start with exact course-code lookup and ordinary text search. Defer fuzzy matching and search autocomplete.
+One search page covers everything, courses, posts, and people, with institution context. People filters cover name/username, institution, course, and history status, using visible academic information only. Start with course-code prefix lookup and ordinary text search. Defer fuzzy matching and search autocomplete.
 
 Persist writes through authenticated HTTP requests before publishing small Socket.IO notices. Authenticate sockets, authorize subscriptions, and refetch persisted content on reconnect. New activity queues behind a notice instead of shifting reading content, except that new replies appear directly in an open thread when the reader is looking at its end, with no sheet or dialog open, and isn't typing; screen readers hear them announced without losing their place. Typing a mention in a post or reply offers username autocomplete. A published `@username` mention links to that person's profile and sends them a live notice if they're connected. The post also goes to their Mentions list, which only shows posts they can still read. Mentions have no badges, emails, or read state. Defer presence indicators, a general notification inbox, notification emails, and cross-course unread badges.
 
@@ -99,7 +99,7 @@ Persist writes through authenticated HTTP requests before publishing small Socke
 
 Course moderators can lock discussions, preventing new replies, and remove posts with a reason. Reports, and removing individual replies, are [delegated](../implementation/delegated-work.md): a student who sees a problem tells a moderator or me directly. Admins manage catalog, invitations, roles, and platform moderation. Suspension denies requests and disconnects sockets while preserving records.
 
-Admins manage a short profanity list and exception list. Block submissions with clear validation feedback and preserve drafts. Match whole words case-insensitively in titles, prose, usernames, and display names. Exempt email addresses everywhere, and fenced/inline code and bare web addresses in Markdown bodies; titles and names are checked as plain text. Private notes and passwords aren't checked. Changes apply to future submissions and edits, without rewriting existing content.
+Admins manage a short profanity list and exception list. Block submissions with clear validation feedback and preserve drafts. Match whole words case-insensitively in titles, prose, image descriptions, usernames, and display names. Exempt email addresses everywhere, and fenced/inline code and bare web addresses in Markdown bodies; titles and names are checked as plain text. Private notes and passwords aren't checked. Changes apply to future submissions and edits, without rewriting existing content.
 
 Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for review and restoration. Admins see removals in the moderation log, which shows the newest 200 actions, and can restore them there; an admin or an assigned-course moderator can also restore one by its id through the API. Nobody can open a removed thread, and permanent deletion of removed content is deferred. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
 
@@ -121,4 +121,4 @@ Show same-account cached content while refreshing, with quiet refresh/error feed
 
 Host the app on Render Free and the database on Atlas Free, independently of my personal server. Keep Cloudflare for domain DNS and R2 image storage. No payment method or overage billing, except R2, which needs a payment method on file and bills reads and writes past its free monthly allowance; the app's image quota keeps storage inside the free tier. Use fictional demonstration people and content. Keep the hosted app usable for at least about one month, provisionally one month after grading, and document export/recovery and free-tier inactivity behavior.
 
-Build responsive, accessible core workflows and complete loading, error, empty, and permission states. The interface is available in English and Spanish, chosen from the browser's language or the language picker; posts and reviews appear in the language they were written in. Use the Pioneer visual direction, including its documented light/dark themes and typography. Historical Home, Experience, presence, toolbar/preview, Focus, split-pane, and command-palette designs are deferred or superseded.
+Build responsive, accessible core workflows and complete loading, error, empty, and permission states. The interface is available in English and Spanish, chosen from the browser's language or the language picker; posts and reviews appear in the language they were written in. Keyboard shortcuts use modifier keys and are listed in a dialog opened with Ctrl+/ or from Preferences. Use the Pioneer visual direction, including its documented light/dark themes and typography. Historical Home, Experience, presence, toolbar/preview, Focus, split-pane, and command-palette designs are deferred or superseded.

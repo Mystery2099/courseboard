@@ -30,8 +30,12 @@ Roles keep their names in [`layout.css`](../../src/routes/layout.css), so compon
 | `gold` / `on-gold` | #FFCD00 / #002849 | same | Where you are on the rail, the accepted answer's star |
 | `indicator` | #0085CA | #FFCD00 | Current phone channel tab underline |
 | `banner` | navy → #005A96 | #0A2A4A → #0F3A63 | Course banner, profile header |
+| `inverse-surface` / `inverse-on-surface` | #1C2530 / #EEF2F7 | #EAEEF3 / #1A1E24 | Tooltips, the mention notice |
+| `scrim` | #141A22 at 45% | black at 60% | Behind sheets and dialogs |
 
-Error, warning, scrim, and the state-layer percentages are unchanged from Blueprint.
+Error and warning are unchanged from Blueprint. Dark values follow the system setting (`prefers-color-scheme`); there's no theme switch in the app.
+
+Hover and press mix the content color over the control's background at 14% and 24%, stronger than Material's 8% so hover reads clearly. Outlined and text controls tint with their own text color at 10% and 14%, so that text keeps 4.5:1.
 
 **Gold is rationed.** It marks the current space on the rail (tile and pill), the rail's focus ring, and the accepted answer's star. It never sits on white as a surface or text color, since gold on white is only 1.5:1. Light blue is 4.0:1 on white, so it's used for the tab underline and other non-text parts, never small text.
 
@@ -63,7 +67,7 @@ Section labels (`text-overline`) are sentence case now, not tracked capitals.
 - **Reviews:** Write a review sits beside the heading, the statistics share one compact line (two on narrow phones), and the order is a select beside the filters, so reviews start high on a phone. Who may write one is explained when Write a review is opened.
 - **Replies:** no bubble; they read as a chat timeline. Only the accepted answer gets a tinted panel, with a gold star beside "Accepted answer". From tablet up, reactions, Reply, and the menu share the byline's row.
 - **Profile sidebar (desktop):** your own profile is a space like a course: a banner with your avatar, display name, and username, then Profile, Activity, Account, and Preferences with icons. Phones show the four as underlined tabs, like channel tabs, in 12px text below 360px so Preferences fits.
-- **Profiles:** a short banner and an 80px avatar. Other people's profiles are one column. Your own Profile page is a dashboard up to 1280px wide: four count tiles (two per row on phones), then Recent posts beside Your courses (stacked on phones), then History across the full width. History's terms flow into two CSS columns once the section is 1024px wide, so a long history doesn't leave the sides empty and terms of different lengths leave no gaps; they read newest first down each column. History rows switch to their wide layout by the width of their term card, not the window, which the public history list shares. The columns follow that space with container queries, not the window, so the sidebar can't squeeze the history table.
+- **Profiles:** a short banner and an 80px avatar. Other people's profiles are one column. Your own Profile page is a dashboard up to 1536px wide: four count tiles (two per row on phones), then Recent posts beside Your courses (stacked on phones), then History across the full width. History's terms flow into two CSS columns once the section is 1024px wide, so a long history doesn't leave the sides empty and terms of different lengths leave no gaps; they read newest first down each column. History rows switch to their wide layout by the width of their term card, not the window, which the public history list shares. The columns follow that space with container queries, not the window, so the sidebar can't squeeze the history table.
 - **Explore:** course cards in a grid, two columns from tablet and three from 1280px.
 - **Page widths:** reading pages (course posts, threads, Search, Mentions, Activity, Account, Preferences, other people's profiles) are 768px wide; Explore and your Profile dashboard widen for their grids.
 - **Dock:** the space chip is filled with `primary`. Its buttons are sized in px, and its text labels (tablets) and the chip's channel name show only when the dock or chip is wide enough in rem, so enlarged text falls back to icons and the course code, wrapping onto a taller dock rather than pushing buttons off screen.
