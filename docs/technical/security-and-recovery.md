@@ -51,7 +51,7 @@ The first deploy of this release needs a short cutover, because the release befo
 4. Merge at a quiet time. While Render switches instances, the old one can still serve for a minute. An owner may see a note as unreadable, an invitation redeemed then answers that the email doesn't match, and an account deleted then keeps its other invitations, which have to be deleted by hand.
 5. Once the deploy is live, restart the service once, so its sweep encrypts anything the old instance wrote during the switch, and check the log for the encryption counts.
 
-If the new release fails its health check, Render keeps the old one, which can't read what the sweep already encrypted. Fix the release and deploy it again with the same key, since the sweep picks up where it stopped; if that can't happen soon, restore the backup from step 2.
+If the new release fails its health check, Render keeps the old one, which can't read what the sweep already encrypted. Fix the release and deploy it again with the same key, since the sweep picks up where it stopped; if that can't happen soon, restore the backup from step 2 and keep running the old release. Until the next attempt, nothing with field encryption may start against that database, including step 6 of the restore below: run its reconciliation from a checkout of the old release, or the restore is encrypted again.
 
 The rest stays readable to the database: posts, replies, and reviews are shared with other members anyway and need text search; usernames, display names, and history status need queries and sorting; moderation records need to be read by administrators. Composer drafts and unconfirmed replies stay in the browser's `localStorage` as before, scoped to the signed-in account.
 
@@ -110,7 +110,7 @@ WORK=$(mktemp -d "$BACKUP.partial.XXXXXX") \
   && mv -T "$WORK" "$BACKUP" && echo "saved $BACKUP"
 ```
 
-I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include usernames, history, and moderation records; notes and invitation emails in them stay encrypted. I'll keep the last few and delete the rest.
+I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include usernames, history, and moderation records; notes and invitation emails in them stay encrypted, except in backups taken before field encryption, such as the one before its first deploy, which hold them in plaintext. I'll keep the last few and delete the rest.
 
 Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. The restore and the cleanup below replace data and delete objects, so nothing may write while they run, and nothing is deleted from R2 until the restore is confirmed complete.
 

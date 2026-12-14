@@ -12,12 +12,22 @@ import type { FieldCipher } from './FieldCipher.ts';
 
 export const ENCRYPTION_KEY_CHECKS_COLLECTION_NAME = 'encryptionKeyChecks';
 
-/** The configured key isn't the one the database was first encrypted with; retrying won't help. */
+/** The configured key can't be proven to be the database's key; retrying won't help. */
 export class FieldEncryptionKeyRefusedError extends Error {
-	constructor() {
-		super(
+	static wrongKey(): FieldEncryptionKeyRefusedError {
+		return new FieldEncryptionKeyRefusedError(
 			'FIELD_ENCRYPTION_KEY is not the key this database was encrypted with; nothing was changed.'
 		);
+	}
+
+	static missingKeyCheck(): FieldEncryptionKeyRefusedError {
+		return new FieldEncryptionKeyRefusedError(
+			`The database holds encrypted values but no ${ENCRYPTION_KEY_CHECKS_COLLECTION_NAME} record, so its key can't be verified; restore that record from a backup. Nothing was changed.`
+		);
+	}
+
+	private constructor(message: string) {
+		super(message);
 		this.name = 'FieldEncryptionKeyRefusedError';
 	}
 }
@@ -53,8 +63,14 @@ export class FieldEncryptionMigration {
 		const keyChecks = this.database.collection<{ _id: string; check: Binary | string }>(
 			ENCRYPTION_KEY_CHECKS_COLLECTION_NAME
 		);
-		if (!(await keyChecks.findOne({ _id: KEY_CHECK_ID })) && (await this.holdsEncryptedValues())) {
-			throw new FieldEncryptionKeyRefusedError();
+		const isKeyCheckMissing = !(await keyChecks.findOne({ _id: KEY_CHECK_ID }));
+		// Reading the check again covers another process recording it and encrypting in between.
+		if (
+			isKeyCheckMissing &&
+			(await this.holdsEncryptedValues()) &&
+			!(await keyChecks.findOne({ _id: KEY_CHECK_ID }))
+		) {
+			throw FieldEncryptionKeyRefusedError.missingKeyCheck();
 		}
 		const result = await keyChecks.updateOne(
 			{ _id: KEY_CHECK_ID },
@@ -78,7 +94,7 @@ export class FieldEncryptionMigration {
 		} catch {
 			// A different key fails authentication; reported below.
 		}
-		throw new FieldEncryptionKeyRefusedError();
+		throw FieldEncryptionKeyRefusedError.wrongKey();
 	}
 
 	private async holdsEncryptedValues(): Promise<boolean> {
@@ -125,16 +141,24 @@ export class FieldEncryptionMigration {
 			INVITATIONS_COLLECTION_NAME
 		);
 		let encryptedCount = 0;
-		const plaintextInvitations = await invitations
-			.find({ email: { $type: 'string' } }, { projection: { email: 1 } })
+		// Also repairs an encrypted invitation that lost its hash, such as one patched by hand.
+		const unfinishedInvitations = await invitations
+			.find(
+				{ $or: [{ email: { $type: 'string' } }, { emailHash: { $exists: false } }] },
+				{ projection: { email: 1 } }
+			)
 			.toArray();
-		for (const invitation of plaintextInvitations) {
-			const email = normalizeEmailAddress(invitation.email as string);
+		for (const invitation of unfinishedInvitations) {
+			const context = invitationEmailEncryptionContext(invitation._id);
+			const email =
+				typeof invitation.email === 'string'
+					? normalizeEmailAddress(invitation.email)
+					: this.cipher.decrypt(invitation.email, context);
 			const result = await invitations.updateOne(
 				{ _id: invitation._id, email: invitation.email },
 				{
 					$set: {
-						email: this.cipher.encrypt(email, invitationEmailEncryptionContext(invitation._id)),
+						email: this.cipher.encrypt(email, context),
 						emailHash: this.cipher.computeLookupHash(email)
 					}
 				}

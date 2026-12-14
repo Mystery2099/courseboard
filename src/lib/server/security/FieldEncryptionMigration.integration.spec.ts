@@ -37,6 +37,15 @@ it.skipIf(!testMongoDbUri)(
 			await new FieldEncryptionMigration(database, cipher).run();
 			const note = await database.collection('academicHistories').findOne({ _id: entryId });
 			const invitation = await database.collection('invitations').findOne({ _id: invitationId });
+			// Encrypted, but its hash was lost, as after a hand-patched restore.
+			const unhashedInvitationId = new ObjectId();
+			await database.collection('invitations').insertOne({
+				_id: unhashedInvitationId,
+				email: cipher.encrypt(
+					'ana@example.edu',
+					invitationEmailEncryptionContext(unhashedInvitationId)
+				)
+			});
 			await new FieldEncryptionMigration(database, cipher).run();
 			const lateEntryId = new ObjectId();
 			await database
@@ -50,7 +59,7 @@ it.skipIf(!testMongoDbUri)(
 			// Encrypted values without a key check have an unknown key, so even the right key is refused.
 			await database.collection('encryptionKeyChecks').deleteMany({});
 			await expect(new FieldEncryptionMigration(database, cipher).run()).rejects.toThrow(
-				'not the key'
+				"key can't be verified"
 			);
 
 			expect(note?.privateNote).toBeInstanceOf(Binary);
@@ -61,6 +70,9 @@ it.skipIf(!testMongoDbUri)(
 				cipher.decrypt(invitation?.email, invitationEmailEncryptionContext(invitationId))
 			).toBe('sam@example.edu');
 			expect(invitation?.emailHash).toBe(cipher.computeLookupHash('sam@example.edu'));
+			expect(
+				await database.collection('invitations').findOne({ _id: unhashedInvitationId })
+			).toMatchObject({ emailHash: cipher.computeLookupHash('ana@example.edu') });
 			// The second run and the refused key left both values as they were.
 			expect(await database.collection('academicHistories').findOne({ _id: entryId })).toEqual(
 				note
