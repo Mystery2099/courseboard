@@ -1,4 +1,9 @@
 import type { ClientSession, Collection, ObjectId } from 'mongodb';
+import {
+	POSTS_COLLECTION_NAME,
+	READABLE_POST_FILTER,
+	VISIBLE_POST_FILTER
+} from '#lib/server/content/Post.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import {
 	IMAGES_COLLECTION_NAME,
@@ -24,6 +29,8 @@ export class ImageRepository {
 	async ensureIndexes(): Promise<void> {
 		// Finds abandoned uploads to sweep.
 		await this.images().createIndex({ state: 1, createdAt: 1 });
+		// Speeds up account deletion cleanup of unattached uploads.
+		await this.images().createIndex({ uploaderId: 1, state: 1 });
 		// The counter must exist before a reservation can match it.
 		await this.usage().updateOne(
 			{ _id: IMAGE_STORAGE_USAGE_ID },
@@ -130,8 +137,41 @@ export class ImageRepository {
 		);
 	}
 
-	async findAttached(imageId: ObjectId): Promise<ImageDocument | null> {
-		return this.images().findOne({ _id: imageId, state: 'attached' });
+	/**
+	 * Resolves an attached image's object key only when its post can still be read, in one database
+	 * round-trip: a deleted post's own images stop loading while its replies' images stay readable.
+	 */
+	async findReadableObjectKey(imageId: ObjectId): Promise<string | null> {
+		const [row] = await this.images()
+			.aggregate<{ objectKey: string }>([
+				{ $match: { _id: imageId, state: 'attached', postId: { $ne: null } } },
+				{
+					$lookup: {
+						from: POSTS_COLLECTION_NAME,
+						let: {
+							targetPostId: '$postId',
+							isReplyImage: { $ne: [{ $ifNull: ['$replyId', null] }, null] }
+						},
+						pipeline: [
+							{
+								$match: {
+									$expr: { $eq: ['$_id', '$$targetPostId'] },
+									$or: [
+										{ $and: [{ $expr: { $eq: ['$$isReplyImage', true] } }, READABLE_POST_FILTER] },
+										{ $and: [{ $expr: { $eq: ['$$isReplyImage', false] } }, VISIBLE_POST_FILTER] }
+									]
+								}
+							},
+							{ $project: { _id: 1 } }
+						],
+						as: 'post'
+					}
+				},
+				{ $match: { 'post.0': { $exists: true } } },
+				{ $project: { _id: 0, objectKey: 1 } }
+			])
+			.toArray();
+		return row?.objectKey ?? null;
 	}
 
 	/** Images that never reached a post, oldest first. */

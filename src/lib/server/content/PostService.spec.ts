@@ -112,7 +112,7 @@ function createService(storedPost: PostDetail | null = question) {
 			events,
 			moderation,
 			createMentionService(events),
-			new ImageService(new ImageRepository(), posts, null, new FixedWindowRateLimiter(1, 1)),
+			new ImageService(new ImageRepository(), null, new FixedWindowRateLimiter(1, 1)),
 			moderationActions,
 			new FixedWindowRateLimiter(100, 60_000),
 			createProfanityFilterWithoutTerms()

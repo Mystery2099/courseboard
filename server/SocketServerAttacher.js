@@ -1,6 +1,8 @@
 import { Server } from 'socket.io';
 
 export const SOCKET_SERVER_PATH = '/socket.io/';
+/** Clients send only small IDs, so a message never needs Socket.IO's 1 MB default. */
+const MAX_SOCKET_MESSAGE_BYTES = 8 * 1024;
 
 /**
  * Attaches a Socket.IO server (WebSocket transport only) to a Node HTTP server and publishes it
@@ -16,7 +18,10 @@ export const SOCKET_SERVER_PATH = '/socket.io/';
  */
 export function attachSocketServer(httpServer) {
 	if (globalThis.academicPlatformSocketServer) return globalThis.academicPlatformSocketServer;
-	const socketServer = new Server(httpServer, { transports: ['websocket'] });
+	const socketServer = new Server(httpServer, {
+		transports: ['websocket'],
+		maxHttpBufferSize: MAX_SOCKET_MESSAGE_BYTES
+	});
 	socketServer.use((socket, next) => {
 		const authenticator = globalThis.academicPlatformSocketAuthenticator;
 		if (!authenticator) {

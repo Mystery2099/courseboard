@@ -6,7 +6,7 @@ import { imageService } from '#lib/server/media/ImageService.ts';
 
 export const { POST } = ApiRoute.serve(
 	imageEndpoints.uploadImage,
-	'signed-in',
+	'onboarded',
 	async ({ actor, body }) => {
 		const result = await imageService.uploadImage(
 			() => BoundedRequestBody.read(body, IMAGE_UPLOAD_MAX_BYTES),

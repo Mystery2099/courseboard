@@ -7,6 +7,10 @@ export type CourseSummary = Pick<CourseDocument, '_id' | 'code' | 'normalizedCod
 
 export type CourseDetail = CourseSummary & Pick<CourseDocument, 'institutionId' | 'description'>;
 
+export interface CourseDetailWithInstitution extends CourseDetail {
+	institutionName: string;
+}
+
 export interface CatalogCourse {
 	_id: ObjectId;
 	code: string;
@@ -162,6 +166,34 @@ export class CourseRepository {
 				projection: { ...CourseRepository.SUMMARY_PROJECTION, institutionId: 1, description: 1 }
 			}
 		);
+	}
+
+	/** The course with its institution's name, in one round trip. */
+	async findDetailWithInstitution(courseId: ObjectId): Promise<CourseDetailWithInstitution | null> {
+		const [course] = await this.collection()
+			.aggregate<CourseDetailWithInstitution>([
+				{ $match: { _id: courseId } },
+				{
+					$lookup: {
+						from: INSTITUTIONS_COLLECTION_NAME,
+						localField: 'institutionId',
+						foreignField: '_id',
+						as: 'institution',
+						pipeline: [{ $project: { _id: 0, name: 1 } }]
+					}
+				},
+				{ $unwind: '$institution' },
+				{
+					$project: {
+						...CourseRepository.SUMMARY_PROJECTION,
+						institutionId: 1,
+						description: 1,
+						institutionName: '$institution.name'
+					}
+				}
+			])
+			.toArray();
+		return course ?? null;
 	}
 
 	async exists(courseId: ObjectId): Promise<boolean> {

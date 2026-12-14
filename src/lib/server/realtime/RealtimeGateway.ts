@@ -2,6 +2,7 @@ import type { Socket } from 'socket.io';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { verifyToken } from 'svelte-clerk/server';
 import { CLERK_SECRET_KEY } from '$app/env/private';
+import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { applicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
 import {
 	REALTIME_MESSAGES,
@@ -10,6 +11,9 @@ import {
 import { RealtimeRooms } from './RealtimeRooms.ts';
 import { courseSubscriptionService } from './CourseSubscriptionService.ts';
 
+const SUBSCRIPTIONS_PER_MINUTE = 60;
+const MINUTE_IN_MILLISECONDS = 60_000;
+
 /**
  * Publishes the handshake authenticator that the Socket.IO server attached by the host process
  * (see `server/SocketServerAttacher.js`) delegates to. Until `register()` runs, that server
@@ -17,6 +21,11 @@ import { courseSubscriptionService } from './CourseSubscriptionService.ts';
  * listens to at most one course room at a time.
  */
 export class RealtimeGateway {
+	private readonly subscriptionsByUser = new FixedWindowRateLimiter(
+		SUBSCRIPTIONS_PER_MINUTE,
+		MINUTE_IN_MILLISECONDS
+	);
+
 	register(): void {
 		if (!CLERK_SECRET_KEY) {
 			console.error('CLERK_SECRET_KEY is not set; every realtime connection will be rejected.');
@@ -53,7 +62,11 @@ export class RealtimeGateway {
 		socket: Socket,
 		request: unknown
 	): Promise<CourseSubscriptionResult> {
+		// Counted before the limit, so a refused request still supersedes an older one in flight.
 		const requestNumber = ++socket.data.subscriptionRequestNumber;
+		if (!this.subscriptionsByUser.tryAcquire(socket.data.userId)) {
+			return { kind: 'refused', reason: 'unavailable' };
+		}
 		const decision = await courseSubscriptionService
 			.authorize(socket.data.clerkUserId, request)
 			.catch((error: unknown) => {

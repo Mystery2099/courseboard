@@ -454,6 +454,7 @@
 	"error_too_many_posts": "You've published a lot of posts in the last hour. Try again later.",
 	"error_too_many_replies": "You've sent a lot of replies in the last hour. Try again later.",
 	"error_too_many_redemption_attempts": "You've made too many invitation attempts. Try again later.",
+	"error_too_many_requests": "You've made too many requests. Wait a moment and try again.",
 	"error_blocked_term": "This uses a word that isn't allowed here. Remove it and try again.",
 	"error_blocked_term_named": "“{term}” isn't allowed here. Remove it and try again.",
 	"error_profanity_term_exists": "That word or phrase is already on this list.",
