@@ -3,9 +3,11 @@ import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import { INSTITUTIONS_COLLECTION_NAME } from '#lib/server/catalog/Institution.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import {
 	ACADEMIC_HISTORIES_COLLECTION_NAME,
 	type AcademicHistoryEntryDocument,
+	privateNoteEncryptionContext,
 	type HistoryEntryChanges,
 	type OwnHistoryEntry,
 	type ReviewAttempt,
@@ -16,7 +18,8 @@ export type HistoryEntryUpdateOutcome = 'updated' | 'not-found' | 'duplicate';
 
 /**
  * Every query that returns entries names its fields explicitly. The visible-entry projection leaves
- * out `visibility` and `privateNote`, so private data never leaves MongoDB for another user.
+ * out `visibility` and `privateNote`, so private data never leaves MongoDB for another user. Notes
+ * are passed in and returned as plaintext but stored encrypted, bound to their entry's id.
  */
 export class AcademicHistoryRepository {
 	private static readonly OWN_ENTRY_FIELDS = {
@@ -43,7 +46,10 @@ export class AcademicHistoryRepository {
 	/** Returns false when the user already has an entry for that course and term. */
 	async insertUnlessDuplicate(entry: AcademicHistoryEntryDocument): Promise<boolean> {
 		try {
-			await this.collection().insertOne(entry);
+			await this.collection().insertOne({
+				...entry,
+				privateNote: AcademicHistoryRepository.encryptNote(entry.privateNote, entry._id)
+			});
 			return true;
 		} catch (cause) {
 			if (MongoErrorClassifier.isDuplicateKeyError(cause)) return false;
@@ -70,7 +76,13 @@ export class AcademicHistoryRepository {
 		try {
 			const result = await this.collection().updateOne(
 				{ _id: entryId, userId },
-				{ $set: { ...changes, updatedAt } }
+				{
+					$set: {
+						...changes,
+						privateNote: AcademicHistoryRepository.encryptNote(changes.privateNote, entryId),
+						updatedAt
+					}
+				}
 			);
 			return result.matchedCount === 1 ? 'updated' : 'not-found';
 		} catch (cause) {
@@ -85,11 +97,12 @@ export class AcademicHistoryRepository {
 	}
 
 	async findOwnEntries(userId: ObjectId, limit: number): Promise<OwnHistoryEntry[]> {
-		return this.findWithCourse<OwnHistoryEntry>(
+		const entries = await this.findWithCourse<OwnHistoryEntry>(
 			{ userId },
 			AcademicHistoryRepository.OWN_ENTRY_FIELDS,
 			limit
 		);
+		return entries.map(AcademicHistoryRepository.decryptNote);
 	}
 
 	async findOwnEntry(entryId: ObjectId, userId: ObjectId): Promise<OwnHistoryEntry | null> {
@@ -98,7 +111,7 @@ export class AcademicHistoryRepository {
 			AcademicHistoryRepository.OWN_ENTRY_FIELDS,
 			1
 		);
-		return entry ?? null;
+		return entry ? AcademicHistoryRepository.decryptNote(entry) : null;
 	}
 
 	async findVisibleEntries(userId: ObjectId, limit: number): Promise<VisibleHistoryEntry[]> {
@@ -129,6 +142,19 @@ export class AcademicHistoryRepository {
 			{ _id: entryId, userId, courseId, status: { $in: ['taking', 'took'] }, term: { $ne: null } },
 			{ projection: { status: 1, term: 1 } }
 		);
+	}
+
+	private static encryptNote(privateNote: string, entryId: ObjectId): string {
+		return fieldCipherProvider
+			.getCipher()
+			.encrypt(privateNote, privateNoteEncryptionContext(entryId));
+	}
+
+	private static decryptNote(entry: OwnHistoryEntry): OwnHistoryEntry {
+		const privateNote = fieldCipherProvider
+			.getCipher()
+			.decrypt(entry.privateNote, privateNoteEncryptionContext(entry._id));
+		return { ...entry, privateNote };
 	}
 
 	/** Joins each entry with its course and school. Entries whose course is gone are dropped. */

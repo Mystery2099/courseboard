@@ -1,10 +1,14 @@
+import { randomBytes } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
 import { createReplySchema, postListQuerySchema } from '#lib/contracts/PostContract.ts';
 import { createReviewSchema } from '#lib/contracts/ReviewContract.ts';
+import { privateNoteEncryptionContext } from '#lib/server/history/AcademicHistoryEntry.ts';
 import { academicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { FieldCipher } from '#lib/server/security/FieldCipher.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { postRepository } from './PostRepository.ts';
 import { postService } from './PostService.ts';
@@ -40,6 +44,8 @@ it.skipIf(!testMongoDbUri)(
 		const database = client.db(`review_verification_${new ObjectId().toHexString()}`);
 		vi.spyOn(mongoClientProvider, 'getDatabase').mockReturnValue(database);
 		vi.spyOn(mongoClientProvider, 'startSession').mockImplementation(() => client.startSession());
+		const cipher = new FieldCipher(randomBytes(FieldCipher.MASTER_KEY_BYTES));
+		vi.spyOn(fieldCipherProvider, 'getCipher').mockReturnValue(cipher);
 		try {
 			await client.connect();
 			await DatabaseIndexInitializer.ensureIndexes();
@@ -141,12 +147,14 @@ it.skipIf(!testMongoDbUri)(
 			const created = concurrentResults.find((result) => result.kind === 'created');
 			if (!created || created.kind !== 'created') throw new Error('No review was created.');
 			const firstReview = created.post;
+			const firstEntry = await database
+				.collection('academicHistories')
+				.findOne({ _id: firstEntryId });
+			expect(firstEntry?.visibility).toBe('private');
+			expect(firstEntry?.privateNote).not.toContain('disclose');
 			expect(
-				await database.collection('academicHistories').findOne({ _id: firstEntryId })
-			).toMatchObject({
-				visibility: 'private',
-				privateNote: 'Never disclose this note'
-			});
+				cipher.decrypt(firstEntry?.privateNote, privateNoteEncryptionContext(firstEntryId))
+			).toBe('Never disclose this note');
 			expect(await database.collection('memberships').countDocuments()).toBe(0);
 
 			const secondResult = await reviewService.createReview(

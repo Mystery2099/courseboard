@@ -81,7 +81,7 @@ erDiagram
         string status "Planning, Taking, Took"
         object term "season and year; may be null only while Planning"
         string visibility "Private, Visible"
-        string privateNote "owner only"
+        string privateNote "owner only, encrypted"
     }
     COURSES {
         ObjectId _id PK
@@ -174,7 +174,7 @@ sequenceDiagram
     participant DB as MongoDB
 
     Admin->>App: Create invitation for email
-    App->>DB: Insert invitation (email, token hash, expiresAt = now + 7 days, single use)
+    App->>DB: Insert invitation (encrypted email, email hash, token hash,<br/>expiresAt = now + 7 days, single use)
     App-->>Admin: Copyable link
     Admin-->>Student: Sends link manually
 
@@ -184,7 +184,7 @@ sequenceDiagram
     Clerk-->>Student: Session
     Student->>App: Redeem invitation
     App->>Clerk: Read the user's verified email addresses
-    App->>DB: In one transaction, mark invitation redeemed if it matches the email,<br/>is unexpired, unrevoked, and unused
+    App->>DB: In one transaction, mark invitation redeemed if its email hash matches,<br/>is unexpired, unrevoked, and unused
     alt match and redeemed
         App->>DB: Create the account linked by clerkUserId, in the same transaction
         App->>Clerk: Turn off self-deletion, so deletion goes through the app

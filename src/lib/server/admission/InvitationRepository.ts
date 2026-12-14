@@ -1,12 +1,21 @@
-import type { ClientSession, Collection, ObjectId } from 'mongodb';
+import { ObjectId, type ClientSession, type Collection } from 'mongodb';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
-import { INVITATIONS_COLLECTION_NAME, type InvitationDocument } from './Invitation.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
+import {
+	INVITATIONS_COLLECTION_NAME,
+	invitationEmailEncryptionContext,
+	type InvitationDocument
+} from './Invitation.ts';
 
 export type InvitationSummary = Pick<
 	InvitationDocument,
 	'_id' | 'email' | 'createdAt' | 'expiresAt' | 'revokedAt' | 'redeemedAt'
 >;
 
+/** A new invitation, with its email address in plaintext. */
+export type NewInvitation = Omit<InvitationDocument, '_id' | 'emailHash'>;
+
+/** Email addresses are passed in and returned as plaintext; the stored form never leaves here. */
 export class InvitationRepository {
 	private static readonly SUMMARY_PROJECTION = {
 		email: 1,
@@ -26,7 +35,7 @@ export class InvitationRepository {
 		await this.collection().createIndexes([
 			{ key: { tokenHash: 1 }, unique: true },
 			{ key: { createdAt: -1 } },
-			{ key: { email: 1 } }
+			{ key: { emailHash: 1 } }
 		]);
 	}
 
@@ -34,14 +43,21 @@ export class InvitationRepository {
 	async deleteAllForEmailOf(invitationId: ObjectId, session: ClientSession): Promise<void> {
 		const admitting = await this.collection().findOne(
 			{ _id: invitationId },
-			{ projection: { _id: 0, email: 1 }, session }
+			{ projection: { _id: 0, emailHash: 1 }, session }
 		);
 		if (!admitting) return;
-		await this.collection().deleteMany({ email: admitting.email }, { session });
+		await this.collection().deleteMany({ emailHash: admitting.emailHash }, { session });
 	}
 
-	async insert(invitation: Omit<InvitationDocument, '_id'>): Promise<void> {
-		await this.collection().insertOne(invitation as InvitationDocument);
+	async insert(invitation: NewInvitation): Promise<void> {
+		const invitationId = new ObjectId();
+		const cipher = fieldCipherProvider.getCipher();
+		await this.collection().insertOne({
+			...invitation,
+			_id: invitationId,
+			email: cipher.encrypt(invitation.email, invitationEmailEncryptionContext(invitationId)),
+			emailHash: cipher.computeLookupHash(invitation.email)
+		});
 	}
 
 	/**
@@ -49,17 +65,18 @@ export class InvitationRepository {
 	 * seven days, so this set stays small; `limit` is a safety ceiling, not a page size.
 	 */
 	async findPending(now: Date, limit: number): Promise<InvitationSummary[]> {
-		return this.collection()
+		const invitations = await this.collection()
 			.find(
 				{ redeemedAt: null, revokedAt: null, expiresAt: { $gt: now } },
 				{ projection: InvitationRepository.SUMMARY_PROJECTION, sort: { createdAt: -1 }, limit }
 			)
 			.toArray();
+		return invitations.map(InvitationRepository.decryptEmail);
 	}
 
 	/** The most recent invitations that were redeemed, revoked, or have expired. */
 	async findRecentClosed(now: Date, limit: number): Promise<InvitationSummary[]> {
-		return this.collection()
+		const invitations = await this.collection()
 			.find(
 				{
 					$or: [
@@ -71,23 +88,22 @@ export class InvitationRepository {
 				{ projection: InvitationRepository.SUMMARY_PROJECTION, sort: { createdAt: -1 }, limit }
 			)
 			.toArray();
+		return invitations.map(InvitationRepository.decryptEmail);
 	}
 
 	async findByTokenHash(
 		tokenHash: string,
 		session?: ClientSession
-	): Promise<Pick<
-		InvitationDocument,
-		'_id' | 'email' | 'expiresAt' | 'revokedAt' | 'redeemedAt'
-	> | null> {
+	): Promise<Pick<InvitationDocument, '_id' | 'expiresAt' | 'revokedAt' | 'redeemedAt'> | null> {
 		return this.collection().findOne(
 			{ tokenHash },
-			{ projection: { email: 1, expiresAt: 1, revokedAt: 1, redeemedAt: 1 }, session }
+			{ projection: { expiresAt: 1, revokedAt: 1, redeemedAt: 1 }, session }
 		);
 	}
 
 	/**
-	 * Atomically marks a pending invitation as redeemed when its email is one of `verifiedEmails`.
+	 * Atomically marks a pending invitation as redeemed when its email is one of `verifiedEmails`,
+	 * which must already be normalized.
 	 * Returns the claimed invitation, or null when nothing matched.
 	 */
 	async claim(
@@ -97,10 +113,11 @@ export class InvitationRepository {
 		now: Date,
 		session: ClientSession
 	): Promise<Pick<InvitationDocument, '_id'> | null> {
+		const cipher = fieldCipherProvider.getCipher();
 		return this.collection().findOneAndUpdate(
 			{
 				tokenHash,
-				email: { $in: verifiedEmails },
+				emailHash: { $in: verifiedEmails.map((email) => cipher.computeLookupHash(email)) },
 				redeemedAt: null,
 				revokedAt: null,
 				expiresAt: { $gt: now }
@@ -117,6 +134,13 @@ export class InvitationRepository {
 			{ $set: { revokedAt: now } }
 		);
 		return result.modifiedCount === 1;
+	}
+
+	private static decryptEmail(invitation: InvitationSummary): InvitationSummary {
+		const email = fieldCipherProvider
+			.getCipher()
+			.decrypt(invitation.email, invitationEmailEncryptionContext(invitation._id));
+		return { ...invitation, email };
 	}
 }
 

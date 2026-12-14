@@ -7,10 +7,13 @@ import { admissionService } from '#lib/server/admission/AdmissionService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { RealtimeGateway } from '#lib/server/realtime/RealtimeGateway.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import { imageService } from '#lib/server/media/ImageService.ts';
 import { accountDeletionService } from '#lib/server/users/AccountDeletionService.ts';
 
 export const init: ServerInit = () => {
+	// A missing or placeholder key stops startup, so Render keeps the previous release running.
+	fieldCipherProvider.getCipher();
 	mongoClientProvider.initialize();
 	DatabaseIndexInitializer.ensureIndexesInBackground();
 	RealtimeGateway.registerIfAttached();

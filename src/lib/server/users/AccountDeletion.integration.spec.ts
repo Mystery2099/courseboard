@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
 import {
@@ -14,6 +15,8 @@ import { imageService } from '#lib/server/media/ImageService.ts';
 import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { FieldCipher } from '#lib/server/security/FieldCipher.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import { accountDeletionService } from './AccountDeletionService.ts';
 import { accountSuspensionService } from './AccountSuspensionService.ts';
 import type { ApplicationUser } from './ApplicationUser.ts';
@@ -84,8 +87,11 @@ it.skipIf(!testMongoDbUri)(
 					lastVisitedCourseId: course.courseId
 				}))
 			);
+			const cipher = new FieldCipher(randomBytes(FieldCipher.MASTER_KEY_BYTES));
+			vi.spyOn(fieldCipherProvider, 'getCipher').mockReturnValue(cipher);
 			const invitation = (email: string, tokenCharacter: string) => ({
 				email,
+				emailHash: cipher.computeLookupHash(email),
 				tokenHash: tokenCharacter.repeat(64),
 				createdByUserId: new ObjectId(administrator.id),
 				createdAt: now,
@@ -241,7 +247,9 @@ it.skipIf(!testMongoDbUri)(
 				expect(await database.collection(name).countDocuments(ownedByAuthor)).toBe(0);
 			}
 			const invitations = await database.collection('invitations').find().toArray();
-			expect(invitations.map(({ email }) => email)).toEqual(['ana@example.edu']);
+			expect(invitations.map(({ emailHash }) => emailHash)).toEqual([
+				cipher.computeLookupHash('ana@example.edu')
+			]);
 			expect(await database.collection('images').findOne({ _id: uploadId })).toMatchObject({
 				state: 'deleting'
 			});

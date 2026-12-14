@@ -8,6 +8,11 @@ import type { ReviewParticipationStatus } from '#lib/contracts/ReviewContract.ts
 
 export const ACADEMIC_HISTORIES_COLLECTION_NAME = 'academicHistories';
 
+/** Binds an encrypted note to its entry, so it can't be moved to another. */
+export function privateNoteEncryptionContext(entryId: ObjectId): string {
+	return `${ACADEMIC_HISTORIES_COLLECTION_NAME}.privateNote:${entryId.toHexString()}`;
+}
+
 /**
  * One self-reported attempt at a course. A course can have several entries for repeated attempts,
  * each with its own status, term, and visibility. Independent of following and of reviews.
@@ -20,7 +25,10 @@ export interface AcademicHistoryEntryDocument {
 	/** Null only while Planning. */
 	term: AcademicTerm | null;
 	visibility: HistoryVisibility;
-	/** Returned only to the owner; never part of any other projection. */
+	/**
+	 * Returned only to the owner; never part of any other projection. Stored encrypted, so only the
+	 * repository sees the stored form.
+	 */
 	privateNote: string;
 	createdAt: Date;
 	updatedAt: Date;

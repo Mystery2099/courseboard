@@ -16,6 +16,12 @@ export const variables = defineEnvVars({
 		schema: z.string().min(1).default('academic_platform'),
 		description: 'Name of the MongoDB database that holds application collections.'
 	},
+	FIELD_ENCRYPTION_KEY: {
+		// 32 bytes in base64: 43 characters and one `=` of padding.
+		schema: z.string().regex(/^[A-Za-z0-9+/]{43}=$/),
+		description:
+			'Base64 256-bit key that encrypts private notes and invitation emails in MongoDB. Every environment sharing a database needs the same key; losing it loses those fields.'
+	},
 	BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID: {
 		schema: z.string().startsWith('user_').optional(),
 		description: 'Clerk user ID that is admitted as the first administrator without an invitation.'
