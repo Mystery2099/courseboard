@@ -1,6 +1,6 @@
 # Data model simplification
 
-**December 6, 2026**
+**Status:** Historical (December 6, 2026). Kept as migration and rollback context for the [recovery plan](security-and-recovery.md#what-could-go-wrong).
 
 I went through the collections looking for places where the way data is stored makes the code more complicated than it needs to be: joins that only exist because of how a document was split, and the same value copied into several collections.
 

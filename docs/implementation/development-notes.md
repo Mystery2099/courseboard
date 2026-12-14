@@ -1,5 +1,7 @@
 # Development notes
 
+**Last updated:** December 14, 2026
+
 Problems that cost real time, what I tried, and what stuck. The [decision register](../planning/decision-register.md) records the outcome; this records how I got there, for the development reflections. Newest topic first.
 
 ## Removing course spaces from live data (December 6, 2026)
@@ -52,7 +54,7 @@ Clerk's own account dialog has 24 to 40px controls and no accessible name on its
 
 ### Left as designed differences
 
-Some parts of the designs need data or features that aren't built: member counts and "you're taking it" on course rows, the subject filter on Explore (a client-side filter would only see one page), the profile's Reviews and Posts tabs and statistics, result counts on search, counts in the switcher sheet, the dock's create button and reading bar, and the review list's split-pane reader. Dark mode still follows the system setting; the high-contrast theme can be its own block of role values without changing that.
+At the time of this November 16 pass, some parts of the designs needed data or features that weren't built: member counts and "you're taking it" on course rows, the subject filter on Explore (a client-side filter would only see one page), the profile's Reviews and Posts tabs and statistics, result counts on search, counts in the switcher sheet, the dock's create button and reading bar, and the review list's split-pane reader. *(Later updates: the phone reply bar shipped November 19 and the docked desktop reply bar December 6, and the profile dashboard with `/profile/activity` for Posts, Replies, and Reviews shipped December 10.)* Dark mode still follows the system setting; the high-contrast theme can be its own block of role values without changing that.
 
 ## Localization (November 15, 2026)
 

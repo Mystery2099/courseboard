@@ -5,7 +5,7 @@
 **Status:** Second version, November 8, 2026; before most of the implementation  
 **Previous version:** [November 4, 2026](needs-assessment-original.md)
 
-> **Since this version (December 10, 2026).** The assessment below still describes the problem and the users, but some plans changed while building. Academic history got its own collection rather than being embedded in users. Image bytes moved to a private Cloudflare R2 bucket, with a 9.5 GB quota, and MongoDB keeps only each image's record. Course spaces stopped being separate records: each course is its own space ([data model simplification](../technical/data-model-simplification.md)). Reports and removing individual replies were [delegated](../implementation/delegated-work.md). The [product spec](../product/product-spec.md) and [decision register](decision-register.md) have the current scope.
+> **Historical snapshot (note updated December 14, 2026).** Kept as written on November 8 as part of the lab's early planning trail; the body below reflects what was planned before building. Key changes made during implementation are recorded in the [decision register](decision-register.md) and [product spec](../product/product-spec.md). Academic history moved to its own `academicHistories` collection. Image bytes moved to a private Cloudflare R2 bucket (9.5 GB cap; R2 needs a payment method on file even on the free tier), with only metadata in MongoDB. Course spaces were removed so each course is its own space ([data model simplification](../technical/data-model-simplification.md)). Reports and reply removal were [delegated](../implementation/delegated-work.md).
 
 ## Introduction
 

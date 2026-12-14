@@ -1,8 +1,12 @@
 # Translation guide
 
-`pnpm i18n:translate` sends this guide with every batch of missing messages, and reviewers use it too. English in `en.json` is the source; never edit a translation to change what the English means.
+`pnpm i18n:translate` sends this guide with every batch of missing messages, and reviewers use it too. English in `messages/en.json` is the source; never edit a translation to change what the English means.
 
-The script only fills messages that are missing or empty in a locale, so after changing an English message, delete its translations to have them redone. It rejects a translation that changes placeholders, edge spaces, or plural structure and leaves that message missing for someone to translate by hand. `pnpm i18n:check` then reports missing or empty translations, placeholders a translation drops or adds, missing plural forms, and unused messages for `en` and `es`, the locales in `project.inlang/settings.json`.
+## Workflow
+
+- **Compile:** `pnpm i18n:compile` compiles `messages/*.json` into typed functions in `src/lib/paraglide/`. That folder is generated and git-ignored; never hand-edit it. (`pnpm check` and `pnpm prepare` run compilation automatically.)
+- **Translate missing keys:** `pnpm i18n:translate [locale]` fills only missing or empty messages using Gemini through the Antigravity CLI (`agy`, overridable via `AGY_BIN` and `AGY_MODEL`). After changing an English message, delete its translations so the script regenerates them. It rejects translations that change placeholders, edge spaces, or plural structure and leaves those missing for manual translation.
+- **Check:** `pnpm i18n:check` reports missing or empty translations, dropped or added placeholders, missing plural forms, and unused messages for `en` and `es` (the locales in `project.inlang/settings.json`).
 
 ## The app
 

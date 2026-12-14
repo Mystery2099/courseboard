@@ -1,6 +1,6 @@
 # Security and data recovery plan
 
-**Last reviewed:** December 13, 2026
+**Last reviewed:** December 14, 2026
 
 The syllabus lists a security and data recovery plan as a course objective, and the [self-review questions](../course/lab-self-review-questions.md) ask whether the app follows industry security practices and is secure enough for its users. This is where I answer both. The privacy and permission rules themselves are in the [product spec](../product/product-spec.md#privacy-and-permissions); this file covers how the app protects them and how I'd recover if something went wrong.
 
@@ -27,9 +27,32 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 
 ## Abuse and limits
 
-Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. The app runs on a single Render instance, so a simple in-memory rate limiter is enough. Invitation redemption, image uploads, and creating posts and replies are limited. Reports are [delegated](../implementation/delegated-work.md), along with their limit. Those limits sit alongside the size limits already in the spec: bounded request bodies, Markdown length, two images per question, discussion, or reply (reviews take none), 8 MB and 24 megapixels per upload, 2 MB per stored image, and 512 KB per JSON request or form. Per hour, each person can upload 30 images, publish 10 posts (questions, discussions, and reviews together), and send 60 replies, and each account gets 10 invitation redemption attempts, failed ones included. A request over a limit gets 429 with `Retry-After`. At most four uploads are received or waiting at once, each body must arrive within a minute, calls to R2 give up after 30 seconds of silence, and the server decodes one at a time so two large images can't exhaust the instance's memory. Uploads left unpublished for a day are deleted in the background every hour and after each upload, never in its way. Invitations already keep strangers out, which removes most of the spam risk.
+Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. Invitations already keep strangers out, removing most spam risk. Because the app runs on a single Render instance, an in-memory `FixedWindowRateLimiter` (swept so it stays bounded) handles rate limiting; a restart resets the counts, which only loosens limits briefly. Reports are [delegated](../implementation/delegated-work.md), along with their limit.
 
-Mentions use the same limiter, `FixedWindowRateLimiter`, held in memory and swept so it stays bounded. An author can store 30 mentions an hour, and 5 of the same person; a mention over either limit stays plain text and the post or reply is still saved, so a queued reply can't fail because of one. Each author can send one person one live notice every 10 minutes. Search allows each account 120 requests a minute and mention suggestions 180, so a script can't flood the database; past that they answer 429 `too-many-requests`. Each account can subscribe a socket to a course 60 times a minute, past which the subscription is refused, and a socket message is capped at 8 KB. A restart resets the counts, which only loosens the limits briefly.
+### Request and content bounds
+
+| Resource | Limit | Notes |
+| --- | --- | --- |
+| JSON request or form body | 512 KB | Enforced server-side |
+| Markdown text lengths | Title 150 chars, post body 10,000 chars, reply body 5,000 chars | Validated by contract schemas (`PostContract.ts`) |
+| Uploaded image input | 8 MB, 24 megapixels | Checked before decoding; up to two images per question, discussion, or reply (reviews take none) |
+| Stored WebP image | 2 MB max, 2048 px max edge | Re-encoded by Sharp with metadata stripped; 9.5 GB app-wide quota |
+| Upload concurrency and timeouts | At most four in progress across the server; 60 s body timeout; 30 s R2 timeout | Decoded one at a time so large images can't exhaust memory; abandoned uploads swept hourly and after each upload once a day old |
+| Socket.IO message | 8 KB | Oversized messages close the connection |
+
+### Rate limits
+
+| Action | Limit | When exceeded |
+| --- | --- | --- |
+| Creating posts and reviews | 10 / hour per author | `429` with `Retry-After` |
+| Creating replies | 60 / hour per author | `429` with `Retry-After` |
+| Image uploads | 30 / hour per account | `429` with `Retry-After` |
+| Invitation redemptions | 10 / hour per account (failed attempts included) | `429` with `Retry-After` |
+| Storing `@username` mentions | 30 / hour per author, including at most 5 / hour to the same person | Extra mentions stay plain text so a queued reply still saves |
+| Live mention notices | 1 / 10 min per author and recipient pair | Suppresses extra notices only |
+| Search (page and API) | 120 / minute per account | `429 too-many-requests` |
+| Mention suggestions | 180 / minute per account | `429 too-many-requests` |
+| Socket course subscriptions | 60 / minute per account | Subscription refused (`unavailable`) |
 
 ## Data recovery
 
@@ -71,7 +94,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    DB=academic_platform   # MONGODB_DATABASE_NAME on Render
    RESTORE_URI="mongodb+srv://…"   # the cluster being restored into
    count_documents() { mongosh "$RESTORE_URI" --quiet --eval "const d = db.getSiblingDB('$1'); print(JSON.stringify(Object.fromEntries(d.getCollectionNames().sort().map((name) => [name, d.getCollection(name).countDocuments()]))))"; }
-   grep -q '"posts":' "$COUNTS" && echo "counts usable" || echo "no usable counts: follow the note after step 6"
+   grep -q '"posts":' "$COUNTS" && echo "counts usable" || echo "no usable counts: follow the note after step 7"
    mongosh "$RESTORE_URI" --quiet --eval "db.hello().hosts"
    ```
 
@@ -103,7 +126,11 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
    ```
 
-6. A restore also brings back any account deleted since the backup, with its profile, visible history, and notes, though its Clerk identity is gone. Before resuming, find them by comparing `db.users.find({ status: { $ne: 'deleted' }, demoSeed: { $exists: false } }, { clerkUserId: 1 })` with the users in the Clerk dashboard (the fictional accounts carry `demoSeed` and never had a Clerk identity, so they're left out), and mark only those Clerk reports as not found: `db.users.updateMany({ clerkUserId: { $in: [ … ] } }, { $set: { status: 'active', deletionRequestedAt: new Date(0) } })`. Setting `active` also covers an account that was suspended in the backup, and nobody can sign in as it. Then, with the service still suspended, run `pnpm build && HOST=127.0.0.1 pnpm start` locally once with `MONGODB_URI` set to `RESTORE_URI` and Render's Clerk keys, so only this machine can reach it. The deletion sweep runs at startup, 50 accounts at a time, and finishes each deletion the normal way. Stop the server once no marked account still has `deletionRequestedAt`, starting it again for each further 50 or after a failure it logs. Each marked account should then have `status: 'deleted'`. One left `active` means the sweep found its Clerk identity and cleared the mark: confirm that in the Clerk dashboard, and put back its suspension by hand if it had one. This step hasn't been run yet.
+6. **Reconcile accounts deleted since the backup** (this step hasn't been run yet). A restore brings back any account deleted after the backup, including its profile, visible history, and notes, even though its Clerk identity is gone:
+   - In `mongosh`, list non-deleted real accounts: `db.users.find({ status: { $ne: 'deleted' }, demoSeed: { $exists: false } }, { clerkUserId: 1 })` (fictional `demoSeed` accounts never had Clerk identities, so leave them out).
+   - Compare those IDs against the Clerk dashboard (or query the Clerk API by user ID if there are many accounts) and mark **only** accounts Clerk reports as not found: `db.users.updateMany({ clerkUserId: { $in: [ … ] } }, { $set: { status: 'active', deletionRequestedAt: new Date(0) } })`. Setting `active` also covers an account that was suspended in the backup (nobody can sign in to it).
+   - With Render still suspended, run `pnpm build && MONGODB_URI="$RESTORE_URI" MONGODB_DATABASE_NAME="$DB" HOST=127.0.0.1 pnpm start` locally once with Render's Clerk keys so only this machine can reach it and `.env` can't point the sweep at another database. The startup sweep finishes up to 50 deletions per run.
+   - Stop the server once no marked account still has `deletionRequestedAt` (restart if there are more than 50 or if a logged failure needs a retry). Confirm each marked account now has `status: 'deleted'`. If one stayed `active`, the sweep found its Clerk identity and cleared the mark: verify it in Clerk and restore its suspension by hand if it had one.
 7. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
 
 An archive made before these steps, such as `backup-2026-11-08.gz`, has no counts file, and one whose counts file is empty or lacks `posts` can't be trusted either. Its restore can't be checked, so I set `ARCHIVE` to its file name instead of using `BACKUP`, and `DB` by hand as usual. I'll still restore it with steps 1 to 3, replacing each `diff` with reading `count_documents` and checking that the restore succeeded and the counts look plausible, and delete unpublished records as in step 4, but skip deleting anything from R2 in step 5 and only rebuild the counter. Objects left without a record then use space the counter doesn't see; I'll remove them by hand once the restored posts look right.

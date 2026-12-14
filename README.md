@@ -63,38 +63,49 @@ That way a mobile or desktop client could use the same API later, although only 
 
 ## Priorities
 
-I care about low memory usage, fast transitions and loading, and perceived responsiveness. Privacy has to hold on the server, not just in the UI: a Clerk account alone doesn't grant access, and even administrators can't read another student's private history through the app. Everything must stay free, without a payment method or overage billing, and Render's cold starts are an accepted tradeoff. The design is **Pioneer**, built on Alfred State's colors, with light and dark themes; Blueprint's layouts and interactions still apply.
+I care about low memory usage, fast transitions and loading, and perceived responsiveness. Privacy has to hold on the server, not just in the UI: a Clerk account alone doesn't grant access, and even administrators can't read another student's private history through the app. Everything runs on free plans: Cloudflare R2 needs a payment method on file (its 9.5 GB app cap keeps storage inside the free tier, while reads and writes have separate monthly free allowances and bill past them), and whether Render, Atlas, or Clerk asks for a card is tracked in the [verification log](docs/implementation/verification-log.md#not-verified-yet). Render's cold starts are an accepted tradeoff. The design is **Pioneer**, built on Alfred State's colors, with light and dark themes; Blueprint's layouts and interactions still apply.
 
 ## Where to start
 
-Read the [product spec](docs/product/product-spec.md) and [decision register](docs/planning/decision-register.md) first. The spec describes how the app should behave, and the register records why. The [roadmap](docs/implementation/roadmap-and-acceptance.md) turns those decisions into build stages and acceptance checks.
+Read the [product spec](docs/product/product-spec.md) and [decision register](docs/planning/decision-register.md) first. The spec describes how the app behaves, and the register records why. The [roadmap](docs/implementation/roadmap-and-acceptance.md) turns those decisions into build stages and acceptance checks.
 
 Administrators assign course moderators from **Admin → Moderators** and load the demo catalog from **Admin → Course catalog**. The catalog centers on Alfred State College and can be loaded repeatedly. Reviews require a Taking or Took history entry and preserve the disclosed status and term when history changes. Authors can edit their feedback and ratings. Course statistics aggregate published reviews only.
 
-The [setup and access guide](docs/implementation/setup-and-access.md) covers how Professor Enke gets an account, the accounts already on the site, Clerk and MongoDB setup, and the first administrator. To run it locally, copy `.env.example` to `.env`, fill in Clerk and MongoDB values, then run `pnpm install` and `pnpm dev`. For production, use `pnpm build` and `pnpm start`; `render.yaml` describes the Render service. GitHub Actions runs a dependency audit, linting, type checks, server tests, and the build on every pull request and push to `master`; Render deploys `master` only after those checks pass. The app is deployed at https://courseboard.mathewtech.us. `GET /api/health` reports whether MongoDB is reachable.
+## Running locally, deploying, and testing
 
-Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pnpm build`. CI runs the same checks plus `pnpm i18n:check` and `pnpm audit --prod`, but only the server tests (`--project server`); the component tests run in Chromium, which needs installing once with `pnpm exec playwright install chromium`. The ten MongoDB workflow tests (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a throwaway replica set on `127.0.0.1`, for example `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`; then `pnpm exec vitest run --project server` runs them too. Each uses a randomly named test database, removes it afterward, and never uses the application's configured database. They were last run against MongoDB 8.0.
+The [setup and access guide](docs/implementation/setup-and-access.md) covers how Professor Enke gets an account, the accounts already on the site, Clerk and MongoDB setup, and the first administrator.
+
+- **Local dev:** copy `.env.example` to `.env`, fill in Clerk and MongoDB values, then run `pnpm install` and `pnpm dev`.
+- **Production:** run `pnpm build` and `pnpm start`; [`render.yaml`](render.yaml) describes the Render service. The live app runs at https://courseboard.mathewtech.us, and `GET /api/health` reports whether MongoDB is reachable.
+- **Local checks:** run `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pnpm build`. Component tests run in Chromium, which needs a one-time `pnpm exec playwright install chromium`.
+- **CI:** GitHub Actions runs `pnpm audit --prod --audit-level high`, `pnpm lint`, `pnpm check`, `pnpm i18n:check`, server tests (`pnpm exec vitest run --project server`), and `pnpm build` on every pull request and push to `master`. Render deploys `master` only after those checks pass.
+- **MongoDB integration tests:** the ten workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a throwaway replica set on `127.0.0.1` (for example `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`). Each uses a random test database, drops it afterward, and never touches the app's configured database. They were last run against MongoDB 8.0.
+
+## Documentation
 
 | Document | What it's for |
 | --- | --- |
 | [Course materials](docs/course/) | Professor Enke's handout, syllabus, lab checklist, and self-review questions, kept as provided |
 | [Assignment requirements](docs/planning/assignment-and-scope.md) | The lab handout, how the app covers it, and Professor Enke's approval |
 | [Decision register](docs/planning/decision-register.md) | What we decided, why, what we turned down, and open questions |
-| [Needs assessment](docs/planning/needs-assessment.md) | The problem, users, requirements, and risks, with the [first version](docs/planning/needs-assessment-original.md) kept for comparison |
+| [Needs assessment](docs/planning/needs-assessment.md) | The early problem statement, users, requirements, and risks, with the [first version](docs/planning/needs-assessment-original.md) kept for comparison |
 | [Student feature research](docs/planning/student-feature-research.md) | What students use in course discussion tools, the interface conventions they expect, and how both compare with Courseboard |
 | [Product spec](docs/product/product-spec.md) | Current behavior, privacy and permissions, moderation, and first-release scope |
 | [Architecture](docs/technical/architecture.md) | Client/server structure, the HTTP API, caching, and realtime behavior |
-| [MongoDB model](docs/technical/mongodb-model.md) | The collections, indexes, queries, and review aggregation as built, and why history and reactions are separate collections |
+| [MongoDB model](docs/technical/mongodb-model.md) | Collections, indexes, queries, and review aggregation as built, and why history and reactions are separate collections |
 | [Data model simplification](docs/technical/data-model-simplification.md) | Why courses no longer have a separate space, and the migration that removed it |
 | [Security and recovery](docs/technical/security-and-recovery.md) | OWASP Top 10 coverage, abuse limits, backups, and recovery |
 | [Diagrams](docs/technical/diagrams.md) | System context, collections, request checks, admission, realtime, post lifecycle, and review eligibility |
+| [Design index](docs/design/README.md) | Which design docs and exported screens are current, superseded, deferred, or delegated |
 | [Pioneer style](docs/design/pioneer-style.md) | Colors, type, shapes, and the components restyled for them |
 | [Blueprint handoff](docs/design/blueprint-handoff.md) | Components, layout, interactions, and which artboards are current |
 | [Roadmap and acceptance](docs/implementation/roadmap-and-acceptance.md) | Build order, verification, and what's left before submission |
-| [Setup and access guide](docs/implementation/setup-and-access.md) | Professor access, the accounts on the site, setup and environment variables, the first administrator, and free-tier limits |
+| [Setup and access guide](docs/implementation/setup-and-access.md) | Professor access, the accounts on the site, setup, environment variables, testing, and free-tier limits |
 | [Verification log](docs/implementation/verification-log.md) | Local and hosted checks, their results, and what still needs verification |
 | [Development notes](docs/implementation/development-notes.md) | Problems that cost real time, what I tried, and what stuck, for the development reflections |
+| [Delegated work](docs/implementation/delegated-work.md) | Moderation features left out of the build and what production versions would look like |
 | [Peer feedback](docs/reviews/peer-feedback.md) | What testers said, my response, and what I changed |
+| [Translation guide](messages/translation-guide.md) | English and Spanish UI copy rules, glossary, and how `i18n:*` scripts work |
 
 ## When documents disagree
 
