@@ -1,6 +1,6 @@
 # Diagrams
 
-**Status:** Updated December 10, 2026 to match the code. If a diagram disagrees with the [product spec](../product/product-spec.md) or the [decision register](../planning/decision-register.md), those documents win, and the diagram needs fixing.
+**Status:** Updated December 13, 2026 to match the code. If a diagram disagrees with the [product spec](../product/product-spec.md) or the [decision register](../planning/decision-register.md), those documents win, and the diagram needs fixing.
 
 ## System context
 
@@ -98,11 +98,12 @@ erDiagram
         array images "imageId, altText, width, height"
         string title
         string bodyMarkdown
-        object reviewData "workload, takeAgain, snapshot"
+        object reviewData "status, term, workload, wouldTakeAgain"
         ObjectId acceptedReplyId
         string state "published, removed, deleted"
         date removedAt
         ObjectId removedById FK
+        date deletedAt
         date lastActivityAt
     }
     REPLIES {
@@ -137,10 +138,12 @@ flowchart TD
     session{"Valid Clerk session?"}
     profile{"Admitted application user<br/>linked by clerkUserId?"}
     suspended{"Suspended?"}
+    onboarded{"Onboarded?<br/>(pages and writes)"}
     permission{"Allowed for this resource?<br/>owner, course moderator, or admin"}
     projection["Query with a narrow projection<br/>that returns only permitted fields"]
     signIn["Redirect to sign-in<br/>or 401"]
-    invite["Show the invitation screen"]
+    invite["Sign-in page asks for the invitation link<br/>or 403"]
+    onboarding["Redirect to onboarding<br/>or 403"]
     denied["403 or no-permission state"]
 
     request --> session
@@ -149,7 +152,9 @@ flowchart TD
     profile -- no --> invite
     profile -- yes --> suspended
     suspended -- yes --> denied
-    suspended -- no --> permission
+    suspended -- no --> onboarded
+    onboarded -- no --> onboarding
+    onboarded -- yes --> permission
     permission -- no --> denied
     permission -- yes --> projection
 ```
@@ -169,7 +174,7 @@ sequenceDiagram
     participant DB as MongoDB
 
     Admin->>App: Create invitation for email
-    App->>DB: Insert invitation (email, expiresAt = now + 7 days, single use)
+    App->>DB: Insert invitation (email, token hash, expiresAt = now + 7 days, single use)
     App-->>Admin: Copyable link
     Admin-->>Student: Sends link manually
 
@@ -179,9 +184,10 @@ sequenceDiagram
     Clerk-->>Student: Session
     Student->>App: Redeem invitation
     App->>Clerk: Read the user's verified email addresses
-    App->>DB: Atomically mark invitation redeemed if it matches the email,<br/>is unexpired, unrevoked, and unused
+    App->>DB: In one transaction, mark invitation redeemed if it matches the email,<br/>is unexpired, unrevoked, and unused
     alt match and redeemed
-        App->>DB: Create user profile linked by clerkUserId
+        App->>DB: Create the account linked by clerkUserId, in the same transaction
+        App->>Clerk: Turn off self-deletion, so deletion goes through the app
         App-->>Student: Onboarding (username, display name, institution)
     else no match, expired, revoked, or already used
         App-->>Student: Clear error, no access
@@ -201,14 +207,14 @@ sequenceDiagram
     participant IO as Socket.IO
 
     Reader->>IO: Subscribe to course (authenticated handshake)
-    IO->>IO: Check admission and access, join course room
+    IO->>IO: Recheck admission and that the course exists, join course room
 
     Writer->>App: POST reply (submissionId, Markdown)
     App->>App: Zod validation, permission, lock, and profanity checks
-    App->>DB: Insert reply (unique per author and submissionId) and bump thread lastActivityAt
+    App->>DB: One transaction: insert reply (unique per author and submissionId),<br/>bump the post's replyCount and lastActivityAt
     DB-->>App: Stored
-    App-->>Writer: 201 with the stored reply
     App->>IO: Emit reply.created { courseId, postId, replyId } to the course room, except the writer
+    App-->>Writer: 201 with the stored reply
     IO-->>Reader: Small notice, no content body
     Reader->>Reader: Show "1 new reply" without moving the page
     Reader->>App: Load new replies when the reader asks
@@ -225,7 +231,7 @@ How moderator removal and author deletion interact, from the [product spec](../p
 ```mermaid
 stateDiagram-v2
     [*] --> Published
-    Published --> Removed: Moderator removes
+    Published --> Removed: Admin or course moderator removes
     Removed --> Published: Admin or course moderator restores
     Published --> Deleted: Author deletes
     Removed --> Deleted: Author deletes
@@ -257,16 +263,18 @@ Who can publish a review, and what goes into course statistics.
 ```mermaid
 flowchart TD
     start["Write a review for a course"]
-    existing{"Already has a review<br/>for this course?"}
-    eligible{"Has a Taking or Took<br/>history entry for it?"}
-    warn["Warn: publishing discloses self-reported<br/>status and term, even if the entry is private"]
+    existing{"Already holds a review<br/>for this course?"}
+    eligible{"Has a Taking or Took<br/>history entry with a term for it?"}
+    warn["Confirm: publishing discloses the chosen entry's<br/>status and term, even if the entry is private"]
     publish["Publish review with a fixed snapshot:<br/>course, status, term"]
-    edit["Edit the existing review<br/>(feedback, workload, take again)"]
+    edit["Edit the existing review<br/>(title, feedback, workload, take again)"]
+    held["No new review: a removed one still counts,<br/>even after its author deletes it"]
     blocked["Explain: add a Taking or Took entry first"]
 
     start --> existing
-    existing -- yes --> edit
-    existing -- no --> eligible
+    existing -- "yes, published" --> edit
+    existing -- "yes, removed" --> held
+    existing -- "no, or only a deleted published one" --> eligible
     eligible -- no --> blocked
     eligible -- yes --> warn --> publish
 

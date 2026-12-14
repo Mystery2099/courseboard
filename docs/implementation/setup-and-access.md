@@ -1,6 +1,6 @@
 # Setup and access
 
-**Last updated:** December 10, 2026
+**Last updated:** December 13, 2026
 
 Courseboard runs at https://courseboard.mathewtech.us. This guide covers how Professor Enke gets an account, the accounts already on the site, and how to set the app up from scratch. Current deployment facts are in the [verification log](verification-log.md#deployment).
 
@@ -34,7 +34,7 @@ The fictional accounts, their history, and their posts carry `demoSeed: 'search-
 
 - **Node.js 24**, as CI and Render use. `package.json` allows newer versions, but Node 25 and later no longer include Corepack, so install it separately there.
 - **pnpm 12.8.1**, the version pinned in `package.json`. Run `corepack enable` and Corepack installs it.
-- **A MongoDB replica set.** Creating a course and redeeming an invitation use transactions, which need a replica set. A free Atlas cluster already is one. Locally, start `mongod` with `--replSet` and run `rs.initiate()` once.
+- **A MongoDB replica set.** Redeeming an invitation, publishing a post or reply, uploading an image, moderation, and deleting an account use transactions, which need a replica set. A free Atlas cluster already is one. Locally, start `mongod` with `--replSet` and run `rs.initiate()` once.
 - **A Clerk application**, free.
 - `mongosh`, optionally, to inspect the database.
 
@@ -48,17 +48,21 @@ The Content Security Policy takes Clerk's host from the publishable key when the
 
 ### Environment variables
 
-Copy `.env.example` to `.env` and fill it in:
+Copy `.env.example` to `.env` and fill it in. SvelteKit checks the app's variables against `src/env.ts` when it builds and starts, so a malformed value stops it.
 
-| Variable | Value |
-| --- | --- |
-| `PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (`pk_test_…` for a development instance) |
-| `CLERK_SECRET_KEY` | Clerk secret key |
-| `MONGODB_URI` | MongoDB connection string, including credentials |
-| `MONGODB_DATABASE_NAME` | Database name; defaults to `academic_platform` |
-| `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID` | Optional. Clerk user ID of the first administrator (`user_…`) |
-| `BODY_SIZE_LIMIT` | `9M`, read by the built server only. adapter-node otherwise refuses bodies over 512 KB, which would turn away most image uploads |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | Optional, all four or none. A private Cloudflare R2 bucket for image bytes and an API token limited to it. Without all four, image uploads are off; a partial set also logs an error |
+| Variable | Required | What it's for |
+| --- | --- | --- |
+| `PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Clerk publishable key (`pk_test_…` for a development instance). The CSP reads it at build time |
+| `CLERK_SECRET_KEY` | Yes | Clerk secret key |
+| `MONGODB_URI` | Yes | MongoDB connection string, including credentials |
+| `MONGODB_DATABASE_NAME` | No | Database name; defaults to `academic_platform` |
+| `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID` | No | Clerk user ID of the first administrator (`user_…`) |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | No, but all four or none | A private Cloudflare R2 bucket for image bytes and an API token limited to it. Without all four, image uploads are off; a partial set also logs an error |
+| `BODY_SIZE_LIMIT` | Built server only | `9M`. adapter-node otherwise refuses bodies over 512 KB, which would turn away most image uploads |
+| `PROTOCOL_HEADER` | Built server only | `x-forwarded-proto` on Render, so the app sees the public HTTPS address. Without it, adapter-node assumes HTTPS |
+| `ORIGIN` | No | adapter-node's alternative to `PROTOCOL_HEADER`, which fixes the origin to one address. `render.yaml` doesn't set it |
+| `PORT`, `HOST` | No | Where the built server listens; default `3000` and `0.0.0.0`. Render sets `PORT` |
+| `TEST_MONGODB_URI` | Tests only | A throwaway replica set for the integration specs, which are skipped without it. They drop the database they use, so never point it at Atlas |
 
 On Render, `render.yaml` sets the Node version, the database name, `PROTOCOL_HEADER`, and `BODY_SIZE_LIMIT` (9 MB, for image uploads). The Clerk keys, MongoDB URI, bootstrap ID, and R2 settings are entered in the Render dashboard.
 
@@ -84,7 +88,7 @@ The fictional accounts, histories, and posts in the shared Atlas database were a
 
 ### Production
 
-`pnpm build`, then `pnpm start`. Over plain HTTP on localhost, Clerk's sign-in fails unless `PROTOCOL_HEADER` is set and every request sends that header, as the [testing notes](verification-log.md#testing-notes) explain; `pnpm dev` avoids this. Render starts `node server/ProductionServer.js` directly. It builds with `corepack enable && pnpm install --frozen-lockfile && pnpm build` and deploys `master` only after CI passes. Local checks are in the [README](../../README.md#where-to-start).
+`pnpm build`, then `pnpm start`, which loads `.env` itself. Over plain HTTP on localhost, Clerk's sign-in fails unless `PROTOCOL_HEADER` is set and every request sends that header, as the [testing notes](verification-log.md#testing-notes) explain; `pnpm dev` avoids this. Render starts `node server/ProductionServer.js` directly. It builds with `corepack enable && pnpm install --frozen-lockfile && pnpm build`, deploys `master` only after CI passes, runs in Render's Virginia region beside the Atlas cluster, and checks `/api/health`, which fails while the database is unreachable. Local checks are in the [README](../../README.md#where-to-start).
 
 ## Free-tier limits
 

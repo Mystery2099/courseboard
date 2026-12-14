@@ -1,8 +1,8 @@
 # Delegated work
 
-**Last reviewed:** December 3, 2026
+**Last reviewed:** December 13, 2026
 
-Some moderation features are handed off instead of built in this project. Each section below says what a production version would do and why it isn't worth building here. The rest of the moderation work is built: removal reasons, the moderation log, restoring removed posts, live removal events, and closing a suspended member's open sockets (see [architecture](../technical/architecture.md#moderator-assignment-http-api)).
+Some moderation features are handed off instead of built in this project. Each section below says what a production version would do and why it isn't worth building here. The rest of the moderation work is built: removal reasons, the moderation log, restoring removed posts, live removal events, closing a suspended member's open sockets, and the word filter (see [architecture](../technical/architecture.md#moderator-assignment-http-api)).
 
 ## Reports
 
