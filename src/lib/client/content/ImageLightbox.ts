@@ -62,8 +62,8 @@ function keepTabInside(dialog: HTMLElement, event: KeyboardEvent) {
  * and a download button, instead of following the link to a new page. `onOpenChange` lets the page
  * pause its own shortcuts while the lightbox is open.
  *
- * PhotoSwipe and its styles load dynamically when a gallery with images mounts, so threads without
- * images never download them and initial thread hydration stays unblocked.
+ * The lightbox wrapper and styles load when a gallery with images mounts, and the viewer itself only
+ * when an image opens, so threads without images download neither.
  */
 export function imageLightbox(onOpenChange: (isOpen: boolean) => void): Attachment<HTMLElement> {
 	return (gallery) => {
