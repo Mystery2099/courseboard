@@ -454,6 +454,7 @@
 	"error_too_many_posts": "Has hecho muchas publicaciones en la última hora. Inténtalo más tarde.",
 	"error_too_many_replies": "Has enviado muchas respuestas en la última hora. Inténtalo más tarde.",
 	"error_too_many_redemption_attempts": "Has hecho demasiados intentos de canjear una invitación. Inténtalo más tarde.",
+	"error_too_many_requests": "Has hecho demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
 	"error_blocked_term": "Usa una palabra que no se permite aquí. Quítala e inténtalo de nuevo.",
 	"error_blocked_term_named": "No se permite «{term}» aquí. Cambia ese texto e inténtalo de nuevo.",
 	"error_profanity_term_exists": "Esa palabra o frase ya está en esta lista.",

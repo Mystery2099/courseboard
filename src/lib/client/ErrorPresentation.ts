@@ -47,6 +47,7 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'too-many-posts': m.error_too_many_posts,
 	'too-many-replies': m.error_too_many_replies,
 	'too-many-redemption-attempts': m.error_too_many_redemption_attempts,
+	'too-many-requests': m.error_too_many_requests,
 	'blocked-term': m.error_blocked_term,
 	'profanity-term-exists': m.error_profanity_term_exists,
 	'profanity-term-limit-reached': m.error_profanity_term_limit_reached,
