@@ -42,7 +42,7 @@ We found nine inconsistencies while reviewing the designs. Eight were fixed on t
 
 ## Design tokens
 
-I kept the Material 3-style role names because they map cleanly onto shadcn-svelte variables, and that should make the actual Tailwind setup less annoying. Define the variables on `:root`, override them under `.dark`, then expose the colors through Tailwind 4's `@theme inline` (for example, `--color-primary: var(--primary)`). Don't invent a second palette just because the framework has its own defaults.
+I kept the Material 3-style role names because they map cleanly onto shadcn-svelte variables, and that should make the actual Tailwind setup less annoying. Define the variables on `:root`, override them for dark mode (the app uses `@media (prefers-color-scheme: dark)` on `:root`, since it follows the system setting and has no theme switch), then expose the colors through Tailwind 4's `@theme inline` (for example, `--color-primary: var(--primary)`). Don't invent a second palette just because the framework has its own defaults.
 
 ### Color roles
 
@@ -107,6 +107,8 @@ Mobile form inputs should be at least 16px so iOS doesn't zoom the page every ti
 
 Most of the basic controls can come from shadcn-svelte/Bits UI with the Blueprint styling applied, while the more app-specific pieces, like the dock, space switcher, and post cards, need their own components. I'd build the reusable primitives first rather than hardcode a slightly different button, chip, or field into every screen.
 
+So far `src/lib/components/ui/` has only the shadcn-svelte alert dialog, badge, button, dialog, drawer, dropdown menu, toggle, toggle group, and tooltip. Fields, selects, and radio rows are plain HTML elements styled with the roles, and the rest of the table isn't built.
+
 ### Primitives (shadcn-svelte / Bits UI)
 
 | Component | Built on | Variants | States and rules |
@@ -166,6 +168,8 @@ I'm treating 360px as the starting point, not as a tiny edge case to fix after d
 | Desktop | ≥ 1280 | Rail + channel list (200–270) | Feed + right panel (280): About + Members, each collapsible | Split pane with resizable list. People panel is a toggle | Overview panel open by default. People closed by default |
 | Wide (optional) | ≥ 1920 | same | same | Adds the thread map beside the text column (220–260) | People open by default from 2560 |
 
+**As built:** `layout.css` defines these as the `tablet` (600px), `desktop` (900px), and `wide` (1280px) breakpoints. From 900px the rail (72px) and a 256px course sidebar replace the dock, with no channel picker step at 1100 and no split pane. From 1280px the About panel sits beside the posts, as the [Pioneer style](pioneer-style.md) describes. There's no 1920px tier.
+
 **Rules that hold at every size:**
 
 - **Reading width:** the text column is capped at 680–760px. Extra width becomes margin or a pane, never longer lines.
@@ -206,6 +210,7 @@ Most sheets and dialogs are overlays rather than separate routes; the mobile edi
 ### Floating dock (phone and tablet)
 
 - **Layout:** one row, 60px tall: Home · space chip · Search · You · create (tilted −6°). Icon-only on phones, with `aria-label` on each. Labeled on tablets.
+- **As built:** Explore · space chip · Search · Mentions · Profile, with no Home or create button. Posts start from Ask a question, Start a discussion, or Write a review in a channel. Below 400px Mentions moves into the switcher sheet, and tablets widen the dock to 680px.
 - **Inside a space:** the chip shows the mono code and the current channel, and counts as the Spaces tab (`aria-current`). Outside a space it reads “Spaces”.
 - **Reading a thread:** the dock becomes the reading bar: compact chip · “Reply…” · new-replies button. Content never scrolls behind it without bottom padding.
 - **Writing:** the dock is hidden whenever the editor or the keyboard is open.
@@ -249,7 +254,7 @@ The accessibility target is WCAG 2.1 AA. The palette was checked during design, 
 
 - **Contrast:** text at least 4.5:1, borders and UI parts at least 3:1, in both themes. Don’t put `on-surface-variant` on `secondary-container` below 13px. Course status and presence are never shown by color alone: each always has a word (“Taking”, “Here now”).
 - **Focus:** a visible 2px `primary` ring with a 2px offset on every interactive element, using `:focus-visible`. Dialogs, sheets and popovers trap focus, close on Esc, and return focus to their trigger.
-- **Keyboard (desktop):** Ctrl/Cmd+K opens the command bar · Esc closes it or leaves Focus · Ctrl+Enter sends · arrow keys move within the command list and tab lists · the pane divider resizes with arrow keys (it’s a slider with `aria-valuenow`). No single-letter shortcuts in version one.
+- **Keyboard (desktop):** Ctrl/Cmd+K opens the command bar · Esc closes it or leaves Focus · Ctrl+Enter sends · arrow keys move within the command list and tab lists · the pane divider resizes with arrow keys (it’s a slider with `aria-valuenow`). No single-letter shortcuts in version one. *As built, Ctrl/⌘+K opens Search instead, since the command bar is deferred, and there's no pane divider.*
 - **Touch:** targets at least 44 × 44 (dock items 48). Swipe on the space chip always has a tap alternative. No hover-only actions.
 - **Semantics:** real `button`, `a`, `input` and `label` elements. Labels on icon-only buttons. `nav` landmarks for the dock, rail and channel list. `aria-current` on the current space and channel. `role=status` for new-item counts and toasts, `role=alert` for errors.
 - **Live regions:** new-item counts announce politely (“2 new replies”). Content updates in place don’t steal focus.

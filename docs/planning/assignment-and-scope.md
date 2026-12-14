@@ -18,12 +18,14 @@ Professor Enke's [lab checklist](../course/lab-checklist.md) applies to all labs
 
 | The lab asks for | How Courseboard covers it |
 | --- | --- |
-| Academic histories | Students can add and edit their own self-reported courses, statuses, and terms, with private-by-default visibility |
+| Academic histories | Students can add, edit, and delete their own self-reported courses, statuses, terms, and private notes, with private-by-default visibility |
 | Academic opinions | Structured reviews, questions, and discussions attached to actual course records |
-| User filtering | Finding people using academic information they're willing to share, without exposing private history |
-| Commenting | Replies under questions, discussions, and reviews |
-| Web hosting | A real browser-accessible deployment: SvelteKit on Render Free, MongoDB on Atlas Free |
-| Different administrative roles | Regular users, course moderators, and platform administrators with server-enforced permissions |
+| User filtering | The People search filters by name, school, course, and status. Course and status match only history entries people chose to show, and school also matches a primary school they haven't hidden, so private history is never exposed |
+| Commenting | Replies under questions, discussions, and reviews, nested one level, with accepted answers, reactions, and `@username` mentions |
+| Web hosting | A real browser-accessible deployment at courseboard.mathewtech.us: SvelteKit on Render Free, MongoDB on Atlas Free, images in Cloudflare R2 |
+| Different administrative roles | Regular users, course moderators, and platform administrators with server-enforced permissions. Moderators lock and remove posts in their assigned courses; administrators also manage invitations, the catalog, moderators, the word filter, suspensions, and the moderation log |
+| WebSockets (Professor Enke) | Socket.IO announces saved posts, replies, reactions, locks, removals, and mentions to other sessions |
+| Markdown (Professor Enke) | Posts and replies render safe Markdown through markdown-it |
 | Database choice and approval | Approved November 4, 2026; the [MongoDB model](../technical/mongodb-model.md) explains why it fits |
 | Demonstration and submission | Professor Enke makes an account from an invitation and uses the production site himself; we discuss it, then I submit as instructed |
 
@@ -33,4 +35,4 @@ I emailed Professor Enke a proposal on November 3, 2026: a web-based academic di
 
 He replied on November 4: "Your lab sounds good!" We'd already discussed it in person. He said the proposal was good, that he **expects WebSockets**, and that **Markdown support is a given**. Neither is written in the handout, but both are requirements for this project.
 
-The scope has narrowed since the proposal: general communities and Experience posts are deferred, and academic history is kept in its own collection instead of embedded (see the [decision register](decision-register.md)). I'll point out those changes when we discuss the lab rather than presenting the original proposal as what was built.
+The scope has narrowed since the proposal: general communities and Experience posts are deferred, reports and removing individual replies are [delegated](../implementation/delegated-work.md), and academic history is kept in its own collection instead of embedded (see the [decision register](decision-register.md)). I'll point out those changes when we discuss the lab rather than presenting the original proposal as what was built.

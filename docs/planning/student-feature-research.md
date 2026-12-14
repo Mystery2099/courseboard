@@ -1,6 +1,6 @@
 # Student Feature Research
 
-**Status:** November 19, 2026, after the mobile reply bar shipped. Covers features and interface conventions
+**Status:** November 19, 2026, after the mobile reply bar shipped. Covers features and interface conventions. What was built since is noted December 13, 2026
 
 Before picking the next features, I wanted to check what students actually use in course discussion tools instead of guessing from Discord habits. I found a survey of Ed Discussion users, a usability study comparing Discord with Ed Discussion, and a study of Discord in university courses. This page summarizes what they found and how it lines up with Courseboard.
 
@@ -71,14 +71,14 @@ These come from Nielsen Norman Group's research-based guidelines, which match wh
 
 **Worth considering within the current scope:**
 
-- Recovering unsent drafts. It's already in the spec and matters most on phones.
-- Showing your own posts, replies, and reviews on your profile, since students wanted to track their contributions.
-- Making an accepted answer easy to reach in long threads.
-- Making replies to your own posts easier to notice, without building a notification inbox.
-- Filtering or sorting reviews by workload and would-take-again.
-- A long-press action menu for replies on phones, with a visible menu button too, since long-press alone is hard to discover.
-- Returning to the same place in a course's post list after reading a thread, which the spec already asks for.
-- Skeleton placeholders for course pages and threads that take more than a second to load.
+- Recovering unsent drafts. It's already in the spec and matters most on phones. *Built.*
+- Showing your own posts, replies, and reviews on your profile, since students wanted to track their contributions. *Built as the profile's Activity page.*
+- Making an accepted answer easy to reach in long threads. *Built as Jump to accepted answer.*
+- Making replies to your own posts easier to notice, without building a notification inbox. *Not built; mentions cover the narrower case.*
+- Filtering or sorting reviews by workload and would-take-again. *Built.*
+- A long-press action menu for replies on phones, with a visible menu button too, since long-press alone is hard to discover. *Built.*
+- Returning to the same place in a course's post list after reading a thread, which the spec already asks for. *Built.*
+- Skeleton placeholders for course pages and threads that take more than a second to load. *Built for post lists; threads measured well under a second on the deployed site.*
 
 The Blueprint handoff's swipe between channels on the space chip already keeps tapping as the main way, which fits the gesture guidance.
 

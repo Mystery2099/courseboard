@@ -24,8 +24,8 @@ Every course belongs to an institution and gets one discussion space with Overvi
 - Up to two images on each question, discussion, and reply: picked, pasted, or dropped, with a required description. They're stored as WebP in a private Cloudflare R2 bucket and served only through the app.
 - Authors can delete their own posts and reviews. A **Deleted post** placeholder keeps the replies, and the post leaves feeds, search, and review statistics. A removed review that its author deletes still counts as their one review.
 - Platform administrators assign course moderators, who can lock and unlock threads and remove posts, with a reason, in their assigned courses. Administrators can also suspend and reinstate members, and see every moderation action in a log where removed posts can be restored.
-- An administrator-managed word filter refuses titles, posts, replies, reviews, usernames, and display names that use a blocked word, naming the word; code and addresses are exempt.
-- WebSocket updates for new posts, reviews, and replies, plus live reactions, mention notices, and thread locking. New activity waits behind a notice while someone is reading earlier content, and the app refreshes after reconnecting.
+- An administrator-managed word filter refuses titles, posts, replies, reviews, image descriptions, usernames, and display names that use a blocked word, naming the word; code and addresses are exempt.
+- WebSocket updates for new posts, reviews, and replies, plus live reactions, mention notices, thread locking, and removals. New activity waits behind a notice while someone is reading earlier content, and the app refreshes after reconnecting.
 
 Signing in resumes the last accessible course, with Explore as the fallback. Followed courses are shortcuts rather than a combined Home feed. Browsing lists use infinite scrolling with a Load more fallback; replies use explicit Load more.
 
@@ -51,7 +51,7 @@ Images on reviews remain planned; content reports and removing replies are [dele
 | Hosting | Render Free | Run the application separately from Atlas and my personal server |
 | Search | MongoDB text indexes and ordinary indexes | Basic text search, exact course-code lookup, and structured filters |
 
-TanStack Virtual is available for growing browsing lists where virtualization helps. It doesn't limit cached data, so we'll bound retained pages separately. TanStack Table is a possible addition for richer admin tables.
+TanStack Virtual, for browsing lists that grow long, and TanStack Table, for richer admin tables, are possible later additions; neither is used yet.
 
 Clerk's Svelte integration is community-maintained. MFA is deferred, and Google login is still undecided.
 
@@ -59,7 +59,7 @@ Clerk's Svelte integration is community-maintained. MFA is deferred, and Google 
 
 Everything lives in one repository and deploys as one application, but with a clear line between client and server. Core reads and writes go through an HTTP API backed by application services and repositories. The server owns business rules, permissions, validation, and database access; the client only handles presentation and interaction. Web pages reuse the same services, and server-rendered pages call them directly instead of making HTTP requests to their own API.
 
-That way a mobile or desktop client could use the same API later, although only the web client is part of the assignment. I don't need a separate backend framework, microservices, or multiple packages for this. Invitations and the course catalog are built this way. See the [architecture](docs/technical/architecture.md).
+That way a mobile or desktop client could use the same API later, although only the web client is part of the assignment. I don't need a separate backend framework, microservices, or multiple packages for this. Every feature is built this way except the word filter, whose admin page uses form actions only. The [architecture](docs/technical/architecture.md) lists every endpoint.
 
 ## Priorities
 
@@ -91,7 +91,7 @@ Run local checks with `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pn
 | [Pioneer style](docs/design/pioneer-style.md) | Colors, type, shapes, and the components restyled for them |
 | [Blueprint handoff](docs/design/blueprint-handoff.md) | Components, layout, interactions, and which artboards are current |
 | [Roadmap and acceptance](docs/implementation/roadmap-and-acceptance.md) | Build order, verification, and what's left before submission |
-| [Setup and access guide](docs/implementation/setup-and-access.md) | Professor access, the accounts on the site, setup, the first administrator, and free-tier limits |
+| [Setup and access guide](docs/implementation/setup-and-access.md) | Professor access, the accounts on the site, setup and environment variables, the first administrator, and free-tier limits |
 | [Verification log](docs/implementation/verification-log.md) | Local and hosted checks, their results, and what still needs verification |
 | [Development notes](docs/implementation/development-notes.md) | Problems that cost real time, what I tried, and what stuck, for the development reflections |
 | [Peer feedback](docs/reviews/peer-feedback.md) | What testers said, my response, and what I changed |
