@@ -153,7 +153,7 @@ export class FieldEncryptionMigration {
 			const email =
 				typeof invitation.email === 'string'
 					? normalizeEmailAddress(invitation.email)
-					: this.cipher.decrypt(invitation.email, context);
+					: this.decryptForRepair(invitation.email, context, invitation._id);
 			const result = await invitations.updateOne(
 				{ _id: invitation._id, email: invitation.email },
 				{
@@ -165,7 +165,20 @@ export class FieldEncryptionMigration {
 			);
 			encryptedCount += result.modifiedCount;
 		}
-		if (encryptedCount > 0) console.log(`Encrypted ${encryptedCount} invitation email addresses.`);
+		if (encryptedCount > 0) {
+			console.log(`Encrypted or hashed ${encryptedCount} invitation email addresses.`);
+		}
+	}
+
+	/** Names the invitation whose email can't be decrypted, so it can be fixed by hand. */
+	private decryptForRepair(email: Binary, context: string, invitationId: ObjectId): string {
+		try {
+			return this.cipher.decrypt(email, context);
+		} catch (cause) {
+			throw new Error(`Invitation ${invitationId.toHexString()} has an unreadable email.`, {
+				cause
+			});
+		}
 	}
 
 	private async dropPlaintextEmailIndex(): Promise<void> {

@@ -36,7 +36,7 @@ Disk encryption only protects against someone holding Atlas's drives. Anyone who
 
 `FieldCipher` derives separate encryption and hashing keys from `FIELD_ENCRYPTION_KEY` with HKDF and gives each value a fresh 96-bit nonce. Binding a value to its document means a ciphertext copied into another document fails to decrypt instead of showing up there. Encrypted values are stored as BSON binary starting with a format version byte, which leaves room for a rotation scheme later, so they can never be confused with a string written before encryption.
 
-At startup, before any note or invitation is read or written, `FieldEncryptionMigration` runs:
+At startup, before any note or invitation email is read or written, `FieldEncryptionMigration` runs:
 
 1. **Key check.** The first key to reach a database stores an encrypted check value in `encryptionKeyChecks` and logs that it did. A database that already holds encrypted values but has lost that record is refused, since its key is unknown. A different key, such as a development key pointed at Atlas, fails to decrypt it, and every note and invitation request then fails instead of writing data that production can't read. `/api/health` answers 503 until the key is verified and the sweep has finished, so Render never promotes a release with the wrong key.
 2. **Plaintext sweep.** Notes and invitation emails still stored as strings, from before this release or restored from an older backup, are encrypted, and each invitation gets its hash. The old plaintext `email` index is dropped.
