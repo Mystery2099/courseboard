@@ -19,20 +19,20 @@
 	} = $props();
 
 	const preferences = getMessageDisplayPreferences();
-	const links = $derived(MarkdownRenderer.toLinks(markdown));
-	const linkPreviews = $derived(LinkPreviewResolver.resolveAll(links));
-	// A bare image, GIF, or video link alone on its line shows only its preview, unless the reader asked
-	// to keep the address.
+	// One parse finds the links and renders the body. A bare image, GIF, or video link alone on its
+	// line shows only its preview, unless the reader asked to keep the address.
 	const rendered = $derived(
-		MarkdownRenderer.render(
-			markdown,
-			topHeadingLevel,
-			mentionedUsernames,
+		MarkdownRenderer.renderWithLinks(markdown, topHeadingLevel, mentionedUsernames, (links) =>
 			preferences.showsMediaLinks
 				? new Set()
-				: LinkPreviewResolver.findReplaceableLinkAddresses(links, linkPreviews)
+				: LinkPreviewResolver.findReplaceableLinkAddresses(
+						links,
+						LinkPreviewResolver.resolveAll(links)
+					)
 		)
 	);
+	const links = $derived(rendered.links);
+	const linkPreviews = $derived(LinkPreviewResolver.resolveAll(links));
 	// A preview that fails to load gives back the addresses it stood in for, unless the body still
 	// shows that address elsewhere as a bare link.
 	const replacedAddressesByMediaUrl = $derived.by(() => {

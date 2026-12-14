@@ -9,6 +9,11 @@ export interface RenderedMarkdown {
 	removedLinkAddresses: string[];
 }
 
+/** Rendered HTML, the links found in the body, and the bare addresses replaced by previews. */
+export interface RenderedMarkdownWithLinks extends RenderedMarkdown {
+	links: MarkdownLink[];
+}
+
 /**
  * Turns user-written Markdown into safe HTML, the same way during server rendering and in the
  * browser. Raw HTML is shown as text, links are limited to web, email, and same-site addresses,
@@ -104,12 +109,52 @@ export class MarkdownRenderer {
 	}
 
 	/**
+	 * Parses `markdown` once, extracts its kept links, hides any standalone bare links chosen by
+	 * `findReplaceableAddresses`, and renders the resulting HTML. Avoids double-parsing when a
+	 * component needs both link previews and rendered HTML.
+	 */
+	static renderWithLinks(
+		markdown: string,
+		topHeadingLevel: 2 | 3,
+		mentionedUsernames: readonly string[],
+		findReplaceableAddresses: (links: MarkdownLink[]) => ReadonlySet<string>
+	): RenderedMarkdownWithLinks {
+		const removedLinkAddresses: string[] = [];
+		const env = {
+			topHeadingLevel,
+			mentionedUsernames: new Set(mentionedUsernames),
+			replaceableLinkAddresses: undefined as ReadonlySet<string> | undefined,
+			removedLinkAddresses
+		};
+		let tokens = MarkdownRenderer.parser.parse(markdown, env);
+		const links = MarkdownRenderer.extractLinks(tokens);
+		const replaceableAddresses = findReplaceableAddresses(links);
+		if (replaceableAddresses.size > 0) {
+			tokens = MarkdownRenderer.hideStandaloneLinks(
+				tokens,
+				replaceableAddresses,
+				removedLinkAddresses
+			);
+		}
+		const html = MarkdownRenderer.parser.renderer.render(
+			tokens,
+			MarkdownRenderer.parser.options,
+			env
+		);
+		return { html, links, removedLinkAddresses };
+	}
+
+	/**
 	 * The links `toHtml` keeps, in reading order. `text` is null for a bare address, whose text is
 	 * the address itself.
 	 */
 	static toLinks(markdown: string): MarkdownLink[] {
+		return MarkdownRenderer.extractLinks(MarkdownRenderer.parser.parse(markdown, {}));
+	}
+
+	private static extractLinks(tokens: Token[]): MarkdownLink[] {
 		const links: MarkdownLink[] = [];
-		for (const blockToken of MarkdownRenderer.parser.parse(markdown, {})) {
+		for (const blockToken of tokens) {
 			const inlineTokens = blockToken.children ?? [];
 			inlineTokens.forEach((token, index) => {
 				if (token.type !== 'link_open') return;
@@ -127,6 +172,25 @@ export class MarkdownRenderer {
 			});
 		}
 		return links;
+	}
+
+	private static hideStandaloneLinks(
+		tokens: Token[],
+		replaceableAddresses: ReadonlySet<string>,
+		removedAddresses: string[]
+	): Token[] {
+		tokens.forEach((blockToken, index) => {
+			// Only top-level paragraphs, so a list item or quote is never left empty.
+			const isParagraphText =
+				tokens[index - 1]?.type === 'paragraph_open' && blockToken.level === 1;
+			if (blockToken.type !== 'inline' || !blockToken.children || !isParagraphText) return;
+			blockToken.children = MarkdownRenderer.withoutStandaloneLinks(
+				blockToken.children,
+				replaceableAddresses,
+				removedAddresses
+			);
+		});
+		return MarkdownRenderer.withoutEmptyParagraphs(tokens);
 	}
 
 	private static createParser(): MarkdownIt {
@@ -182,18 +246,11 @@ export class MarkdownRenderer {
 				ReadonlySet<string> | undefined;
 			const removedAddresses = state.env.removedLinkAddresses as string[] | undefined;
 			if (!replaceableAddresses?.size || !removedAddresses) return;
-			state.tokens.forEach((blockToken, index) => {
-				// Only top-level paragraphs, so a list item or quote is never left empty.
-				const isParagraphText =
-					state.tokens[index - 1]?.type === 'paragraph_open' && blockToken.level === 1;
-				if (blockToken.type !== 'inline' || !blockToken.children || !isParagraphText) return;
-				blockToken.children = MarkdownRenderer.withoutStandaloneLinks(
-					blockToken.children,
-					replaceableAddresses,
-					removedAddresses
-				);
-			});
-			state.tokens = MarkdownRenderer.withoutEmptyParagraphs(state.tokens);
+			state.tokens = MarkdownRenderer.hideStandaloneLinks(
+				state.tokens,
+				replaceableAddresses,
+				removedAddresses
+			);
 		});
 
 		parser.renderer.rules.image = (tokens, index) =>

@@ -60,6 +60,7 @@
 		alt=""
 		width={size}
 		height={size}
+		decoding="async"
 		class={cn('shrink-0 object-cover', SHAPE, className)}
 		style="width: {size}px; height: {size}px;"
 	/>
