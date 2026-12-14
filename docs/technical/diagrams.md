@@ -138,7 +138,7 @@ flowchart TD
     session{"Valid Clerk session?"}
     profile{"Admitted application user<br/>linked by clerkUserId?"}
     suspended{"Suspended?"}
-    onboarded{"Onboarded?<br/>(app pages, posting, replying,<br/>reviewing, and reacting)"}
+    onboarded{"Onboarded?<br/>(app pages and writes such as<br/>posting, replying, and reacting)"}
     permission{"Allowed for this resource?<br/>owner, course moderator, or admin"}
     projection["Query with a narrow projection<br/>that returns only permitted fields"]
     signIn["Redirect to sign-in<br/>or 401"]
