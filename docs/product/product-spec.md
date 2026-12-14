@@ -22,7 +22,7 @@ After sign-in, resume the last accessible course or open Explore. New users star
 
 Discovery defaults to the primary institution but allows other institutions. Admitted users can read, ask, discuss, and reply without following a course or claiming attendance.
 
-Post lists default to **Active** (latest reply or creation), with **Newest** (creation date) and, on Questions, **Unanswered** (no replies yet). Reviews can also be ordered by lowest or highest workload and narrowed to one workload or one would-take-again answer. Replies remain chronological. Thread activity advances only on creation and new replies, not edits, moderation actions, or accepted-answer changes.
+Course channels (Questions, Discussion, Reviews) default to **Active** (latest reply or creation), with **Newest** (creation date) and, on Questions, **Unanswered** (no replies yet). Overview combines all three kinds in **Active** order with no order selector. Reviews can also be ordered by lowest or highest workload and narrowed to one workload or one would-take-again answer. Replies remain chronological. Thread activity advances only on creation and new replies, not edits, moderation actions, or accepted-answer changes.
 
 ## Histories and profiles
 

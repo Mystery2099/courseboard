@@ -27,7 +27,7 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 
 ## Abuse and limits
 
-Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. Invitations already keep strangers out, removing most spam risk. Because the app runs on a single Render instance, an in-memory `FixedWindowRateLimiter` (swept so it stays bounded) handles rate limiting; a restart resets the counts, which only loosens limits briefly. Reports are [delegated](../implementation/delegated-work.md), along with their limit.
+Free hosting makes abuse a practical problem, not just a security one: a flood of uploads could fill the 9.5 GB image quota, and a flood of posts could fill the database. Invitations already keep strangers out, removing most spam risk. Because the app runs on a single Render instance, an in-memory `FixedWindowRateLimiter` (which sweeps expired windows so inactive keys don't accumulate) handles rate limiting; a restart resets the counts, which only loosens limits briefly. Reports are [delegated](../implementation/delegated-work.md), along with their limit.
 
 ### Request and content bounds
 
@@ -47,7 +47,7 @@ Free hosting makes abuse a practical problem, not just a security one: a flood o
 | Creating posts and reviews | 10 / hour per author | `429` with `Retry-After` |
 | Creating replies | 60 / hour per author | `429` with `Retry-After` |
 | Image uploads | 30 / hour per account | `429` with `Retry-After` |
-| Invitation redemptions | 10 / hour per account (failed attempts included) | `429` with `Retry-After` |
+| Invitation redemptions | 10 / hour per account (failed attempts with valid token formats included) | `429` with `Retry-After` |
 | Storing `@username` mentions | 30 / hour per author, including at most 5 / hour to the same person | Extra mentions stay plain text so a queued reply still saves |
 | Live mention notices | 1 / 10 min per author and recipient pair | Suppresses extra notices only |
 | Search (page and API) | 120 / minute per account | `429 too-many-requests` |

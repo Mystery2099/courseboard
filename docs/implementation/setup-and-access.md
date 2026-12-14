@@ -94,8 +94,9 @@ The fictional accounts, histories, and posts in the shared Atlas database were a
 
 ```sh
 podman run -d --name cb-mongo-test -p 127.0.0.1:27017:27017 mongo:8.0 --replSet review-test
-podman exec cb-mongo-test mongosh --quiet --eval "rs.initiate({_id:'review-test', members:[{_id:0, host:'127.0.0.1:27017'}]})"
-TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true" pnpm exec vitest run --project server
+until podman exec cb-mongo-test mongosh --quiet --eval "db.adminCommand('ping').ok" >/dev/null 2>&1; do sleep 0.5; done \
+  && podman exec cb-mongo-test mongosh --quiet --eval "rs.initiate({_id:'review-test', members:[{_id:0, host:'127.0.0.1:27017'}]})" \
+  && TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true" pnpm exec vitest run --project server
 ```
 
 ### Production
@@ -110,7 +111,7 @@ TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnec
 
 ## Free-tier limits
 
-Everything runs on free plans. Cloudflare R2 requires a payment method on file (kept inside the free tier by the 9.5 GB cap); whether Render, Atlas, or Clerk has asked for a card is still [unverified](verification-log.md#not-verified-yet).
+Everything runs on free plans. Cloudflare R2 requires a payment method on file (the 9.5 GB cap keeps storage inside the free storage allowance; reads and writes have separate monthly allowances and bill past them); whether Render, Atlas, or Clerk has asked for a card is still [unverified](verification-log.md#not-verified-yet).
 
 - **Render Free:** sleeps after about 15 minutes idle, with a cold start of up to a minute; 750 instance hours a month, enough for one service.
 - **MongoDB Atlas Free (M0):** 512 MB of storage and shared resources.
