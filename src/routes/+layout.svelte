@@ -17,7 +17,9 @@
 	// and another locale's Clerk screens show in English until its dictionary arrives.
 	let clerkLocalization = $state<ClerkLocalization | undefined>(undefined);
 	if (browser) {
-		void loadClerkLocalization(getLocale()).then((loaded) => (clerkLocalization = loaded));
+		void loadClerkLocalization(getLocale())
+			.then((loaded) => (clerkLocalization = loaded))
+			.catch((cause) => console.warn('Could not load Clerk localization:', cause));
 	}
 
 	// One client per browser session; SSR gets a fresh client per request. Sends fail at once while

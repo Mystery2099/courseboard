@@ -170,10 +170,6 @@ export class PostRepository {
 		);
 	}
 
-	async isVisible(postId: ObjectId): Promise<boolean> {
-		return this.matchesOne({ _id: postId, ...VISIBLE_POST_FILTER });
-	}
-
 	/** True for a visible post and for the placeholder of a deleted one. */
 	async isReadable(postId: ObjectId): Promise<boolean> {
 		return this.matchesOne({ _id: postId, ...READABLE_POST_FILTER });

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ClassValue } from 'svelte/elements';
 	import { MarkdownRenderer } from '#lib/markdown/MarkdownRenderer.ts';
-	import { LinkPreviewResolver } from '#lib/markdown/LinkPreviewResolver.ts';
+	import { LinkPreviewResolver, type LinkPreview } from '#lib/markdown/LinkPreviewResolver.ts';
 	import { getMessageDisplayPreferences } from '#lib/client/content/MessageDisplayPreferences.ts';
 	import LinkPreviewCard from './LinkPreviewCard.svelte';
 
@@ -21,18 +21,23 @@
 	const preferences = getMessageDisplayPreferences();
 	// One parse finds the links and renders the body. A bare image, GIF, or video link alone on its
 	// line shows only its preview, unless the reader asked to keep the address.
-	const rendered = $derived(
-		MarkdownRenderer.renderWithLinks(markdown, topHeadingLevel, mentionedUsernames, (links) =>
-			preferences.showsMediaLinks
-				? new Set()
-				: LinkPreviewResolver.findReplaceableLinkAddresses(
-						links,
-						LinkPreviewResolver.resolveAll(links)
-					)
-		)
-	);
+	const rendered = $derived.by(() => {
+		let linkPreviews: LinkPreview[] = [];
+		const body = MarkdownRenderer.renderWithLinks(
+			markdown,
+			topHeadingLevel,
+			mentionedUsernames,
+			(links) => {
+				linkPreviews = LinkPreviewResolver.resolveAll(links);
+				return preferences.showsMediaLinks
+					? new Set()
+					: LinkPreviewResolver.findReplaceableLinkAddresses(links, linkPreviews);
+			}
+		);
+		return { ...body, linkPreviews };
+	});
 	const links = $derived(rendered.links);
-	const linkPreviews = $derived(LinkPreviewResolver.resolveAll(links));
+	const linkPreviews = $derived(rendered.linkPreviews);
 	// A preview that fails to load gives back the addresses it stood in for, unless the body still
 	// shows that address elsewhere as a bare link.
 	const replacedAddressesByMediaUrl = $derived.by(() => {

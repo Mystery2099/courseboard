@@ -61,13 +61,15 @@ export class SearchService {
 		await DatabaseIndexInitializer.ensureIndexes();
 
 		const institutionId = SearchService.resolveRequestedInstitutionId(requestedQuery, user);
-		// Course search and an empty Everything preview use the school's courses only to check a
-		// selected course.
+		// Posts and People filter by the school's courses and offer them as options, and Everything
+		// searches posts. Course search and an empty preview need them only to check a chosen course.
+		const { scope: requestedScope, q, courseId } = requestedQuery;
+		const usesInstitutionCourses =
+			requestedScope === 'posts' ||
+			requestedScope === 'people' ||
+			(requestedScope === 'everything' && Boolean(q));
 		const needsInstitutionCourses =
-			institutionId !== null &&
-			(Boolean(requestedQuery.courseId) ||
-				(requestedQuery.scope !== 'courses' &&
-					(requestedQuery.scope !== 'everything' || Boolean(requestedQuery.q))));
+			institutionId !== null && (usesInstitutionCourses || Boolean(courseId));
 		const [institution, loadedInstitutionCourses] = await Promise.all([
 			institutionId ? this.institutions.findById(institutionId) : null,
 			needsInstitutionCourses

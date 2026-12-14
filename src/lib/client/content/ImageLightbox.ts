@@ -8,29 +8,21 @@ export const LIGHTBOX_IMAGE_LINK_CLASS = 'lightbox-image-link';
 const DOWNLOAD_ICON_PATH =
 	'M20.5 14.3 17.1 18V10h-2.2v7.9l-3.4-3.6L10 16l6 6.1 6-6.1ZM23 23H9v2h14Z';
 
-interface LoadedLightboxModules {
-	PhotoSwipeLightbox: typeof PhotoSwipeLightbox;
-	photoSwipeModule: typeof import('photoswipe');
-}
+let lightboxModulePromise: Promise<typeof PhotoSwipeLightbox> | null = null;
 
-let lightboxModulesPromise: Promise<LoadedLightboxModules> | null = null;
-
-function loadLightboxModules(): Promise<LoadedLightboxModules> {
-	lightboxModulesPromise ??= Promise.all([
+/** The lightbox wrapper and styles; the viewer itself loads only when an image is opened. */
+function loadLightboxModule(): Promise<typeof PhotoSwipeLightbox> {
+	lightboxModulePromise ??= Promise.all([
 		import('photoswipe/lightbox'),
-		import('photoswipe'),
 		import('photoswipe/style.css'),
 		import('./ImageLightbox.css')
 	])
-		.then(([lightboxModule, photoSwipeModule]) => ({
-			PhotoSwipeLightbox: lightboxModule.default,
-			photoSwipeModule
-		}))
+		.then(([lightboxModule]) => lightboxModule.default)
 		.catch((cause) => {
-			lightboxModulesPromise = null;
+			lightboxModulePromise = null;
 			throw cause;
 		});
-	return lightboxModulesPromise;
+	return lightboxModulePromise;
 }
 
 function downloadFileNameFor(imageAddress: string): string {
@@ -78,13 +70,13 @@ export function imageLightbox(onOpenChange: (isOpen: boolean) => void): Attachme
 		let isDestroyed = false;
 		let lightbox: PhotoSwipeLightbox | null = null;
 
-		const ready = loadLightboxModules()
-			.then(({ PhotoSwipeLightbox: PhotoSwipeLightboxClass, photoSwipeModule }) => {
+		const ready = loadLightboxModule()
+			.then((PhotoSwipeLightboxClass) => {
 				if (isDestroyed) return null;
 				const instance = new PhotoSwipeLightboxClass({
 					gallery,
 					children: `a.${LIGHTBOX_IMAGE_LINK_CLASS}`,
-					pswpModule: () => Promise.resolve(photoSwipeModule),
+					pswpModule: () => import('photoswipe'),
 					showHideAnimationType: 'fade',
 					closeTitle: m.common_close(),
 					zoomTitle: m.image_lightbox_zoom(),
