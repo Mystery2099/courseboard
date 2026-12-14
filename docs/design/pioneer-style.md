@@ -35,7 +35,7 @@ Roles keep their names in [`layout.css`](../../src/routes/layout.css), so compon
 
 Error and warning are unchanged from Blueprint. Dark values follow the system setting (`prefers-color-scheme`); there's no theme switch in the app.
 
-Hover and press mix the content color over the control's background at 14% and 24%, stronger than Material's 8% so hover reads clearly. Outlined and text controls tint with their own text color at 10% and 14%, so that text keeps 4.5:1.
+Hover and press mix a tint over the control's background at 14% and 24%, stronger than Material's 8% so hover reads clearly. The tint is the content color, except on filled and destructive buttons, which use `on-surface`. Outlined and text controls tint with their own text color at 10% and 14%, so that text keeps 4.5:1.
 
 **Gold is rationed.** It marks the current space on the rail (tile and pill), the rail's focus ring, and the accepted answer's star. It never sits on white as a surface or text color, since gold on white is only 1.5:1. Light blue is 4.0:1 on white, so it's used for the tab underline and other non-text parts, never small text.
 

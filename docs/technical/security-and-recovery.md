@@ -61,8 +61,8 @@ Image bytes aren't in the backup, so a restore can leave R2 out of step with it:
 
 To restore into the same cluster, or a new one if Atlas is unavailable:
 
-1. Stop everything that uses this database: suspend the Render service and its PR previews in the dashboard, stop any local `pnpm dev`, and don't push or open pull requests until step 6, since a new preview would be another writer. Confirm the bucket belongs to this database alone, since later steps delete objects.
-2. Name the archive, its database, and the target explicitly. `DB` must match `MONGODB_DATABASE_NAME` on Render, and the host list must name the cluster I mean. A usable counts file lists `posts`; without one, follow the note after step 6:
+1. Stop everything that uses this database: suspend the Render service and its PR previews in the dashboard, stop any local `pnpm dev`, and don't push or open pull requests until step 7, since a new preview would be another writer. Confirm the bucket belongs to this database alone, since later steps delete objects.
+2. Name the archive, its database, and the target explicitly. `DB` must match `MONGODB_DATABASE_NAME` on Render, and the host list must name the cluster I mean. A usable counts file lists `posts`; without one, follow the note after step 7:
 
    ```sh
    BACKUP=backup-academic_platform-YYYY-MM-DDTHHMMSSZ
@@ -103,11 +103,10 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
    db.imageStorageUsage.updateOne({ _id: 'r2' }, { $set: { usedBytes: total?.bytes ?? 0 } }, { upsert: true });
    ```
 
-6. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
+6. A restore also brings back any account deleted since the backup: its Clerk identity is gone, but its profile, visible history, and notes would be readable again. Before resuming, mark every active account for the deletion sweep in the same `mongosh` session: `db.users.updateMany({ status: 'active' }, { $set: { deletionRequestedAt: new Date(0) } })`. The sweep runs when the service starts and every hour after, 50 accounts at a time. It asks Clerk about each one, finishes the deletion of any whose identity is gone, and clears the mark from the rest; if Clerk can't be reached, it leaves the mark for the next run. This step hasn't been run yet.
+7. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
 
 An archive made before these steps, such as `backup-2026-11-08.gz`, has no counts file, and one whose counts file is empty or lacks `posts` can't be trusted either. Its restore can't be checked, so I set `ARCHIVE` to its file name instead of using `BACKUP`, and `DB` by hand as usual. I'll still restore it with steps 1 to 3, replacing each `diff` with reading `count_documents` and checking that the restore succeeded and the counts look plausible, and delete unpublished records as in step 4, but skip deleting anything from R2 in step 5 and only rebuild the counter. Objects left without a record then use space the counter doesn't see; I'll remove them by hand once the restored posts look right.
-
-A restore also brings back any account deleted since the backup. Its Clerk identity is gone, so nobody can sign in as it, but its profile, history, and notes are back, so I'll delete those records by hand.
 
 The app recreates its indexes on startup.
 

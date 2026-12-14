@@ -138,12 +138,12 @@ flowchart TD
     session{"Valid Clerk session?"}
     profile{"Admitted application user<br/>linked by clerkUserId?"}
     suspended{"Suspended?"}
-    onboarded{"Onboarded?<br/>(pages and writes)"}
+    onboarded{"Onboarded?<br/>(app pages and content writes)"}
     permission{"Allowed for this resource?<br/>owner, course moderator, or admin"}
     projection["Query with a narrow projection<br/>that returns only permitted fields"]
     signIn["Redirect to sign-in<br/>or 401"]
     invite["Sign-in page asks for the invitation link<br/>or 403"]
-    onboarding["Redirect to onboarding<br/>or 403"]
+    onboarding["Redirect to onboarding<br/>or 409 onboarding-required"]
     denied["403 or no-permission state"]
 
     request --> session
@@ -238,8 +238,8 @@ stateDiagram-v2
     Deleted --> [*]
 
     note left of Published
-        The author can edit; the post
-        shows an edited timestamp.
+        The author can edit a review, which
+        then shows an edited timestamp.
     end note
     note left of Removed
         Reason logged. Hidden from readers, search, statistics,

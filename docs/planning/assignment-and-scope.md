@@ -20,7 +20,7 @@ Professor Enke's [lab checklist](../course/lab-checklist.md) applies to all labs
 | --- | --- |
 | Academic histories | Students can add, edit, and delete their own self-reported courses, statuses, terms, and private notes, with private-by-default visibility |
 | Academic opinions | Structured reviews, questions, and discussions attached to actual course records |
-| User filtering | The People search filters by name, school, course, and status, using only entries people chose to show, without exposing private history |
+| User filtering | The People search filters by name, school, course, and status. Course and status match only history entries people chose to show, and school also matches a primary school they haven't hidden, so private history is never exposed |
 | Commenting | Replies under questions, discussions, and reviews, nested one level, with accepted answers, reactions, and `@username` mentions |
 | Web hosting | A real browser-accessible deployment at courseboard.mathewtech.us: SvelteKit on Render Free, MongoDB on Atlas Free, images in Cloudflare R2 |
 | Different administrative roles | Regular users, course moderators, and platform administrators with server-enforced permissions. Moderators lock and remove posts in their assigned courses; administrators also manage invitations, the catalog, moderators, the word filter, suspensions, and the moderation log |
