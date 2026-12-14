@@ -23,7 +23,6 @@
 		"i18n:check": "inlang check --project ./project.inlang",
 		"i18n:translate": "tsx scripts/i18n/MessageTranslator.ts",
 		"db:migrate:remove-course-spaces": "tsx --env-file-if-exists=.env scripts/migrations/CourseSpaceRemovalMigration.ts",
-		"db:migrate:encrypt-fields": "tsx --env-file-if-exists=.env scripts/migrations/FieldEncryptionMigration.ts",
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "pnpm run test:unit --run && pnpm run test:e2e",

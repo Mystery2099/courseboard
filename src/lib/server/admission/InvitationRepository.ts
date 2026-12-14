@@ -1,5 +1,6 @@
 import { ObjectId, type ClientSession, type Collection } from 'mongodb';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import type { FieldCipher } from '#lib/server/security/FieldCipher.ts';
 import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import {
 	INVITATIONS_COLLECTION_NAME,
@@ -7,13 +8,17 @@ import {
 	type InvitationDocument
 } from './Invitation.ts';
 
-export type InvitationSummary = Pick<
+type StoredInvitationSummary = Pick<
 	InvitationDocument,
 	'_id' | 'email' | 'createdAt' | 'expiresAt' | 'revokedAt' | 'redeemedAt'
 >;
 
+export type InvitationSummary = Omit<StoredInvitationSummary, 'email'> & { email: string };
+
 /** A new invitation, with its email address in plaintext. */
-export type NewInvitation = Omit<InvitationDocument, '_id' | 'emailHash'>;
+export type NewInvitation = Omit<InvitationDocument, '_id' | 'email' | 'emailHash'> & {
+	email: string;
+};
 
 /** Email addresses are passed in and returned as plaintext; the stored form never leaves here. */
 export class InvitationRepository {
@@ -41,17 +46,20 @@ export class InvitationRepository {
 
 	/** Deletes every invitation to the email address of a deleted account's admitting invitation. */
 	async deleteAllForEmailOf(invitationId: ObjectId, session: ClientSession): Promise<void> {
+		// Waiting for the migration gives every invitation its hash first.
+		await fieldCipherProvider.getCipher();
 		const admitting = await this.collection().findOne(
 			{ _id: invitationId },
 			{ projection: { _id: 0, emailHash: 1 }, session }
 		);
-		if (!admitting) return;
+		// A filter on a missing hash would match every invitation without one.
+		if (!admitting?.emailHash) return;
 		await this.collection().deleteMany({ emailHash: admitting.emailHash }, { session });
 	}
 
 	async insert(invitation: NewInvitation): Promise<void> {
 		const invitationId = new ObjectId();
-		const cipher = fieldCipherProvider.getCipher();
+		const cipher = await fieldCipherProvider.getCipher();
 		await this.collection().insertOne({
 			...invitation,
 			_id: invitationId,
@@ -65,19 +73,21 @@ export class InvitationRepository {
 	 * seven days, so this set stays small; `limit` is a safety ceiling, not a page size.
 	 */
 	async findPending(now: Date, limit: number): Promise<InvitationSummary[]> {
+		const cipher = await fieldCipherProvider.getCipher();
 		const invitations = await this.collection()
-			.find(
+			.find<StoredInvitationSummary>(
 				{ redeemedAt: null, revokedAt: null, expiresAt: { $gt: now } },
 				{ projection: InvitationRepository.SUMMARY_PROJECTION, sort: { createdAt: -1 }, limit }
 			)
 			.toArray();
-		return invitations.map(InvitationRepository.decryptEmail);
+		return invitations.map((invitation) => InvitationRepository.decryptEmail(invitation, cipher));
 	}
 
 	/** The most recent invitations that were redeemed, revoked, or have expired. */
 	async findRecentClosed(now: Date, limit: number): Promise<InvitationSummary[]> {
+		const cipher = await fieldCipherProvider.getCipher();
 		const invitations = await this.collection()
-			.find(
+			.find<StoredInvitationSummary>(
 				{
 					$or: [
 						{ redeemedAt: { $ne: null } },
@@ -88,7 +98,7 @@ export class InvitationRepository {
 				{ projection: InvitationRepository.SUMMARY_PROJECTION, sort: { createdAt: -1 }, limit }
 			)
 			.toArray();
-		return invitations.map(InvitationRepository.decryptEmail);
+		return invitations.map((invitation) => InvitationRepository.decryptEmail(invitation, cipher));
 	}
 
 	async findByTokenHash(
@@ -113,7 +123,7 @@ export class InvitationRepository {
 		now: Date,
 		session: ClientSession
 	): Promise<Pick<InvitationDocument, '_id'> | null> {
-		const cipher = fieldCipherProvider.getCipher();
+		const cipher = await fieldCipherProvider.getCipher();
 		return this.collection().findOneAndUpdate(
 			{
 				tokenHash,
@@ -136,10 +146,14 @@ export class InvitationRepository {
 		return result.modifiedCount === 1;
 	}
 
-	private static decryptEmail(invitation: InvitationSummary): InvitationSummary {
-		const email = fieldCipherProvider
-			.getCipher()
-			.decrypt(invitation.email, invitationEmailEncryptionContext(invitation._id));
+	private static decryptEmail(
+		invitation: StoredInvitationSummary,
+		cipher: FieldCipher
+	): InvitationSummary {
+		const email = cipher.decrypt(
+			invitation.email,
+			invitationEmailEncryptionContext(invitation._id)
+		);
 		return { ...invitation, email };
 	}
 }

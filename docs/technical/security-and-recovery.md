@@ -34,7 +34,14 @@ Disk encryption only protects against someone holding Atlas's drives. Anyone who
 | `academicHistories.privateNote` | Students expect it to stay private from everyone, administrators included | AES-256-GCM, bound to its entry's id |
 | `invitations.email` | The address of someone who may never join | AES-256-GCM, bound to its invitation's id, plus `emailHash`, an HMAC-SHA256 of the normalized address. Redemption and account deletion match on the hash |
 
-`FieldCipher` derives separate encryption and hashing keys from `FIELD_ENCRYPTION_KEY` with HKDF and gives each value a fresh 96-bit nonce. Binding a value to its document means a ciphertext copied into another document fails to decrypt instead of showing up there. Stored values start with `enc:v1:`, which leaves room for rotating the key later; a value without the prefix was written before encryption and is returned as it is until `pnpm db:migrate:encrypt-fields` encrypts it.
+`FieldCipher` derives separate encryption and hashing keys from `FIELD_ENCRYPTION_KEY` with HKDF and gives each value a fresh 96-bit nonce. Binding a value to its document means a ciphertext copied into another document fails to decrypt instead of showing up there. Encrypted values are stored as BSON binary starting with a format version byte, which leaves room for rotating the key later, so they can never be confused with a string written before encryption.
+
+At startup, before any note or invitation is read or written, `FieldEncryptionMigration` runs:
+
+1. **Key check.** The first key to reach a database stores an encrypted check value in `encryptionKeyChecks`. A different key, such as a development key pointed at Atlas, fails to decrypt it, and every note and invitation request then fails instead of writing data that production can't read.
+2. **Plaintext sweep.** Notes and invitation emails still stored as strings, from before this release or restored from an older backup, are encrypted, and each invitation gets its hash. The old plaintext `email` index is dropped.
+
+Both steps are safe to repeat, so a restore needs no extra step.
 
 The rest stays readable to the database: posts, replies, and reviews are shared with other members anyway and need text search; usernames, display names, and history status need queries and sorting; moderation records need to be read by administrators. Composer drafts and unconfirmed replies stay in the browser's `localStorage` as before, scoped to the signed-in account.
 
@@ -158,7 +165,7 @@ The app recreates its indexes on startup.
 
 | Situation | Response |
 | --- | --- |
-| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch. Don't roll back past the December 6 release that removed spaces: older code expects `spaceId` fields that no longer exist, so going back that far also needs the backup taken before the cutover, and anything written since is lost. Keep the service and its previews suspended until that older release is deployed, so the current code can't write to the restored data first ([data model simplification](data-model-simplification.md)). Releases before field encryption can't read encrypted notes or match encrypted invitations, so don't roll back past it either |
+| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch. Don't roll back past the December 6 release that removed spaces: older code expects `spaceId` fields that no longer exist, so going back that far also needs the backup taken before the cutover, and anything written since is lost. Keep the service and its previews suspended until that older release is deployed, so the current code can't write to the restored data first ([data model simplification](data-model-simplification.md)). Releases before field encryption can't read encrypted notes or match encrypted invitations, so don't roll back past it either. A preview built from an older branch writes plaintext, which the next start of the current release encrypts |
 | Data is deleted or corrupted | Restore the latest backup; anything after it is lost, which is acceptable for an assignment with fictional data |
 | Atlas pauses the idle free cluster | Resume it from the Atlas dashboard |
 | A secret leaks | Rotate the Clerk keys, MongoDB password, or R2 token, update Render and `.env`, and redeploy. A leaked field encryption key also needs its data re-encrypted ([field encryption](#field-encryption)) |

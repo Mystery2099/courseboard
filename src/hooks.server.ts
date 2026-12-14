@@ -12,9 +12,10 @@ import { imageService } from '#lib/server/media/ImageService.ts';
 import { accountDeletionService } from '#lib/server/users/AccountDeletionService.ts';
 
 export const init: ServerInit = () => {
-	// A missing or placeholder key stops startup, so Render keeps the previous release running.
-	fieldCipherProvider.getCipher();
+	// A placeholder key stops startup, so Render keeps the previous release running.
+	fieldCipherProvider.createCipher();
 	mongoClientProvider.initialize();
+	fieldCipherProvider.prepareInBackground();
 	DatabaseIndexInitializer.ensureIndexesInBackground();
 	RealtimeGateway.registerIfAttached();
 	imageService.startSweeping();

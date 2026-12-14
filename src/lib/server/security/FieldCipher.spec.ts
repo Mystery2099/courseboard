@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { Binary } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { FieldCipher } from './FieldCipher.ts';
 
@@ -8,26 +9,27 @@ describe('FieldCipher', () => {
 	it('round-trips a value without storing it readably', () => {
 		const stored = cipher.encrypt('Ask about the lab rubric 👩‍💻', 'notes:1');
 
-		expect(stored).not.toContain('rubric');
-		expect(stored).not.toBe(cipher.encrypt('Ask about the lab rubric 👩‍💻', 'notes:1'));
+		expect(Buffer.from(stored.buffer).toString('utf8')).not.toContain('rubric');
+		expect(stored.buffer).not.toEqual(
+			cipher.encrypt('Ask about the lab rubric 👩‍💻', 'notes:1').buffer
+		);
 		expect(cipher.decrypt(stored, 'notes:1')).toBe('Ask about the lab rubric 👩‍💻');
 	});
 
 	it('refuses a value moved to another context, altered, or encrypted under another key', () => {
 		const stored = cipher.encrypt('private', 'notes:1');
-		const payload = Buffer.from(stored.slice(FieldCipher.CIPHERTEXT_PREFIX.length), 'base64');
+		const payload = Buffer.from(stored.buffer);
 		payload[payload.length - 1] ^= 1;
-		const altered = FieldCipher.CIPHERTEXT_PREFIX + payload.toString('base64');
 		const otherCipher = new FieldCipher(randomBytes(FieldCipher.MASTER_KEY_BYTES));
 
 		expect(() => cipher.decrypt(stored, 'notes:2')).toThrow();
-		expect(() => cipher.decrypt(altered, 'notes:1')).toThrow();
+		expect(() => cipher.decrypt(new Binary(payload), 'notes:1')).toThrow();
 		expect(() => otherCipher.decrypt(stored, 'notes:1')).toThrow();
 	});
 
-	it('returns values stored before encryption unchanged', () => {
-		expect(cipher.decrypt('Written before encryption', 'notes:1')).toBe(
-			'Written before encryption'
+	it('returns strings stored before encryption unchanged', () => {
+		expect(cipher.decrypt('enc:v1: written before encryption', 'notes:1')).toBe(
+			'enc:v1: written before encryption'
 		);
 	});
 

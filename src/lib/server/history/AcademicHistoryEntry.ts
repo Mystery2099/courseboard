@@ -5,6 +5,7 @@ import type {
 	HistoryVisibility
 } from '#lib/contracts/AcademicHistoryContract.ts';
 import type { ReviewParticipationStatus } from '#lib/contracts/ReviewContract.ts';
+import type { EncryptedField } from '#lib/server/security/FieldCipher.ts';
 
 export const ACADEMIC_HISTORIES_COLLECTION_NAME = 'academicHistories';
 
@@ -25,19 +26,20 @@ export interface AcademicHistoryEntryDocument {
 	/** Null only while Planning. */
 	term: AcademicTerm | null;
 	visibility: HistoryVisibility;
-	/**
-	 * Returned only to the owner; never part of any other projection. Stored encrypted, so only the
-	 * repository sees the stored form.
-	 */
-	privateNote: string;
+	/** Returned only to the owner; never part of any other projection. */
+	privateNote: EncryptedField;
 	createdAt: Date;
 	updatedAt: Date;
 }
 
+/** What the repository takes and returns: the note in plaintext. */
 export type HistoryEntryChanges = Pick<
 	AcademicHistoryEntryDocument,
-	'status' | 'term' | 'visibility' | 'privateNote'
->;
+	'status' | 'term' | 'visibility'
+> & { privateNote: string };
+
+export type NewAcademicHistoryEntry = Omit<AcademicHistoryEntryDocument, 'privateNote'> &
+	HistoryEntryChanges;
 
 export interface HistoryEntryCourse {
 	courseId: ObjectId;

@@ -1,4 +1,5 @@
 import type { ObjectId } from 'mongodb';
+import type { EncryptedField } from '#lib/server/security/FieldCipher.ts';
 
 export const INVITATIONS_COLLECTION_NAME = 'invitations';
 
@@ -15,10 +16,13 @@ export function invitationEmailEncryptionContext(invitationId: ObjectId): string
  */
 export interface InvitationDocument {
 	_id: ObjectId;
-	/** Lowercased and trimmed, then encrypted; only the repository sees the stored form. */
-	email: string;
-	/** Keyed hash of the normalized email, matched against the redeemer's verified Clerk addresses. */
-	emailHash: string;
+	/** Lowercased and trimmed, then encrypted; the repository returns it in plaintext. */
+	email: EncryptedField;
+	/**
+	 * Keyed hash of the normalized email, matched against the redeemer's verified Clerk addresses.
+	 * Missing only on an invitation stored before encryption that the startup migration hasn't reached.
+	 */
+	emailHash?: string;
 	tokenHash: string;
 	createdByUserId: ObjectId;
 	createdAt: Date;

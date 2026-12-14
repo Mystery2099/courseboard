@@ -45,7 +45,7 @@ it.skipIf(!testMongoDbUri)(
 		vi.spyOn(mongoClientProvider, 'getDatabase').mockReturnValue(database);
 		vi.spyOn(mongoClientProvider, 'startSession').mockImplementation(() => client.startSession());
 		const cipher = new FieldCipher(randomBytes(FieldCipher.MASTER_KEY_BYTES));
-		vi.spyOn(fieldCipherProvider, 'getCipher').mockReturnValue(cipher);
+		vi.spyOn(fieldCipherProvider, 'getCipher').mockResolvedValue(cipher);
 		try {
 			await client.connect();
 			await DatabaseIndexInitializer.ensureIndexes();

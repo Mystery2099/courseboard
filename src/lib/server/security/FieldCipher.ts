@@ -6,6 +6,10 @@ import {
 	randomBytes,
 	timingSafeEqual
 } from 'node:crypto';
+import { Binary } from 'mongodb';
+
+/** A stored encrypted field: BSON binary once encrypted, a string while it predates encryption. */
+export type EncryptedField = Binary | string;
 
 /**
  * Encrypts individual database fields with AES-256-GCM so a database read, backup, or export
@@ -15,7 +19,7 @@ import {
  */
 export class FieldCipher {
 	static readonly MASTER_KEY_BYTES = 32;
-	static readonly CIPHERTEXT_PREFIX = 'enc:v1:';
+	private static readonly FORMAT_VERSION = 1;
 	private static readonly ALGORITHM = 'aes-256-gcm';
 	private static readonly NONCE_BYTES = 12;
 	private static readonly AUTHENTICATION_TAG_BYTES = 16;
@@ -34,47 +38,47 @@ export class FieldCipher {
 		this.lookupKey = FieldCipher.deriveKey(masterKey, 'courseboard lookup hash');
 	}
 
-	encrypt(plaintext: string, context: string): string {
+	/** Stored as one version byte, the nonce, the ciphertext, and the authentication tag. */
+	encrypt(plaintext: string, context: string): Binary {
 		const nonce = randomBytes(FieldCipher.NONCE_BYTES);
 		const cipher = createCipheriv(FieldCipher.ALGORITHM, this.encryptionKey, nonce, {
 			authTagLength: FieldCipher.AUTHENTICATION_TAG_BYTES
 		});
 		cipher.setAAD(Buffer.from(context, 'utf8'));
 		const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-		const payload = Buffer.concat([nonce, ciphertext, cipher.getAuthTag()]);
-		return FieldCipher.CIPHERTEXT_PREFIX + payload.toString('base64');
+		return new Binary(
+			Buffer.concat([Buffer.of(FieldCipher.FORMAT_VERSION), nonce, ciphertext, cipher.getAuthTag()])
+		);
 	}
 
 	/**
-	 * Returns a value stored before encryption existed unchanged, so a release can ship before its
-	 * migration runs. Throws when an encrypted value was altered or belongs to another context.
+	 * Returns a string written before encryption unchanged; the startup migration encrypts those.
+	 * Throws when an encrypted value was altered, belongs to another context, or used another key.
 	 */
-	decrypt(storedValue: string, context: string): string {
-		if (!FieldCipher.isEncrypted(storedValue)) return storedValue;
-		const payload = Buffer.from(storedValue.slice(FieldCipher.CIPHERTEXT_PREFIX.length), 'base64');
+	decrypt(storedValue: EncryptedField, context: string): string {
+		if (typeof storedValue === 'string') return storedValue;
+		const payload = Buffer.from(storedValue.buffer);
+		const nonceEnd = 1 + FieldCipher.NONCE_BYTES;
 		const ciphertextEnd = payload.length - FieldCipher.AUTHENTICATION_TAG_BYTES;
-		if (ciphertextEnd < FieldCipher.NONCE_BYTES)
-			throw new Error('The encrypted field is truncated.');
+		if (payload[0] !== FieldCipher.FORMAT_VERSION || ciphertextEnd < nonceEnd) {
+			throw new Error('The encrypted field has an unknown format.');
+		}
 		const decipher = createDecipheriv(
 			FieldCipher.ALGORITHM,
 			this.encryptionKey,
-			payload.subarray(0, FieldCipher.NONCE_BYTES),
+			payload.subarray(1, nonceEnd),
 			{ authTagLength: FieldCipher.AUTHENTICATION_TAG_BYTES }
 		);
 		decipher.setAAD(Buffer.from(context, 'utf8'));
 		decipher.setAuthTag(payload.subarray(ciphertextEnd));
 		return Buffer.concat([
-			decipher.update(payload.subarray(FieldCipher.NONCE_BYTES, ciphertextEnd)),
+			decipher.update(payload.subarray(nonceEnd, ciphertextEnd)),
 			decipher.final()
 		]).toString('utf8');
 	}
 
 	computeLookupHash(value: string): string {
 		return createHmac('sha256', this.lookupKey).update(value, 'utf8').digest('hex');
-	}
-
-	static isEncrypted(storedValue: string): boolean {
-		return storedValue.startsWith(FieldCipher.CIPHERTEXT_PREFIX);
 	}
 
 	private static deriveKey(masterKey: Buffer, purpose: string): Buffer {

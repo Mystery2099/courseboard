@@ -15,6 +15,7 @@ import { imageService } from '#lib/server/media/ImageService.ts';
 import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { invitationEmailEncryptionContext } from '#lib/server/admission/Invitation.ts';
 import { FieldCipher } from '#lib/server/security/FieldCipher.ts';
 import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import { accountDeletionService } from './AccountDeletionService.ts';
@@ -88,9 +89,10 @@ it.skipIf(!testMongoDbUri)(
 				}))
 			);
 			const cipher = new FieldCipher(randomBytes(FieldCipher.MASTER_KEY_BYTES));
-			vi.spyOn(fieldCipherProvider, 'getCipher').mockReturnValue(cipher);
-			const invitation = (email: string, tokenCharacter: string) => ({
-				email,
+			vi.spyOn(fieldCipherProvider, 'getCipher').mockResolvedValue(cipher);
+			const invitation = (email: string, tokenCharacter: string, _id = new ObjectId()) => ({
+				_id,
+				email: cipher.encrypt(email, invitationEmailEncryptionContext(_id)),
 				emailHash: cipher.computeLookupHash(email),
 				tokenHash: tokenCharacter.repeat(64),
 				createdByUserId: new ObjectId(administrator.id),
@@ -100,15 +102,17 @@ it.skipIf(!testMongoDbUri)(
 				redeemedAt: null,
 				redeemedByClerkUserId: null
 			});
+			const legacyInvitation = invitation('ana@example.edu', 'c');
+			delete (legacyInvitation as { emailHash?: string }).emailHash;
 			await database.collection('invitations').insertMany([
 				{
-					...invitation('sam@example.edu', 'a'),
-					_id: invitationId,
+					...invitation('sam@example.edu', 'a', invitationId),
 					redeemedAt: now,
 					redeemedByClerkUserId: author.clerkUserId
 				},
 				invitation('sam@example.edu', 'b'),
-				invitation('ana@example.edu', 'c')
+				// Stored before encryption and not migrated yet, so it has no hash; it must survive.
+				{ ...legacyInvitation, email: 'ana@example.edu' }
 			]);
 			const question = await postService.createPost(
 				courseIdText,
@@ -247,9 +251,7 @@ it.skipIf(!testMongoDbUri)(
 				expect(await database.collection(name).countDocuments(ownedByAuthor)).toBe(0);
 			}
 			const invitations = await database.collection('invitations').find().toArray();
-			expect(invitations.map(({ emailHash }) => emailHash)).toEqual([
-				cipher.computeLookupHash('ana@example.edu')
-			]);
+			expect(invitations.map(({ email }) => email)).toEqual(['ana@example.edu']);
 			expect(await database.collection('images').findOne({ _id: uploadId })).toMatchObject({
 				state: 'deleting'
 			});

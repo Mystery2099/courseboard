@@ -3,16 +3,20 @@ import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import { INSTITUTIONS_COLLECTION_NAME } from '#lib/server/catalog/Institution.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
+import type { EncryptedField, FieldCipher } from '#lib/server/security/FieldCipher.ts';
 import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import {
 	ACADEMIC_HISTORIES_COLLECTION_NAME,
 	type AcademicHistoryEntryDocument,
 	privateNoteEncryptionContext,
 	type HistoryEntryChanges,
+	type NewAcademicHistoryEntry,
 	type OwnHistoryEntry,
 	type ReviewAttempt,
 	type VisibleHistoryEntry
 } from './AcademicHistoryEntry.ts';
+
+type StoredOwnHistoryEntry = Omit<OwnHistoryEntry, 'privateNote'> & { privateNote: EncryptedField };
 
 export type HistoryEntryUpdateOutcome = 'updated' | 'not-found' | 'duplicate';
 
@@ -44,11 +48,12 @@ export class AcademicHistoryRepository {
 	}
 
 	/** Returns false when the user already has an entry for that course and term. */
-	async insertUnlessDuplicate(entry: AcademicHistoryEntryDocument): Promise<boolean> {
+	async insertUnlessDuplicate(entry: NewAcademicHistoryEntry): Promise<boolean> {
+		const cipher = await fieldCipherProvider.getCipher();
 		try {
 			await this.collection().insertOne({
 				...entry,
-				privateNote: AcademicHistoryRepository.encryptNote(entry.privateNote, entry._id)
+				privateNote: cipher.encrypt(entry.privateNote, privateNoteEncryptionContext(entry._id))
 			});
 			return true;
 		} catch (cause) {
@@ -73,13 +78,14 @@ export class AcademicHistoryRepository {
 		changes: HistoryEntryChanges,
 		updatedAt: Date
 	): Promise<HistoryEntryUpdateOutcome> {
+		const cipher = await fieldCipherProvider.getCipher();
 		try {
 			const result = await this.collection().updateOne(
 				{ _id: entryId, userId },
 				{
 					$set: {
 						...changes,
-						privateNote: AcademicHistoryRepository.encryptNote(changes.privateNote, entryId),
+						privateNote: cipher.encrypt(changes.privateNote, privateNoteEncryptionContext(entryId)),
 						updatedAt
 					}
 				}
@@ -97,21 +103,23 @@ export class AcademicHistoryRepository {
 	}
 
 	async findOwnEntries(userId: ObjectId, limit: number): Promise<OwnHistoryEntry[]> {
-		const entries = await this.findWithCourse<OwnHistoryEntry>(
+		const cipher = await fieldCipherProvider.getCipher();
+		const entries = await this.findWithCourse<StoredOwnHistoryEntry>(
 			{ userId },
 			AcademicHistoryRepository.OWN_ENTRY_FIELDS,
 			limit
 		);
-		return entries.map(AcademicHistoryRepository.decryptNote);
+		return entries.map((entry) => AcademicHistoryRepository.decryptNote(entry, cipher));
 	}
 
 	async findOwnEntry(entryId: ObjectId, userId: ObjectId): Promise<OwnHistoryEntry | null> {
-		const [entry] = await this.findWithCourse<OwnHistoryEntry>(
+		const cipher = await fieldCipherProvider.getCipher();
+		const [entry] = await this.findWithCourse<StoredOwnHistoryEntry>(
 			{ _id: entryId, userId },
 			AcademicHistoryRepository.OWN_ENTRY_FIELDS,
 			1
 		);
-		return entry ? AcademicHistoryRepository.decryptNote(entry) : null;
+		return entry ? AcademicHistoryRepository.decryptNote(entry, cipher) : null;
 	}
 
 	async findVisibleEntries(userId: ObjectId, limit: number): Promise<VisibleHistoryEntry[]> {
@@ -144,16 +152,8 @@ export class AcademicHistoryRepository {
 		);
 	}
 
-	private static encryptNote(privateNote: string, entryId: ObjectId): string {
-		return fieldCipherProvider
-			.getCipher()
-			.encrypt(privateNote, privateNoteEncryptionContext(entryId));
-	}
-
-	private static decryptNote(entry: OwnHistoryEntry): OwnHistoryEntry {
-		const privateNote = fieldCipherProvider
-			.getCipher()
-			.decrypt(entry.privateNote, privateNoteEncryptionContext(entry._id));
+	private static decryptNote(entry: StoredOwnHistoryEntry, cipher: FieldCipher): OwnHistoryEntry {
+		const privateNote = cipher.decrypt(entry.privateNote, privateNoteEncryptionContext(entry._id));
 		return { ...entry, privateNote };
 	}
 
