@@ -88,7 +88,7 @@ The fictional accounts, histories, and posts in the shared Atlas database were a
 
 ### Production
 
-`pnpm build`, then `pnpm start`, which loads `.env` itself. Over plain HTTP on localhost, Clerk's sign-in fails unless `PROTOCOL_HEADER` is set and every request sends that header, as the [testing notes](verification-log.md#testing-notes) explain; `pnpm dev` avoids this. Render starts `node server/ProductionServer.js` directly. It builds with `corepack enable && pnpm install --frozen-lockfile && pnpm build`, deploys `master` only after CI passes, runs in Render's Virginia region beside the Atlas cluster, and checks `/api/health`, which fails while the database is unreachable. Local checks are in the [README](../../README.md#where-to-start).
+`pnpm build`, then `pnpm start`, which loads `.env` itself. Over plain HTTP on localhost, Clerk's sign-in fails unless `PROTOCOL_HEADER` is set and every request sends that header, as the [testing notes](verification-log.md#testing-notes) explain; `pnpm dev` avoids this. Render starts `node server/ProductionServer.js` directly. It builds with `corepack pnpm install --frozen-lockfile && corepack pnpm build`, deploys `master` only after CI passes, runs in Render's Virginia region beside the Atlas cluster, and checks `/api/health`, which fails while the database is unreachable. Local checks are in the [README](../../README.md#where-to-start).
 
 ## Free-tier limits
 
