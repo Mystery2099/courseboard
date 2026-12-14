@@ -24,7 +24,7 @@ Every course belongs to an institution and gets one discussion space with Overvi
 - Up to two images on each question, discussion, and reply: picked, pasted, or dropped, with a required description. They're stored as WebP in a private Cloudflare R2 bucket and served only through the app.
 - Authors can delete their own posts and reviews. A **Deleted post** placeholder keeps the replies, and the post leaves feeds, search, and review statistics. A removed review that its author deletes still counts as their one review.
 - Platform administrators assign course moderators, who can lock and unlock threads and remove posts, with a reason, in their assigned courses. Administrators can also suspend and reinstate members, and see every moderation action in a log where removed posts can be restored.
-- An administrator-managed word filter refuses titles, posts, replies, reviews, usernames, and display names that use a blocked word, naming the word; code and addresses are exempt.
+- An administrator-managed word filter refuses titles, posts, replies, reviews, image descriptions, usernames, and display names that use a blocked word, naming the word; code and addresses are exempt.
 - WebSocket updates for new posts, reviews, and replies, plus live reactions, mention notices, thread locking, and removals. New activity waits behind a notice while someone is reading earlier content, and the app refreshes after reconnecting.
 
 Signing in resumes the last accessible course, with Explore as the fallback. Followed courses are shortcuts rather than a combined Home feed. Browsing lists use infinite scrolling with a Load more fallback; replies use explicit Load more.
