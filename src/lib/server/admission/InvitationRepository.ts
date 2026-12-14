@@ -46,8 +46,6 @@ export class InvitationRepository {
 
 	/** Deletes every invitation to the email address of a deleted account's admitting invitation. */
 	async deleteAllForEmailOf(invitationId: ObjectId, session: ClientSession): Promise<void> {
-		// Waiting for the migration gives every invitation its hash first.
-		await fieldCipherProvider.getCipher();
 		const admitting = await this.collection().findOne(
 			{ _id: invitationId },
 			{ projection: { _id: 0, emailHash: 1 }, session }

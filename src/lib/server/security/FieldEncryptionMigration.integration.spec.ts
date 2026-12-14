@@ -38,7 +38,15 @@ it.skipIf(!testMongoDbUri)(
 			const note = await database.collection('academicHistories').findOne({ _id: entryId });
 			const invitation = await database.collection('invitations').findOne({ _id: invitationId });
 			await new FieldEncryptionMigration(database, cipher).run();
+			const lateEntryId = new ObjectId();
+			await database
+				.collection('academicHistories')
+				.insertOne({ _id: lateEntryId, privateNote: 'written by an older release' });
 			await expect(wrongKeyMigration.run()).rejects.toThrow('not the key');
+			expect(
+				await database.collection('academicHistories').findOne({ _id: lateEntryId })
+			).toMatchObject({ privateNote: 'written by an older release' });
+			await database.collection('academicHistories').deleteOne({ _id: lateEntryId });
 
 			expect(note?.privateNote).toBeInstanceOf(Binary);
 			expect(cipher.decrypt(note?.privateNote, privateNoteEncryptionContext(entryId))).toBe(

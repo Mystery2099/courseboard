@@ -5,6 +5,8 @@ import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimite
 import { RateLimitExceededError } from '#lib/server/limits/RateLimitExceededError.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import type { FieldCipher } from '#lib/server/security/FieldCipher.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { ApplicationUserRepository } from '#lib/server/users/ApplicationUserRepository.ts';
 import { AdmissionService } from './AdmissionService.ts';
@@ -125,6 +127,7 @@ describe('invitation service boundary', () => {
 		const users = new ApplicationUserRepository();
 		const invitations = new InvitationRepository();
 		vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
+		vi.spyOn(fieldCipherProvider, 'getCipher').mockResolvedValue({} as FieldCipher);
 		vi.spyOn(mongoClientProvider, 'startSession').mockReturnValue({
 			withTransaction: (callback: () => Promise<unknown>) => callback(),
 			endSession: async () => {}
@@ -152,6 +155,7 @@ describe('invitation service boundary', () => {
 		const users = new ApplicationUserRepository();
 		const invitations = new InvitationRepository();
 		vi.spyOn(DatabaseIndexInitializer, 'ensureIndexes').mockResolvedValue();
+		vi.spyOn(fieldCipherProvider, 'getCipher').mockResolvedValue({} as FieldCipher);
 		const startSession = vi.spyOn(mongoClientProvider, 'startSession').mockReturnValue({
 			withTransaction: (callback: () => Promise<unknown>) => callback(),
 			endSession: async () => {}

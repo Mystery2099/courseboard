@@ -11,6 +11,16 @@ import {
 import type { FieldCipher } from './FieldCipher.ts';
 
 export const ENCRYPTION_KEY_CHECKS_COLLECTION_NAME = 'encryptionKeyChecks';
+
+/** The configured key isn't the one the database was first encrypted with; retrying won't help. */
+export class FieldEncryptionKeyRefusedError extends Error {
+	constructor() {
+		super(
+			'FIELD_ENCRYPTION_KEY is not the key this database was encrypted with; nothing was changed.'
+		);
+		this.name = 'FieldEncryptionKeyRefusedError';
+	}
+}
 const KEY_CHECK_ID = 'fieldEncryption';
 const KEY_CHECK_PLAINTEXT = 'courseboard field encryption key check';
 const PLAINTEXT_EMAIL_INDEX_NAME = 'email_1';
@@ -38,11 +48,16 @@ export class FieldEncryptionMigration {
 		const keyChecks = this.database.collection<{ _id: string; check: Binary }>(
 			ENCRYPTION_KEY_CHECKS_COLLECTION_NAME
 		);
-		await keyChecks.updateOne(
+		const result = await keyChecks.updateOne(
 			{ _id: KEY_CHECK_ID },
 			{ $setOnInsert: { check: this.cipher.encrypt(KEY_CHECK_PLAINTEXT, KEY_CHECK_ID) } },
 			{ upsert: true }
 		);
+		if (result.upsertedCount > 0) {
+			console.log(
+				'Recorded this FIELD_ENCRYPTION_KEY as the database key; others will be refused.'
+			);
+		}
 		const keyCheck = await keyChecks.findOne({ _id: KEY_CHECK_ID });
 		try {
 			if (keyCheck && this.cipher.decrypt(keyCheck.check, KEY_CHECK_ID) === KEY_CHECK_PLAINTEXT) {
@@ -51,9 +66,7 @@ export class FieldEncryptionMigration {
 		} catch {
 			// A different key fails authentication; reported below.
 		}
-		throw new Error(
-			'FIELD_ENCRYPTION_KEY is not the key this database was encrypted with; nothing was changed.'
-		);
+		throw new FieldEncryptionKeyRefusedError();
 	}
 
 	private async encryptPrivateNotes(): Promise<void> {

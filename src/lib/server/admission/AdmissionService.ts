@@ -13,6 +13,7 @@ import { BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID } from '$app/env/private';
 import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import {
 	applicationUserRepository,
@@ -125,6 +126,8 @@ export class AdmissionService {
 		const tokenHash = hashInvitationToken(token);
 		// The unique clerkUserId index is what prevents concurrent redemptions from admitting twice.
 		await DatabaseIndexInitializer.ensureIndexes();
+		// The migration hashes old invitations; a transaction started earlier could miss those hashes.
+		await fieldCipherProvider.getCipher();
 		const session = mongoClientProvider.startSession();
 		try {
 			return await session.withTransaction(async () => {

@@ -8,6 +8,13 @@ import { loadEnv, type Plugin } from 'vite';
 import { buildContentSecurityPolicyDirectives } from './server/ContentSecurityPolicyDirectives.js';
 import { attachSocketServer } from './server/SocketServerAttacher.js';
 
+// Specs never reach the database in `.env`: an access a spec doesn't mock fails at a closed port.
+// Integration specs use their own TEST_MONGODB_URI.
+if (process.env.VITEST) {
+	process.env.MONGODB_URI = 'mongodb://127.0.0.1:9/';
+	process.env.MONGODB_DATABASE_NAME = 'specs_never_connect';
+}
+
 const socketServerDevPlugin: Plugin = {
 	name: 'academic-platform-socket-server',
 	configureServer(server) {

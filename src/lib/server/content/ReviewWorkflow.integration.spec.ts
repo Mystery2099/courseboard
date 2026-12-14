@@ -151,7 +151,9 @@ it.skipIf(!testMongoDbUri)(
 				.collection('academicHistories')
 				.findOne({ _id: firstEntryId });
 			expect(firstEntry?.visibility).toBe('private');
-			expect(firstEntry?.privateNote).not.toContain('disclose');
+			expect(Buffer.from(firstEntry?.privateNote.buffer).toString('utf8')).not.toContain(
+				'disclose'
+			);
 			expect(
 				cipher.decrypt(firstEntry?.privateNote, privateNoteEncryptionContext(firstEntryId))
 			).toBe('Never disclose this note');

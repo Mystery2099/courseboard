@@ -34,14 +34,21 @@ Disk encryption only protects against someone holding Atlas's drives. Anyone who
 | `academicHistories.privateNote` | Students expect it to stay private from everyone, administrators included | AES-256-GCM, bound to its entry's id |
 | `invitations.email` | The address of someone who may never join | AES-256-GCM, bound to its invitation's id, plus `emailHash`, an HMAC-SHA256 of the normalized address. Redemption and account deletion match on the hash |
 
-`FieldCipher` derives separate encryption and hashing keys from `FIELD_ENCRYPTION_KEY` with HKDF and gives each value a fresh 96-bit nonce. Binding a value to its document means a ciphertext copied into another document fails to decrypt instead of showing up there. Encrypted values are stored as BSON binary starting with a format version byte, which leaves room for rotating the key later, so they can never be confused with a string written before encryption.
+`FieldCipher` derives separate encryption and hashing keys from `FIELD_ENCRYPTION_KEY` with HKDF and gives each value a fresh 96-bit nonce. Binding a value to its document means a ciphertext copied into another document fails to decrypt instead of showing up there. Encrypted values are stored as BSON binary starting with a format version byte, which leaves room for a rotation scheme later, so they can never be confused with a string written before encryption.
 
 At startup, before any note or invitation is read or written, `FieldEncryptionMigration` runs:
 
-1. **Key check.** The first key to reach a database stores an encrypted check value in `encryptionKeyChecks`. A different key, such as a development key pointed at Atlas, fails to decrypt it, and every note and invitation request then fails instead of writing data that production can't read.
+1. **Key check.** The first key to reach a database stores an encrypted check value in `encryptionKeyChecks` and logs that it did. A different key, such as a development key pointed at Atlas, fails to decrypt it: `/api/health` answers 503, so Render keeps the previous release, and every note and invitation request fails instead of writing data that production can't read.
 2. **Plaintext sweep.** Notes and invitation emails still stored as strings, from before this release or restored from an older backup, are encrypted, and each invitation gets its hash. The old plaintext `email` index is dropped.
 
-Both steps are safe to repeat, so a restore needs no extra step.
+Both steps are safe to repeat. Account deletion and invitation redemption wait for them before starting their transactions, so neither reads an invitation before its hash exists.
+
+The first deploy of this release needs a short cutover, because the release before it can't read encrypted values and writes plaintext:
+
+1. Set `FIELD_ENCRYPTION_KEY` on Render (and in `.env`, with the same value) before merging. Don't run the branch locally against Atlas first: whichever key starts against a database first becomes its key, and the running release can't read what it encrypts.
+2. Suspend any preview built from an older branch.
+3. Merge. While Render switches instances, the old one can still serve for a minute: an owner may see a note as unreadable, and an invitation redeemed then answers that the email doesn't match.
+4. Once the deploy is live, restart the service once, so its sweep encrypts anything the old instance wrote during the switch, and check the log for the encryption counts.
 
 The rest stays readable to the database: posts, replies, and reviews are shared with other members anyway and need text search; usernames, display names, and history status need queries and sorting; moderation records need to be read by administrators. Composer drafts and unconfirmed replies stay in the browser's `localStorage` as before, scoped to the signed-in account.
 
@@ -151,7 +158,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
 6. **Reconcile accounts deleted since the backup** (this step hasn't been run yet). A restore brings back any account deleted after the backup, including its profile, visible history, and notes, even though its Clerk identity is gone:
    - In `mongosh`, list non-deleted real accounts: `db.users.find({ status: { $ne: 'deleted' }, demoSeed: { $exists: false } }, { clerkUserId: 1 })` (fictional `demoSeed` accounts never had Clerk identities, so leave them out).
    - Compare those IDs against the Clerk dashboard (or query the Clerk API by user ID if there are many accounts) and mark **only** accounts Clerk reports as not found: `db.users.updateMany({ clerkUserId: { $in: [ … ] } }, { $set: { status: 'active', deletionRequestedAt: new Date(0) } })`. Setting `active` also covers an account that was suspended in the backup (nobody can sign in to it).
-   - With Render still suspended, run `pnpm build && MONGODB_URI="$RESTORE_URI" MONGODB_DATABASE_NAME="$DB" HOST=127.0.0.1 pnpm start` locally once with Render's Clerk keys so only this machine can reach it and `.env` can't point the sweep at another database. The startup sweep finishes up to 50 deletions per run.
+   - With Render still suspended, run `pnpm build && MONGODB_URI="$RESTORE_URI" MONGODB_DATABASE_NAME="$DB" FIELD_ENCRYPTION_KEY="<Render's key>" HOST=127.0.0.1 pnpm start` locally once with Render's Clerk keys and field encryption key, so only this machine can reach it, `.env` can't point the sweep at another database, and a backup from before encryption doesn't record a development key as its key. The startup sweep finishes up to 50 deletions per run.
    - Stop the server once no marked account still has `deletionRequestedAt` (restart if there are more than 50 or if a logged failure needs a retry). Confirm each marked account now has `status: 'deleted'`. If one stayed `active`, the sweep found its Clerk identity and cleared the mark: verify it in Clerk and restore its suspension by hand if it had one.
 7. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
 

@@ -111,7 +111,7 @@ it.skipIf(!testMongoDbUri)(
 					redeemedByClerkUserId: author.clerkUserId
 				},
 				invitation('sam@example.edu', 'b'),
-				// Stored before encryption and not migrated yet, so it has no hash; it must survive.
+				// Another address, stored before encryption: deletion goes by hash and keeps it.
 				{ ...legacyInvitation, email: 'ana@example.edu' }
 			]);
 			const question = await postService.createPost(

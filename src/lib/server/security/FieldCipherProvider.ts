@@ -1,7 +1,10 @@
 import { FIELD_ENCRYPTION_KEY } from '$app/env/private';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { FieldCipher } from './FieldCipher.ts';
-import { FieldEncryptionMigration } from './FieldEncryptionMigration.ts';
+import {
+	FieldEncryptionKeyRefusedError,
+	FieldEncryptionMigration
+} from './FieldEncryptionMigration.ts';
 
 const RETRY_DELAY_MILLISECONDS = 30_000;
 
@@ -12,6 +15,7 @@ const RETRY_DELAY_MILLISECONDS = 30_000;
 class FieldCipherProvider {
 	private cipher: FieldCipher | null = null;
 	private pendingMigration: Promise<void> | null = null;
+	private keyRefused = false;
 
 	/** Throws at startup for a malformed or placeholder key, before any request is served. */
 	createCipher(): FieldCipher {
@@ -28,17 +32,27 @@ class FieldCipherProvider {
 		)
 			.run()
 			.catch((error: unknown) => {
-				this.pendingMigration = null;
+				// A refused key stays refused until the process restarts with another.
+				if (error instanceof FieldEncryptionKeyRefusedError) this.keyRefused = true;
+				else this.pendingMigration = null;
 				throw error;
 			});
 		await this.pendingMigration;
 		return cipher;
 	}
 
+	isKeyRefused(): boolean {
+		return this.keyRefused;
+	}
+
 	/** Starts the check and migration at startup, retrying while MongoDB is unreachable. */
 	prepareInBackground(): void {
 		this.getCipher().catch((error: unknown) => {
 			const reason = error instanceof Error ? error.message : String(error);
+			if (this.keyRefused) {
+				console.error(`Field encryption is off: ${reason}`);
+				return;
+			}
 			console.error(`Field encryption isn't ready; retrying in 30 seconds: ${reason}`);
 			setTimeout(() => this.prepareInBackground(), RETRY_DELAY_MILLISECONDS).unref();
 		});
