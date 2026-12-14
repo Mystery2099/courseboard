@@ -111,7 +111,14 @@ it.skipIf(!testMongoDbUri)(
 					redeemedByClerkUserId: author.clerkUserId
 				},
 				invitation('sam@example.edu', 'b'),
-				// Another address, stored before encryption: deletion goes by hash and keeps it.
+				// Written by the release before encryption: no hash, and the address in plaintext.
+				{
+					...legacyInvitation,
+					_id: new ObjectId(),
+					tokenHash: 'd'.repeat(64),
+					email: 'sam@example.edu'
+				},
+				// Another address, stored before encryption, is kept.
 				{ ...legacyInvitation, email: 'ana@example.edu' }
 			]);
 			const question = await postService.createPost(

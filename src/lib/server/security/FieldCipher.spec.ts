@@ -34,10 +34,12 @@ describe('FieldCipher', () => {
 	});
 
 	it('gives the same lookup hash for the same value only under the same key', () => {
+		const masterKey = randomBytes(FieldCipher.MASTER_KEY_BYTES);
+		const restartedCipher = new FieldCipher(Buffer.from(masterKey));
 		const otherCipher = new FieldCipher(randomBytes(FieldCipher.MASTER_KEY_BYTES));
 
-		expect(cipher.computeLookupHash('ana@example.edu')).toBe(
-			cipher.computeLookupHash('ana@example.edu')
+		expect(new FieldCipher(masterKey).computeLookupHash('ana@example.edu')).toBe(
+			restartedCipher.computeLookupHash('ana@example.edu')
 		);
 		expect(cipher.computeLookupHash('ana@example.edu')).not.toBe(
 			otherCipher.computeLookupHash('ana@example.edu')

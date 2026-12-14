@@ -46,15 +46,21 @@ export class InvitationRepository {
 
 	/** Deletes every invitation to the email address of a deleted account's admitting invitation. */
 	async deleteAllForEmailOf(invitationId: ObjectId, session: ClientSession): Promise<void> {
+		const cipher = await fieldCipherProvider.getCipher();
 		const admitting = await this.collection().findOne(
 			{ _id: invitationId },
-			{ projection: { _id: 0, emailHash: 1 }, session }
+			{ projection: { email: 1, emailHash: 1 }, session }
 		);
 		if (!admitting) return;
-		// A filter on a missing hash would match every invitation without one. Failing keeps the
-		// deletion pending, so the sweep retries it after the next start's migration adds the hash.
+		// A filter on a missing hash would match every invitation without one. Failing aborts the
+		// deletion, so the member can try again once the migration has added the hash.
 		if (!admitting.emailHash) throw new Error('The admitting invitation has no email hash yet.');
-		await this.collection().deleteMany({ emailHash: admitting.emailHash }, { session });
+		const email = cipher.decrypt(admitting.email, invitationEmailEncryptionContext(invitationId));
+		// An older release may still have written plaintext invitations to the same address.
+		await this.collection().deleteMany(
+			{ $or: [{ emailHash: admitting.emailHash }, { email }] },
+			{ session }
+		);
 	}
 
 	async insert(invitation: NewInvitation): Promise<void> {

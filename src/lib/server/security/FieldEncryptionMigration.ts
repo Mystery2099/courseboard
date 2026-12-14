@@ -1,4 +1,4 @@
-import { MongoServerError, type Binary, type Db, type ObjectId } from 'mongodb';
+import { Binary, MongoServerError, type Db, type ObjectId } from 'mongodb';
 import {
 	INVITATIONS_COLLECTION_NAME,
 	invitationEmailEncryptionContext,
@@ -44,11 +44,18 @@ export class FieldEncryptionMigration {
 		await this.dropPlaintextEmailIndex();
 	}
 
-	/** The first key to reach a database records a check value; any other key fails to decrypt it. */
+	/**
+	 * The first key to reach a database records a check value; any other key fails to decrypt it. A
+	 * database that already holds encrypted values but lost its check record is refused, since its
+	 * key is unknown.
+	 */
 	private async verifyKey(): Promise<void> {
-		const keyChecks = this.database.collection<{ _id: string; check: Binary }>(
+		const keyChecks = this.database.collection<{ _id: string; check: Binary | string }>(
 			ENCRYPTION_KEY_CHECKS_COLLECTION_NAME
 		);
+		if (!(await keyChecks.findOne({ _id: KEY_CHECK_ID })) && (await this.holdsEncryptedValues())) {
+			throw new FieldEncryptionKeyRefusedError();
+		}
 		const result = await keyChecks.updateOne(
 			{ _id: KEY_CHECK_ID },
 			{ $setOnInsert: { check: this.cipher.encrypt(KEY_CHECK_PLAINTEXT, KEY_CHECK_ID) } },
@@ -61,7 +68,11 @@ export class FieldEncryptionMigration {
 		}
 		const keyCheck = await keyChecks.findOne({ _id: KEY_CHECK_ID });
 		try {
-			if (keyCheck && this.cipher.decrypt(keyCheck.check, KEY_CHECK_ID) === KEY_CHECK_PLAINTEXT) {
+			// A string would be returned as it is, so only binary proves the key.
+			if (
+				keyCheck?.check instanceof Binary &&
+				this.cipher.decrypt(keyCheck.check, KEY_CHECK_ID) === KEY_CHECK_PLAINTEXT
+			) {
 				return;
 			}
 		} catch {
@@ -70,15 +81,28 @@ export class FieldEncryptionMigration {
 		throw new FieldEncryptionKeyRefusedError();
 	}
 
+	private async holdsEncryptedValues(): Promise<boolean> {
+		const [note, invitation] = await Promise.all([
+			this.database
+				.collection(ACADEMIC_HISTORIES_COLLECTION_NAME)
+				.findOne({ privateNote: { $type: 'binData' } }, { projection: { _id: 1 } }),
+			this.database
+				.collection(INVITATIONS_COLLECTION_NAME)
+				.findOne({ email: { $type: 'binData' } }, { projection: { _id: 1 } })
+		]);
+		return note !== null || invitation !== null;
+	}
+
 	private async encryptPrivateNotes(): Promise<void> {
 		const entries = this.database.collection<{ _id: ObjectId; privateNote: Binary | string }>(
 			ACADEMIC_HISTORIES_COLLECTION_NAME
 		);
 		let encryptedCount = 0;
-		for await (const entry of entries.find(
-			{ privateNote: { $type: 'string' } },
-			{ projection: { privateNote: 1 } }
-		)) {
+		// Read up front: a scan with concurrent deletions could skip documents.
+		const plaintextEntries = await entries
+			.find({ privateNote: { $type: 'string' } }, { projection: { privateNote: 1 } })
+			.toArray();
+		for (const entry of plaintextEntries) {
 			// Matching the plaintext too leaves a note its owner just changed alone.
 			const result = await entries.updateOne(
 				{ _id: entry._id, privateNote: entry.privateNote },
@@ -101,10 +125,10 @@ export class FieldEncryptionMigration {
 			INVITATIONS_COLLECTION_NAME
 		);
 		let encryptedCount = 0;
-		for await (const invitation of invitations.find(
-			{ email: { $type: 'string' } },
-			{ projection: { email: 1 } }
-		)) {
+		const plaintextInvitations = await invitations
+			.find({ email: { $type: 'string' } }, { projection: { email: 1 } })
+			.toArray();
+		for (const invitation of plaintextInvitations) {
 			const email = normalizeEmailAddress(invitation.email as string);
 			const result = await invitations.updateOne(
 				{ _id: invitation._id, email: invitation.email },

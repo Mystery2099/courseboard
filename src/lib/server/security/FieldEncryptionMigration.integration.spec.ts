@@ -47,6 +47,11 @@ it.skipIf(!testMongoDbUri)(
 				await database.collection('academicHistories').findOne({ _id: lateEntryId })
 			).toMatchObject({ privateNote: 'written by an older release' });
 			await database.collection('academicHistories').deleteOne({ _id: lateEntryId });
+			// Encrypted values without a key check have an unknown key, so even the right key is refused.
+			await database.collection('encryptionKeyChecks').deleteMany({});
+			await expect(new FieldEncryptionMigration(database, cipher).run()).rejects.toThrow(
+				'not the key'
+			);
 
 			expect(note?.privateNote).toBeInstanceOf(Binary);
 			expect(cipher.decrypt(note?.privateNote, privateNoteEncryptionContext(entryId))).toBe(
