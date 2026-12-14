@@ -1,6 +1,6 @@
 # Academic course platform
 
-**Status:** Confirmed assignment scope, November 5, 2026. Professor Enke approved the proposal on November 4, 2026, expects WebSockets, and treats Markdown support as a given. Updated December 13, 2026 to describe the built app; anything not built yet says so. The [verification log](../implementation/verification-log.md) records what has been checked, and the [decision register](../planning/decision-register.md) records the reasoning and the remaining open questions.
+**Status:** Confirmed assignment scope, November 5, 2026. Professor Enke approved the proposal on November 4, 2026, expects WebSockets, and treats Markdown support as a given. Updated December 14, 2026 to describe the built app; anything not built yet says so. The [verification log](../implementation/verification-log.md) records what has been checked, and the [decision register](../planning/decision-register.md) records the reasoning and the remaining open questions.
 
 ## Access and accounts
 
@@ -10,7 +10,7 @@ Application access requires an individual, single-use invitation stored in Mongo
 
 The sign-in page briefly explains what the platform is for and that access is by invitation, since logged-out visitors can't see anything else. An authenticated account without admission cannot access academic content. Bootstrap the first administrator using my explicitly configured Clerk user ID. Invitations create regular users. Only existing admins grant elevated permissions.
 
-Onboarding requires username, display name, and primary institution. History and course following are optional, offered on a last step that lists the school's courses. Avatars use the profile photo uploaded through Clerk's account settings, falling back to initials with consistent generated colors. Neither a photo nor a bio is required. Clerk's own first and last name fields are turned off, so the display name is edited only in the app. Users have a unique username and an editable display name. Username changes are deferred. Email addresses stay private. Prepare separate fictional user, moderator, and admin demonstration accounts, and invite the professor to create his own account.
+Onboarding requires username, display name, and primary institution. History and course following are optional, offered on a last step that lists the school's courses. Avatars use the profile photo uploaded through Clerk's account settings, falling back to initials with consistent generated colors. Neither a photo nor a bio is required. Clerk's own first and last name fields are turned off, so the display name is edited only in the app. Users have a unique username and an editable display name. Username changes are deferred. Email addresses stay private. Seeded fictional member accounts populate search and course content (see [accounts on the site](../implementation/setup-and-access.md#accounts-on-the-site)), and Professor Enke will receive an invitation to create his own account.
 
 ## Courses and navigation
 
@@ -22,7 +22,7 @@ After sign-in, resume the last accessible course or open Explore. New users star
 
 Discovery defaults to the primary institution but allows other institutions. Admitted users can read, ask, discuss, and reply without following a course or claiming attendance.
 
-Discussion lists default to newest activity, with Newest and Unanswered filters for questions. Reviews can also be ordered by lowest or highest workload and narrowed to one workload or one would-take-again answer. Unanswered means no replies yet. Replies remain chronological. Thread activity advances only on creation and new replies, not edits, moderation actions, or accepted-answer changes.
+Course channels (Questions, Discussion, Reviews) default to **Active** (latest reply or creation), with **Newest** (creation date) and, on Questions, **Unanswered** (no replies yet). Overview combines all three kinds in **Active** order with no order selector. Reviews can also be ordered by lowest or highest workload and narrowed to one workload or one would-take-again answer. Replies remain chronological. Thread activity advances only on creation and new replies, not edits, moderation actions, or accepted-answer changes.
 
 ## Histories and profiles
 
@@ -79,7 +79,11 @@ Publishing a review requires a Taking/Took entry; Planning doesn't qualify. Perm
 
 Authors may edit written feedback, workload, and would-take-again. Course, participation status, and term stay fixed as the publication snapshot. Changing the reviewed course requires deleting and recreating the review. Preserve the snapshot if the history entry is deleted or changed to Planning. Aggregate published, nonremoved reviews for workload, would-take-again percentage, and count. Anonymized reviews from deleted accounts stay in statistics while published. Never aggregate private history or notes.
 
-Use basic Markdown input without a toolbar, preview, or formatting help. Render published formatting safely and disable raw HTML and Markdown image syntax. Below a body, up to four HTTPS links show a preview built from the address alone: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, and `.avif` images, `.mp4` and `.webm` videos, Giphy GIFs, Imgur `.gifv` clips, YouTube videos, and Spotify items; the linked site serves the preview, so it sees the reader's IP address, and readers can hide any image preview. Defer syntax highlighting, but preserve whitespace and contain horizontal scrolling within code blocks. Attach images with their own control rather than Markdown image syntax; in the reply bar, Add image sits inside the message box beside Send. Preserve account-isolated local drafts per post/reply target, clearing them after successful submission and on logout.
+Use basic Markdown input without a toolbar, preview, or on-page formatting help; platform-aware inline formatting shortcuts (`Ctrl/⌘+B` bold, `Ctrl/⌘+I` italic, `Ctrl/⌘+Shift+M` inline code) work in Markdown fields and are listed in the keyboard shortcuts dialog. Render published formatting safely and disable raw HTML and Markdown image syntax. Defer syntax highlighting, but preserve whitespace and contain horizontal scrolling within code blocks.
+
+Below a body, up to four HTTPS links show a preview built from the address alone: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, and `.avif` images, `.mp4` and `.webm` videos, Giphy GIFs, Imgur `.gifv` clips, YouTube videos, and Spotify items. Because the linked site serves the preview directly, it sees the reader's IP address; readers can hide any image preview.
+
+Attach images with their own control rather than Markdown image syntax; in the reply bar, Add image sits inside the message box beside Send. Preserve account-isolated local drafts per post/reply target, clearing them after successful submission and on logout.
 
 ## Image uploads
 
@@ -93,7 +97,11 @@ At the quota, existing content keeps working and new uploads fail clearly. An ad
 
 One search page covers everything, courses, posts, and people, with institution context. People filters cover name/username, institution, course, and history status, using visible academic information only. Start with course-code prefix lookup and ordinary text search. Defer fuzzy matching and search autocomplete.
 
-Persist writes through authenticated HTTP requests before publishing small Socket.IO notices. Authenticate sockets, authorize subscriptions, and refetch persisted content on reconnect. New activity queues behind a notice instead of shifting reading content, except that new replies appear directly in an open thread when the reader is looking at its end, with no sheet or dialog open, and isn't typing; screen readers hear them announced without losing their place. Typing a mention in a post or reply offers username autocomplete. A published `@username` mention links to that person's profile and sends them a live notice if they're connected. The post also goes to their Mentions list, which only shows posts they can still read. Mentions have no badges, emails, or read state. Defer presence indicators, a general notification inbox, notification emails, and cross-course unread badges.
+Persist writes through authenticated HTTP requests before publishing small Socket.IO notices. Authenticate sockets, authorize subscriptions, and refetch persisted content on reconnect.
+
+- **New activity:** queues behind a notice instead of shifting reading content, except that new replies appear directly in an open thread when the reader is already at the bottom, has no sheet or dialog open, and isn't typing (screen readers hear them announced without losing focus).
+- **Mentions:** typing `@` in a post or reply offers username autocomplete. A published `@username` links to that person's profile, sends a live notice if they're connected, and adds the post to their **Mentions** list (only showing posts they can still read). Mentions have no badges, emails, or read state.
+- **Deferred:** presence indicators, a general notification inbox, notification emails, and cross-course unread badges.
 
 ## Moderation and deletion
 

@@ -1,6 +1,6 @@
 # Setup and access
 
-**Last updated:** December 13, 2026
+**Last updated:** December 14, 2026
 
 Courseboard runs at https://courseboard.mathewtech.us. This guide covers how Professor Enke gets an account, the accounts already on the site, and how to set the app up from scratch. Current deployment facts are in the [verification log](verification-log.md#deployment).
 
@@ -41,7 +41,7 @@ The fictional accounts, their history, and their posts carry `demoSeed: 'search-
 ### Clerk
 
 1. Create an application in the Clerk dashboard.
-2. Under **User & authentication**, leave sign-ups open, since Courseboard handles invitations itself. Require an email address, verified with an email code, and require a password. Leave Clerk usernames off; Courseboard asks for its own during onboarding. Production also sets a 15-character minimum password length.
+2. Under **User & authentication**, leave sign-ups open, since Courseboard handles invitations itself. Require an email address, verified with an email code, and require a password. Leave Clerk usernames off; Courseboard asks for its own during onboarding. The deployed site also configures a 15-character minimum password length in Clerk.
 3. Copy the publishable key and secret key from **API keys** into `.env`.
 
 The Content Security Policy takes Clerk's host from the publishable key when the app is built, so changing keys needs a rebuild.
@@ -86,13 +86,32 @@ The demo catalog is loaded by an administrator, not a script, because Render's f
 
 The fictional accounts, histories, and posts in the shared Atlas database were added directly for search checks and can't be recreated from the app.
 
+### Running the tests
+
+- **Type check, lint, and i18n:** `pnpm check`, `pnpm lint`, `pnpm i18n:check`.
+- **Unit and component tests:** `pnpm exec vitest run` runs both the `server` (Node) and `client` (Playwright Chromium) projects defined in `vite.config.ts`. Install Chromium once with `pnpm exec playwright install chromium`. To run only the server suite (as CI does), pass `--project server`. (Playwright is configured for `*.e2e.{ts,js}`, though no standalone end-to-end specs exist yet.)
+- **MongoDB integration tests:** the ten workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a local throwaway replica set on `127.0.0.1`. Each spec creates a random database name and drops it afterward, so never point `TEST_MONGODB_URI` at Atlas. Example setup with Podman (or Docker) and MongoDB 8.0, bound to loopback only:
+
+```sh
+podman run -d --name cb-mongo-test -p 127.0.0.1:27017:27017 mongo:8.0 --replSet review-test
+until podman exec cb-mongo-test mongosh --quiet --eval "db.adminCommand('ping').ok" >/dev/null 2>&1; do sleep 0.5; done \
+  && podman exec cb-mongo-test mongosh --quiet --eval "rs.initiate({_id:'review-test', members:[{_id:0, host:'127.0.0.1:27017'}]})" \
+  && TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true" pnpm exec vitest run --project server
+```
+
 ### Production
 
-`pnpm build`, then `pnpm start`, which loads `.env` itself. Over plain HTTP on localhost, Clerk's sign-in fails unless `PROTOCOL_HEADER` is set and every request sends that header, as the [testing notes](verification-log.md#testing-notes) explain; `pnpm dev` avoids this. Render starts `node server/ProductionServer.js` directly. It builds with `corepack pnpm install --frozen-lockfile && corepack pnpm build`, deploys `master` only after CI passes, runs in Render's Virginia region beside the Atlas cluster, and checks `/api/health`, which fails while the database is unreachable. Local checks are in the [README](../../README.md#where-to-start).
+`pnpm build`, then `pnpm start`, which loads `.env` itself. Over plain HTTP on localhost, Clerk's sign-in fails unless `PROTOCOL_HEADER` is set and every request sends that header, as the [testing notes](verification-log.md#testing-notes) explain; `pnpm dev` avoids this. Render starts `node server/ProductionServer.js` directly. It builds with `corepack pnpm install --frozen-lockfile && corepack pnpm build`, deploys `master` only after CI passes, runs in Render's Virginia region beside the Atlas cluster, and checks `/api/health`, which fails while the database is unreachable. Local checks are in the [README](../../README.md#running-locally-deploying-and-testing).
+
+### Maintenance and recovery
+
+- **Pull request previews share the production database.** Render builds a preview for each PR against the same Atlas database and Clerk instance. For schema or index cutovers where old and new releases can't coexist, put `[skip preview]` in the PR title (see [data model simplification](../technical/data-model-simplification.md)).
+- **Moderation and accounts:** administrators manage invitations, courses, moderators, and the word filter under **Admin**, review and restore removed posts under **Admin → Moderation log**, and suspend or reinstate members from the member's `/users/{username}` profile page.
+- **Backups and recovery:** Atlas Free has no automated backups. Run manual `mongodump` exports and follow the [security and recovery plan](../technical/security-and-recovery.md#data-recovery). Local and scratch-database restores have been tested; account reconciliation (step 6) and a full Atlas/R2 restore haven't been run yet.
 
 ## Free-tier limits
 
-Everything runs on free plans. Whether any provider has asked for a card is still [unverified](verification-log.md#not-verified-yet).
+Everything runs on free plans. Cloudflare R2 requires a payment method on file (the 9.5 GB cap keeps storage inside the free storage allowance; reads and writes have separate monthly allowances and bill past them); whether Render, Atlas, or Clerk has asked for a card is still [unverified](verification-log.md#not-verified-yet).
 
 - **Render Free:** sleeps after about 15 minutes idle, with a cold start of up to a minute; 750 instance hours a month, enough for one service.
 - **MongoDB Atlas Free (M0):** 512 MB of storage and shared resources.
