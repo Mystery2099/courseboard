@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
 import {
@@ -14,6 +15,9 @@ import { imageService } from '#lib/server/media/ImageService.ts';
 import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { invitationEmailEncryptionContext } from '#lib/server/admission/Invitation.ts';
+import { FieldCipher } from '#lib/server/security/FieldCipher.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import { accountDeletionService } from './AccountDeletionService.ts';
 import { accountSuspensionService } from './AccountSuspensionService.ts';
 import type { ApplicationUser } from './ApplicationUser.ts';
@@ -84,8 +88,12 @@ it.skipIf(!testMongoDbUri)(
 					lastVisitedCourseId: course.courseId
 				}))
 			);
-			const invitation = (email: string, tokenCharacter: string) => ({
-				email,
+			const cipher = new FieldCipher(randomBytes(FieldCipher.MASTER_KEY_BYTES));
+			vi.spyOn(fieldCipherProvider, 'getCipher').mockResolvedValue(cipher);
+			const invitation = (email: string, tokenCharacter: string, _id = new ObjectId()) => ({
+				_id,
+				email: cipher.encrypt(email, invitationEmailEncryptionContext(_id)),
+				emailHash: cipher.computeLookupHash(email),
 				tokenHash: tokenCharacter.repeat(64),
 				createdByUserId: new ObjectId(administrator.id),
 				createdAt: now,
@@ -94,15 +102,24 @@ it.skipIf(!testMongoDbUri)(
 				redeemedAt: null,
 				redeemedByClerkUserId: null
 			});
+			const legacyInvitation = invitation('ana@example.edu', 'c');
+			delete (legacyInvitation as { emailHash?: string }).emailHash;
 			await database.collection('invitations').insertMany([
 				{
-					...invitation('sam@example.edu', 'a'),
-					_id: invitationId,
+					...invitation('sam@example.edu', 'a', invitationId),
 					redeemedAt: now,
 					redeemedByClerkUserId: author.clerkUserId
 				},
 				invitation('sam@example.edu', 'b'),
-				invitation('ana@example.edu', 'c')
+				// Written by the release before encryption: no hash, and the address in plaintext.
+				{
+					...legacyInvitation,
+					_id: new ObjectId(),
+					tokenHash: 'd'.repeat(64),
+					email: 'sam@example.edu'
+				},
+				// Another address, stored before encryption, is kept.
+				{ ...legacyInvitation, email: 'ana@example.edu' }
 			]);
 			const question = await postService.createPost(
 				courseIdText,

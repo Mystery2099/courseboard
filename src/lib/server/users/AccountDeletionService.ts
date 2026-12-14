@@ -26,6 +26,7 @@ import {
 	type ModeratorAssignmentRepository
 } from '#lib/server/moderation/ModeratorAssignmentRepository.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { fieldCipherProvider } from '#lib/server/security/FieldCipherProvider.ts';
 import {
 	realtimeConnectionCloser,
 	type RealtimeConnectionCloser
@@ -126,6 +127,8 @@ export class AccountDeletionService {
 	}
 
 	private async finishDeletion(userId: ObjectId, clerkUserId: string): Promise<boolean> {
+		// The migration hashes old invitations; a transaction started earlier could miss those hashes.
+		await fieldCipherProvider.getCipher();
 		const isDeleted = await mongoClientProvider.runInTransaction(async (session) => {
 			const deleted = await this.users.markDeleted(userId, new Date(), session);
 			if (!deleted) return false;

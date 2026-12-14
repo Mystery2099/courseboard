@@ -15,7 +15,7 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 | Risk | How the app handles it | Status |
 | --- | --- | --- |
 | Broken access control | Apart from the sign-in page, invitation pages, `/api/health`, and redeeming an invitation (which needs a Clerk session but not admission, since it grants admission), every page, endpoint, form action, and image request checks the session, admission, suspension, and role on the server through shared access code. A socket's Clerk session is verified at the handshake, and each course subscription rechecks admission and that the course exists. Identity and roles never come from request data. Administrators can't read private history | Done; separate-account checks on the deployed site are still open in the [verification log](../implementation/verification-log.md#not-verified-yet) |
-| Cryptographic failures | Render and Atlas enforce TLS. Invitation tokens are 32 random bytes, and only their SHA-256 hash is stored. Clerk handles passwords and sessions | Done |
+| Cryptographic failures | Render and Atlas enforce TLS, and Atlas and R2 encrypt their disks. On top of that, the app encrypts private notes and invitation email addresses with AES-256-GCM before storing them, so a database read, export, or backup doesn't reveal them; see [field encryption](#field-encryption). Invitation tokens are 32 random bytes, and only their SHA-256 hash is stored. Clerk handles passwords and sessions | Done |
 | Injection | Zod validates every JSON body, query, and form, and an id taken from the address is parsed by Zod or matched against known records before a query uses it, so MongoDB operators can't sneak in through objects where strings are expected. Queries are built with the driver, never from strings. Image uploads are bounded in size and decoded by Sharp before anything is stored. Markdown renders without raw HTML, and a Content Security Policy limits scripts | Done, with Markdown attack strings covered by `MarkdownRenderer.spec.ts` |
 | Insecure design | Privacy rules are enforced through narrow database projections, not hidden in the UI. History, following, and content are separate records. Invitations require a matching verified email, so a forwarded link can't grant access | Done; the separate-account pass on the deployed site is still open |
 | Security misconfiguration | Secrets live in Render's dashboard and a local `.env` that git ignores. API writes require JSON and reject other origins, and API responses aren't cached, except images, which a browser may keep privately but must revalidate on every use. SvelteKit's built-in CSP support adds nonces to its scripts, and the response hook sets `X-Content-Type-Options`, `Referrer-Policy`, frame restrictions, `Permissions-Policy`, and HSTS | Done |
@@ -24,6 +24,38 @@ I'm using the [OWASP Top 10 (2021)](https://owasp.org/Top10/) as the industry ch
 | Software and data integrity failures | Render only deploys `master` after CI passes. Uploaded images are typed from their bytes, then decoded and re-encoded by Sharp, which strips metadata, rather than stored as uploaded | Done |
 | Logging and monitoring failures | Moderation actions record the actor, target, reason, and time. Render keeps application logs, and `/api/health` reports database reachability | Done |
 | Server-side request forgery | The server never fetches URLs supplied by users. Link previews load linked HTTPS images and videos in the reader's browser, which lets the linked host see the reader's IP address. Readers can hide an image preview, but it has already loaded by then, and video, YouTube, and Spotify previews have no hide control; the [architecture](architecture.md#hosting-and-security) explains the tradeoff | Done by design |
+
+## Field encryption
+
+Disk encryption only protects against someone holding Atlas's drives. Anyone who can read the database, through a leaked connection string, an over-broad Atlas user, or a backup on my laptop, still sees every field. Two fields deserve more than that:
+
+| Field | Why | How it's stored |
+| --- | --- | --- |
+| `academicHistories.privateNote` | Students expect it to stay private from everyone, administrators included | AES-256-GCM, bound to its entry's id |
+| `invitations.email` | The address of someone who may never join | AES-256-GCM, bound to its invitation's id, plus `emailHash`, an HMAC-SHA256 of the normalized address. Redemption and account deletion match on the hash |
+
+`FieldCipher` derives separate encryption and hashing keys from `FIELD_ENCRYPTION_KEY` with HKDF and gives each value a fresh 96-bit nonce. Binding a value to its document means a ciphertext copied into another document fails to decrypt instead of showing up there. Encrypted values are stored as BSON binary starting with a format version byte, which leaves room for a rotation scheme later, so they can never be confused with a string written before encryption.
+
+At startup, before any note or invitation email is read or written, `FieldEncryptionMigration` runs:
+
+1. **Key check.** The first key to reach a database stores an encrypted check value in `encryptionKeyChecks` and logs that it did. A database that already holds encrypted values but has lost that record is refused, since its key is unknown. A different key, such as a development key pointed at Atlas, fails to decrypt it, and every note and invitation request then fails instead of writing data that production can't read. `/api/health` answers 503 until the key is verified and the sweep has finished, so Render never promotes a release with the wrong key.
+2. **Plaintext sweep.** Notes and invitation emails still stored as strings, from before this release or restored from an older backup, are encrypted, and each invitation gets its hash. The old plaintext `email` index is dropped.
+
+Both steps are safe to repeat. Account deletion and invitation redemption wait for them before starting their transactions, so neither reads an invitation before its hash exists. Deleting an account also removes plaintext invitations to the same address that an older release wrote. If a deletion still finds its admitting invitation without a hash, it fails instead of skipping the invitations, and the member can try again once the migration has run.
+
+The first deploy of this release needs a short cutover, because the release before it can't read encrypted values and writes plaintext:
+
+1. Open the pull request with `[skip preview]` in its title. A preview shares Atlas, so it would encrypt production while the current release still runs.
+2. Take a backup as described under [data recovery](#data-recovery), then set `FIELD_ENCRYPTION_KEY` on Render (and in `.env`, with the same value) before merging. Don't run the branch locally against Atlas first: whichever key starts against a database first becomes its key, and the running release can't read what it encrypts.
+3. Suspend any preview built from an older branch, and stop any local `pnpm dev` against Atlas.
+4. Merge at a quiet time. While Render switches instances, the old one can still serve for a minute. An owner may see a note as unreadable, an invitation redeemed then answers that the email doesn't match, and an account deleted then keeps its other invitations, which have to be deleted by hand.
+5. Once the deploy is live, restart the service once, so its sweep encrypts anything the old instance wrote during the switch, and check the log for the encryption counts.
+
+If the new release fails its health check, Render keeps the old one, which can't read what the sweep already encrypted. Fix the release and deploy it again with the same key, since the sweep picks up where it stopped; if that can't happen soon, restore the backup from step 2 and keep running the old release. Until the next attempt, nothing with field encryption may start against that database, including step 6 of the restore below: run its reconciliation from a checkout of the old release, or the restore is encrypted again.
+
+The rest stays readable to the database: posts, replies, and reviews are shared with other members anyway and need text search; usernames, display names, and history status need queries and sorting; moderation records need to be read by administrators. Composer drafts and unconfirmed replies stay in the browser's `localStorage` as before, scoped to the signed-in account.
+
+The key lives in Render's dashboard and my local `.env`, never in the repository. Losing it makes notes and invitation emails unreadable, so a copy is kept in my password manager. If it leaks, a new key needs a migration that decrypts with the old key and encrypts with the new one; that isn't written yet.
 
 ## Abuse and limits
 
@@ -78,7 +110,7 @@ WORK=$(mktemp -d "$BACKUP.partial.XXXXXX") \
   && mv -T "$WORK" "$BACKUP" && echo "saved $BACKUP"
 ```
 
-I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include email addresses. I'll keep the last few and delete the rest.
+I'll run this weekly once real accounts exist, and before the demonstration, risky migrations, and the end of hosting. Backups stay on my own machine, never in the repository, because they include usernames, history, and moderation records; notes and invitation emails in them stay encrypted, except in backups taken before field encryption, such as the one before its first deploy, which hold them in plaintext. I'll keep the last few and delete the rest.
 
 Image bytes aren't in the backup, so a restore can leave R2 out of step with it: an image uploaded after the backup keeps its object but loses its record, and the byte counter goes back to the backup's total. A restore can also bring back an unpublished upload whose bytes a sweep has since deleted. The restore and the cleanup below replace data and delete objects, so nothing may write while they run, and nothing is deleted from R2 until the restore is confirmed complete.
 
@@ -129,7 +161,7 @@ To restore into the same cluster, or a new one if Atlas is unavailable:
 6. **Reconcile accounts deleted since the backup** (this step hasn't been run yet). A restore brings back any account deleted after the backup, including its profile, visible history, and notes, even though its Clerk identity is gone:
    - In `mongosh`, list non-deleted real accounts: `db.users.find({ status: { $ne: 'deleted' }, demoSeed: { $exists: false } }, { clerkUserId: 1 })` (fictional `demoSeed` accounts never had Clerk identities, so leave them out).
    - Compare those IDs against the Clerk dashboard (or query the Clerk API by user ID if there are many accounts) and mark **only** accounts Clerk reports as not found: `db.users.updateMany({ clerkUserId: { $in: [ … ] } }, { $set: { status: 'active', deletionRequestedAt: new Date(0) } })`. Setting `active` also covers an account that was suspended in the backup (nobody can sign in to it).
-   - With Render still suspended, run `pnpm build && MONGODB_URI="$RESTORE_URI" MONGODB_DATABASE_NAME="$DB" HOST=127.0.0.1 pnpm start` locally once with Render's Clerk keys so only this machine can reach it and `.env` can't point the sweep at another database. The startup sweep finishes up to 50 deletions per run.
+   - With Render still suspended, run `pnpm build && MONGODB_URI="$RESTORE_URI" MONGODB_DATABASE_NAME="$DB" FIELD_ENCRYPTION_KEY="$RENDER_FIELD_ENCRYPTION_KEY" HOST=127.0.0.1 pnpm start` locally once, after `read -rs RENDER_FIELD_ENCRYPTION_KEY` and pasting the key from my password manager so it stays out of shell history, with Render's Clerk keys and field encryption key, so only this machine can reach it, `.env` can't point the sweep at another database, and a backup from before encryption doesn't record a development key as its key. The startup sweep finishes up to 50 deletions per run.
    - Stop the server once no marked account still has `deletionRequestedAt` (restart if there are more than 50 or if a logged failure needs a retry). Confirm each marked account now has `status: 'deleted'`. If one stayed `active`, the sweep found its Clerk identity and cleared the mark: verify it in Clerk and restore its suspension by hand if it had one.
 7. If the restore went to a new cluster, set `RESTORE_URI` as `MONGODB_URI` on the Render service, on each preview (they keep their own copy), and in my local `.env`. Then resume the service and its previews.
 
@@ -143,10 +175,10 @@ The app recreates its indexes on startup.
 
 | Situation | Response |
 | --- | --- |
-| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch. Don't roll back past the December 6 release that removed spaces: older code expects `spaceId` fields that no longer exist, so going back that far also needs the backup taken before the cutover, and anything written since is lost. Keep the service and its previews suspended until that older release is deployed, so the current code can't write to the restored data first ([data model simplification](data-model-simplification.md)) |
+| A bad deploy breaks the site | Roll back to the previous deploy in Render, then fix it on a branch. Don't roll back past the December 6 release that removed spaces: older code expects `spaceId` fields that no longer exist, so going back that far also needs the backup taken before the cutover, and anything written since is lost. Keep the service and its previews suspended until that older release is deployed, so the current code can't write to the restored data first ([data model simplification](data-model-simplification.md)). Releases before field encryption can't read encrypted notes or match encrypted invitations, so don't roll back past it either. A preview built from an older branch writes plaintext, which the next start of the current release encrypts |
 | Data is deleted or corrupted | Restore the latest backup; anything after it is lost, which is acceptable for an assignment with fictional data |
 | Atlas pauses the idle free cluster | Resume it from the Atlas dashboard |
-| A secret leaks | Rotate the Clerk keys, MongoDB password, or R2 token, update Render and `.env`, and redeploy |
+| A secret leaks | Rotate the Clerk keys, MongoDB password, or R2 token, update Render and `.env`, and redeploy. A leaked field encryption key also needs its data re-encrypted ([field encryption](#field-encryption)) |
 | An account deletion stops partway | Clerk's identity is deleted last, so a Clerk failure leaves everything in place for the member to retry. If Clerk deleted the identity but MongoDB didn't finish, a sweep that runs at startup and every hour finishes it |
 | A free-tier limit is reached | Uploads fail clearly at the image quota while existing content keeps working; check usage before grading |
 | Hosting ends after grading | Take a final backup, then delete the Render service, Atlas cluster, R2 bucket, and Clerk application |

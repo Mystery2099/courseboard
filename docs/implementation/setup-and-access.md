@@ -56,6 +56,7 @@ Copy `.env.example` to `.env` and fill it in. SvelteKit checks the app's variabl
 | `CLERK_SECRET_KEY` | Yes | Clerk secret key |
 | `MONGODB_URI` | Yes | MongoDB connection string, including credentials |
 | `MONGODB_DATABASE_NAME` | No | Database name; defaults to `academic_platform` |
+| `FIELD_ENCRYPTION_KEY` | Yes | 32 random bytes in base64 (`openssl rand -base64 32`) that encrypt private notes and invitation email addresses. Everything that uses the same database needs the same key, and losing it loses those fields. A local database gets its own key; against Atlas, use Render's. The all-zero value in `.env.example` passes the build but the app refuses to start with it, and a key other than the one a database was first encrypted with is refused at its key check ([field encryption](../technical/security-and-recovery.md#field-encryption)) |
 | `BOOTSTRAP_ADMINISTRATOR_CLERK_USER_ID` | No | Clerk user ID of the first administrator (`user_…`) |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` | No, but all four or none | A private Cloudflare R2 bucket for image bytes and an API token limited to it. Without all four, image uploads are off; a partial set also logs an error |
 | `BODY_SIZE_LIMIT` | Built server only | `9M`. adapter-node otherwise refuses bodies over 512 KB, which would turn away most image uploads |
@@ -64,7 +65,7 @@ Copy `.env.example` to `.env` and fill it in. SvelteKit checks the app's variabl
 | `PORT`, `HOST` | No | Where the built server listens; default `3000` and `0.0.0.0`. Render sets `PORT` |
 | `TEST_MONGODB_URI` | Tests only | A throwaway replica set for the integration specs, which are skipped without it. They drop the database they use, so never point it at Atlas |
 
-On Render, `render.yaml` sets the Node version, the database name, `PROTOCOL_HEADER`, and `BODY_SIZE_LIMIT` (9 MB, for image uploads). The Clerk keys, MongoDB URI, bootstrap ID, and R2 settings are entered in the Render dashboard.
+On Render, `render.yaml` sets the Node version, the database name, `PROTOCOL_HEADER`, and `BODY_SIZE_LIMIT` (9 MB, for image uploads). The Clerk keys, MongoDB URI, field encryption key, bootstrap ID, and R2 settings are entered in the Render dashboard. Keep a copy of the encryption key outside Render, such as in a password manager, since backups are useless without it.
 
 ### Image storage
 
@@ -89,8 +90,8 @@ The fictional accounts, histories, and posts in the shared Atlas database were a
 ### Running the tests
 
 - **Type check, lint, and i18n:** `pnpm check`, `pnpm lint`, `pnpm i18n:check`.
-- **Unit and component tests:** `pnpm exec vitest run` runs both the `server` (Node) and `client` (Playwright Chromium) projects defined in `vite.config.ts`. Install Chromium once with `pnpm exec playwright install chromium`. To run only the server suite (as CI does), pass `--project server`. (Playwright is configured for `*.e2e.{ts,js}`, though no standalone end-to-end specs exist yet.)
-- **MongoDB integration tests:** the ten workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a local throwaway replica set on `127.0.0.1`. Each spec creates a random database name and drops it afterward, so never point `TEST_MONGODB_URI` at Atlas. Example setup with Podman (or Docker) and MongoDB 8.0, bound to loopback only:
+- **Unit and component tests:** `pnpm exec vitest run` runs both the `server` (Node) and `client` (Playwright Chromium) projects defined in `vite.config.ts`. Install Chromium once with `pnpm exec playwright install chromium`. To run only the server suite (as CI does), pass `--project server`. (Playwright is configured for `*.e2e.{ts,js}`, though no standalone end-to-end specs exist yet.) While Vitest runs, `vite.config.ts` points `MONGODB_URI` at a closed local port, so a spec that forgets to mock the database fails instead of reaching the one in `.env`.
+- **MongoDB integration tests:** the eleven workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a local throwaway replica set on `127.0.0.1`. Each spec creates a random database name and drops it afterward, so never point `TEST_MONGODB_URI` at Atlas. Example setup with Podman (or Docker) and MongoDB 8.0, bound to loopback only:
 
 ```sh
 podman run -d --name cb-mongo-test -p 127.0.0.1:27017:27017 mongo:8.0 --replSet review-test

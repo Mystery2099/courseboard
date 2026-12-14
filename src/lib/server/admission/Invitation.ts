@@ -1,17 +1,28 @@
 import type { ObjectId } from 'mongodb';
+import type { EncryptedField } from '#lib/server/security/FieldCipher.ts';
 
 export const INVITATIONS_COLLECTION_NAME = 'invitations';
 
 export const INVITATION_VALIDITY_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
 
+/** Binds an encrypted email address to its invitation, so it can't be moved to another. */
+export function invitationEmailEncryptionContext(invitationId: ObjectId): string {
+	return `${INVITATIONS_COLLECTION_NAME}.email:${invitationId.toHexString()}`;
+}
+
 /**
  * A single-use application invitation. Only the SHA-256 hash of the link token is stored, so a
- * database read never reveals a usable link.
+ * database read never reveals a usable link, and the email address is stored encrypted.
  */
 export interface InvitationDocument {
 	_id: ObjectId;
-	/** Lowercased and trimmed; matched against the redeemer's verified Clerk email addresses. */
-	email: string;
+	/** Lowercased and trimmed, then encrypted; the repository returns it in plaintext. */
+	email: EncryptedField;
+	/**
+	 * Keyed hash of the normalized email, matched against the redeemer's verified Clerk addresses.
+	 * Missing only on an invitation stored before encryption that the startup migration hasn't reached.
+	 */
+	emailHash?: string;
 	tokenHash: string;
 	createdByUserId: ObjectId;
 	createdAt: Date;
