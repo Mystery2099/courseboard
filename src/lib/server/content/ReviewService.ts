@@ -57,13 +57,14 @@ export class ReviewService {
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return null;
 		const id = new ObjectId(parsedCourseId.data);
-		if (!(await this.courses.exists(id))) return null;
 		const userId = new ObjectId(user.id);
-		const [statistics, ownReview, attempts] = await Promise.all([
+		const [courseExists, statistics, ownReview, attempts] = await Promise.all([
+			this.courses.exists(id),
 			this.reviews.getStatistics(id),
 			this.reviews.findByAuthor(id, userId),
 			this.histories.findReviewAttempts(userId, id)
 		]);
+		if (!courseExists) return null;
 		return {
 			statistics,
 			ownReviewId: ownReview && ownReview.state !== 'deleted' ? ownReview._id.toHexString() : null,
@@ -85,14 +86,14 @@ export class ReviewService {
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return { kind: 'course-not-found' };
 		const id = new ObjectId(parsedCourseId.data);
-		if (!(await this.courses.exists(id))) return { kind: 'course-not-found' };
 		const authorId = new ObjectId(author.id);
-		if (await this.reviews.findByAuthor(id, authorId)) return { kind: 'review-exists' };
-		const attempt = await this.histories.findReviewAttempt(
-			new ObjectId(request.historyEntryId),
-			authorId,
-			id
-		);
+		const [courseExists, existingReview, attempt] = await Promise.all([
+			this.courses.exists(id),
+			this.reviews.findByAuthor(id, authorId),
+			this.histories.findReviewAttempt(new ObjectId(request.historyEntryId), authorId, id)
+		]);
+		if (!courseExists) return { kind: 'course-not-found' };
+		if (existingReview) return { kind: 'review-exists' };
 		if (
 			!attempt ||
 			attempt.status !== request.acknowledgedStatus ||

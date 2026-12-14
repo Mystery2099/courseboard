@@ -56,15 +56,14 @@ export class CourseCatalogService {
 		actor: ApplicationUser | null
 	): Promise<CourseBrowseResponse | null> {
 		const user = AccessPolicy.requireAdmittedUser(actor);
-		const institution = await this.institutions.findById(new ObjectId(query.institutionId));
+		const institutionId = new ObjectId(query.institutionId);
+		const pageSize = CourseCatalogService.COURSE_PAGE_SIZE;
+		const [institution, courses] = await Promise.all([
+			this.institutions.findById(institutionId),
+			this.courses.findPageByInstitution(institutionId, query.after, pageSize + 1)
+		]);
 		if (!institution) return null;
 
-		const pageSize = CourseCatalogService.COURSE_PAGE_SIZE;
-		const courses = await this.courses.findPageByInstitution(
-			institution._id,
-			query.after,
-			pageSize + 1
-		);
 		const page = courses.slice(0, pageSize);
 		const followedCourseIds = await this.memberships.findFollowedCourseIds(
 			new ObjectId(user.id),
@@ -90,20 +89,19 @@ export class CourseCatalogService {
 		const user = AccessPolicy.requireAdmittedUser(actor);
 		const parsedCourseId = courseIdSchema.safeParse(courseId);
 		if (!parsedCourseId.success) return null;
-		const course = await this.courses.findById(new ObjectId(parsedCourseId.data));
-		if (!course) return null;
+		const courseObjectId = new ObjectId(parsedCourseId.data);
 
-		const [institution, isFollowed] = await Promise.all([
-			this.institutions.findById(course.institutionId),
-			this.memberships.exists(new ObjectId(user.id), course._id)
+		const [course, isFollowed] = await Promise.all([
+			this.courses.findDetailWithInstitution(courseObjectId),
+			this.memberships.exists(new ObjectId(user.id), courseObjectId)
 		]);
-		if (!institution) return null;
+		if (!course) return null;
 		return {
 			id: course._id.toHexString(),
 			code: course.code,
 			title: course.title,
 			description: course.description,
-			institution: { id: institution._id.toHexString(), name: institution.name },
+			institution: { id: course.institutionId.toHexString(), name: course.institutionName },
 			isFollowed
 		};
 	}

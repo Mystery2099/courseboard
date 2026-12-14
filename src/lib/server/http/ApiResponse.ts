@@ -29,7 +29,10 @@ export function apiError(
 export async function apiResponse(operation: () => Promise<Response>): Promise<Response> {
 	try {
 		const response = await operation();
-		response.headers.set('cache-control', 'no-store');
+		// The image endpoint opts into private revalidation; everything else is never cached.
+		if (response.headers.get('cache-control') !== 'private, no-cache') {
+			response.headers.set('cache-control', 'no-store');
+		}
 		return response;
 	} catch (cause) {
 		if (cause instanceof ApiInputError) {

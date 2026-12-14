@@ -73,7 +73,6 @@ it.skipIf(!testMongoDbUri)(
 			const objectStore = new InMemoryObjectStore();
 			const images = new ImageService(
 				imageRepository,
-				postRepository,
 				objectStore,
 				new FixedWindowRateLimiter(100, 60_000)
 			);

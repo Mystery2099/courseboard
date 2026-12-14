@@ -80,33 +80,42 @@ export class PostService {
 		actor: ApplicationUser | null
 	): Promise<PostListResponse | null> {
 		AccessPolicy.requireAdmittedUser(actor);
+		const parsedCourseId = courseIdSchema.safeParse(courseId);
+		if (!parsedCourseId.success) return null;
+		const courseObjectId = new ObjectId(parsedCourseId.data);
 		const { kind, filter, workload, wouldTakeAgain, after } = query;
-		const course = await this.findCourse(courseId);
-		if (!course) return null;
 		if (kind === 'review') {
 			// The schema allows `unanswered` only with questions.
 			const order = filter as ReviewListOrder;
-			return this.listReviews({
-				courseId: course.courseId,
-				order,
-				workload: workload ?? null,
-				wouldTakeAgain: wouldTakeAgain === undefined ? null : wouldTakeAgain === 'yes',
-				after: after ? ReviewPageCursor.parse(order, after) : null
-			});
+			const [courseExists, reviewsPage] = await Promise.all([
+				this.courses.exists(courseObjectId),
+				this.listReviews({
+					courseId: courseObjectId,
+					order,
+					workload: workload ?? null,
+					wouldTakeAgain: wouldTakeAgain === undefined ? null : wouldTakeAgain === 'yes',
+					after: after ? ReviewPageCursor.parse(order, after) : null
+				})
+			]);
+			return courseExists ? reviewsPage : null;
 		}
 
 		const orderedBy: PostOrderField = filter === 'active' ? 'lastActivityAt' : 'createdAt';
 		const pageSize = PostService.PAGE_SIZE;
-		const posts = await this.posts.findPage(
-			{
-				courseId: course.courseId,
-				kinds: kind ? [kind] : POST_KINDS,
-				orderedBy,
-				onlyWithoutReplies: filter === 'unanswered',
-				after: after ? PostService.toPagePosition(after) : null
-			},
-			pageSize + 1
-		);
+		const [courseExists, posts] = await Promise.all([
+			this.courses.exists(courseObjectId),
+			this.posts.findPage(
+				{
+					courseId: courseObjectId,
+					kinds: kind ? [kind] : POST_KINDS,
+					orderedBy,
+					onlyWithoutReplies: filter === 'unanswered',
+					after: after ? PostService.toPagePosition(after) : null
+				},
+				pageSize + 1
+			)
+		]);
+		if (!courseExists) return null;
 		const page = posts.slice(0, pageSize);
 		const lastPost = page.at(-1);
 		return {

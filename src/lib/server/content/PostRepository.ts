@@ -31,8 +31,9 @@ export class PostRepository {
 	}
 
 	async ensureIndexes(): Promise<void> {
-		// Serves a course view ordered by activity. With `kind` as an `$in`, MongoDB merges the sorted
-		// runs of each kind, so the overview uses it too.
+		// Serves the course overview, every kind ordered by activity, in one index range.
+		await this.collection().createIndex({ courseId: 1, lastActivityAt: -1, _id: -1 });
+		// Serves one kind's view ordered by activity.
 		await this.collection().createIndex({ courseId: 1, kind: 1, lastActivityAt: -1, _id: -1 });
 		// Newest and Unanswered order by creation; without this they sort every post of the kind.
 		await this.collection().createIndex({ courseId: 1, kind: 1, createdAt: -1, _id: -1 });

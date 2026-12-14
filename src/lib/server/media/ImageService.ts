@@ -5,7 +5,6 @@ import {
 	type ImageAttachment
 } from '#lib/contracts/ImageContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
-import { postRepository, type PostRepository } from '#lib/server/content/PostRepository.ts';
 import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -53,7 +52,6 @@ export class ImageService {
 
 	constructor(
 		private readonly images: ImageRepository,
-		private readonly posts: PostRepository,
 		private readonly objectStore: ImageObjectStore | null,
 		private readonly uploadsByUser: FixedWindowRateLimiter
 	) {}
@@ -77,7 +75,10 @@ export class ImageService {
 		}
 	}
 
-	/** Bodies arrive outside the queue, so a slow connection doesn't hold up anyone else's upload. */
+	/**
+	 * Bodies arrive outside the queue, and only Sharp decoding runs serially so two simultaneous
+	 * uploads can overlap their R2 and MongoDB network I/O without spiking memory.
+	 */
 	private async receiveAndStore(
 		readBody: ImageBodyReader,
 		uploaderId: string,
@@ -86,8 +87,8 @@ export class ImageService {
 		const upload = await readBody();
 		if (!upload) return { kind: 'too-large' };
 
-		const result = await this.processingQueue.run(async (): Promise<ImageUploadResult> => {
-			const processing = await ImageProcessor.process(upload);
+		try {
+			const processing = await this.processingQueue.run(() => ImageProcessor.process(upload));
 			if (processing.kind !== 'processed') return processing;
 
 			const { image: processed } = processing;
@@ -115,10 +116,11 @@ export class ImageService {
 				kind: 'uploaded',
 				image: { id: imageId.toHexString(), width: image.width, height: image.height }
 			};
-		});
-		// Cleanup runs after the upload, so a slow R2 delete never holds anyone's upload.
-		void this.sweepAbandonedUploads();
-		return result;
+		} finally {
+			// Cleanup runs after every processed attempt (including `storage-full`) so abandoned uploads
+			// free quota immediately without holding up the response.
+			void this.sweepAbandonedUploads();
+		}
 	}
 
 	/**
@@ -189,6 +191,25 @@ export class ImageService {
 	}
 
 	/**
+	 * Resolves the object key when the reader can still see the post this image belongs to, directly
+	 * or through one of its replies. Callers can return 304 before fetching from R2 when cached.
+	 */
+	async resolveReadableObjectKey(
+		imageId: string,
+		actor: ApplicationUser | null
+	): Promise<string | null> {
+		AccessPolicy.requireAdmittedUser(actor);
+		const parsedImageId = imageIdSchema.safeParse(imageId);
+		if (!parsedImageId.success || !this.objectStore) return null;
+		return this.images.findReadableObjectKey(new ObjectId(parsedImageId.data));
+	}
+
+	/** Streams the bytes for an object key that already passed `resolveReadableObjectKey`. */
+	openObject(objectKey: string): Promise<ReadableStream<Uint8Array> | null> {
+		return this.objectStore ? this.objectStore.get(objectKey) : Promise.resolve(null);
+	}
+
+	/**
 	 * The image's bytes, or null unless the reader can still see the post it belongs to, directly or
 	 * through one of its replies.
 	 */
@@ -196,17 +217,9 @@ export class ImageService {
 		imageId: string,
 		actor: ApplicationUser | null
 	): Promise<ReadableStream<Uint8Array> | null> {
-		AccessPolicy.requireAdmittedUser(actor);
-		const parsedImageId = imageIdSchema.safeParse(imageId);
-		if (!parsedImageId.success || !this.objectStore) return null;
-		const image = await this.images.findAttached(new ObjectId(parsedImageId.data));
-		if (!image?.postId) return null;
-		// A deleted post's own images are gone, but its replies' images keep loading.
-		const isPostReadable = image.replyId
-			? await this.posts.isReadable(image.postId)
-			: await this.posts.isVisible(image.postId);
-		if (!isPostReadable) return null;
-		return this.objectStore.get(image.objectKey);
+		const objectKey = await this.resolveReadableObjectKey(imageId, actor);
+		if (!objectKey) return null;
+		return this.openObject(objectKey);
 	}
 
 	/**
@@ -273,7 +286,6 @@ export class ImageService {
 
 export const imageService = new ImageService(
 	imageRepository,
-	postRepository,
 	R2ImageObjectStore.fromEnvironment(),
 	new FixedWindowRateLimiter(UPLOADS_PER_HOUR, HOUR_IN_MILLISECONDS)
 );
