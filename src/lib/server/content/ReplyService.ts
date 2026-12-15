@@ -237,20 +237,17 @@ export class ReplyService {
 			return false;
 		const postObjectId = new ObjectId(postId);
 		const replyObjectId = new ObjectId(replyId);
+		const authorId = new ObjectId(author.id);
 		const deleted = await mongoClientProvider.runInTransaction(async (session) => {
-			const reply = await this.replies.markDeleted(
-				postObjectId,
-				replyObjectId,
-				new ObjectId(author.id),
-				session
-			);
+			const reply = await this.replies.markDeleted(postObjectId, replyObjectId, authorId, session);
 			if (!reply) return null;
 			const post = await this.posts.recordReplyDeletion(postObjectId, replyObjectId, session);
 			await this.images.releaseImages(reply.images ?? [], session);
 			await this.reactions.deleteForReply(postObjectId, replyObjectId, session);
 			return { post, reply };
 		});
-		if (!deleted) return false;
+		// A retry after a lost response succeeds without counting or publishing the deletion twice.
+		if (!deleted) return this.replies.wasDeletedBy(postObjectId, replyObjectId, authorId);
 		const { post, reply } = deleted;
 		if (!post.removedAt && post.state !== 'removed') {
 			this.events.publishReplyDeleted(

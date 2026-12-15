@@ -113,7 +113,7 @@ Profile pages for other students live at `/users/{username}`. They show the pers
 | `GET /api/posts/{postId}/replies?after=…` | Admitted user | One page of 30 replies, oldest first, each with its `images` |
 | `POST /api/posts/{postId}/replies` | Admitted user with a profile | JSON `{ bodyMarkdown, parentReplyId?, submissionId, images? }`; returns the reply with status 201. `images` works as on posts. 409 `post-locked`, `parent-reply-unavailable`, or `image-unavailable`, 429 `too-many-replies` (60 an hour). A retried submission that was already stored isn't counted again |
 | `GET /api/posts/{postId}/replies/{replyId}` | Admitted user | The linked reply and its parent, used to refresh replies outside loaded pages after reconnecting |
-| `DELETE /api/posts/{postId}/replies/{replyId}` | Reply author | Leaves a placeholder. 204 on success, 404 for an unavailable reply or a different author |
+| `DELETE /api/posts/{postId}/replies/{replyId}` | Reply author | Leaves a placeholder. 204 on success or a retry by the same author, 404 for an unavailable reply or a different author |
 | `PUT /api/posts/{postId}/accepted-reply` | The question's author | JSON `{ replyId }`; chooses or replaces the accepted reply and returns the post. 409 on a discussion |
 | `DELETE /api/posts/{postId}/accepted-reply` | The question's author | No body; clears it and returns the post |
 | `PUT /api/posts/{postId}/lock` | The course's moderators and active administrators | JSON `{}`; locks the thread and returns the post. 403 `forbidden` for anyone else |

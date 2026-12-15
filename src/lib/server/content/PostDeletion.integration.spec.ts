@@ -171,7 +171,8 @@ it.skipIf(!testMongoDbUri)(
 				replyService.deleteReply(postId, replyId, reader),
 				replyService.deleteReply(postId, replyId, reader)
 			]);
-			expect(outcomes.sort()).toEqual([false, true]);
+			expect(outcomes).toEqual([true, true]);
+			expect(await replyService.deleteReply(postId, replyId, administrator)).toBe(false);
 			const placeholder = {
 				id: replyId,
 				isDeleted: true,

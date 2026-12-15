@@ -185,6 +185,7 @@
 
 	const deletions = getReplyDeletions();
 	let deletingId = $state<string | null>(null);
+	let deletionFocusTarget: HTMLElement | null = null;
 	let keepButton = $state<HTMLButtonElement | null>(null);
 	const deleteReplyMutation = createMutation(() => ({
 		mutationFn: async (replyId: string) => {
@@ -211,9 +212,13 @@
 			setAcceptedReply: (replyId) => acceptedReplyMutation.mutate(replyId)
 		},
 		() => threadPath,
-		(id) => {
-			if (!deleteReplyMutation.isPending) {
+		{
+			get isPending() {
+				return deleteReplyMutation.isPending;
+			},
+			confirm(id) {
 				deleteReplyMutation.reset();
+				deletionFocusTarget = ReplyElement.find(id);
 				deletingId = id;
 			}
 		}
@@ -396,7 +401,16 @@
 		if (!open) deletingId = null;
 	}}
 >
-	<AlertDialog.Content onOpenAutoFocus={focusWhenDialogOpens(() => keepButton)}>
+	<AlertDialog.Content
+		onOpenAutoFocus={focusWhenDialogOpens(() => keepButton)}
+		onCloseAutoFocus={(event) => {
+			if (deletionFocusTarget?.isConnected) {
+				event.preventDefault();
+				deletionFocusTarget.focus({ preventScroll: true });
+			}
+			deletionFocusTarget = null;
+		}}
+	>
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.thread_delete_reply_confirm()}</AlertDialog.Title>
 			<AlertDialog.Description>{m.thread_delete_reply_explanation()}</AlertDialog.Description>
@@ -406,7 +420,9 @@
 			<AlertDialog.Action
 				variant="destructive"
 				onclick={() => {
-					if (deletingId) deleteReplyMutation.mutate(deletingId);
+					if (!deletingId) return;
+					deleteReplyMutation.mutate(deletingId);
+					deletingId = null;
 				}}>{m.thread_delete_reply()}</AlertDialog.Action
 			>
 		</AlertDialog.Footer>

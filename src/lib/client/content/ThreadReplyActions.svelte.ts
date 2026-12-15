@@ -36,7 +36,7 @@ export class ThreadReplyActions {
 		private readonly composers: ThreadReplyComposers,
 		private readonly acceptedReply: AcceptedReplyControl,
 		private readonly threadPath: () => string,
-		private readonly confirmDeletion: (id: string) => void
+		private readonly deletion: { readonly isPending: boolean; confirm(id: string): void }
 	) {
 		onDestroy(() => clearTimeout(this.#copyNoticeTimer));
 	}
@@ -99,7 +99,8 @@ export class ThreadReplyActions {
 				id: 'delete-reply',
 				label: m.thread_delete_reply(),
 				icon: Trash,
-				run: () => this.confirmDeletion(reply.id)
+				disabled: this.deletion.isPending,
+				run: () => this.deletion.confirm(reply.id)
 			});
 		}
 		return actions;

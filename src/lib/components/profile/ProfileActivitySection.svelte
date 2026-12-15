@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -56,7 +57,6 @@
 
 	const pages = $derived(activityQuery.data?.pages ?? []);
 	const posts = $derived(pages.flatMap((page) => (page.type === 'replies' ? [] : page.posts)));
-	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
 	const deletions = getReplyDeletions();
 	const replies = $derived(
 		pages

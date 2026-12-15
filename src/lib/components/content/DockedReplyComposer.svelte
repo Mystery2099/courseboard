@@ -225,8 +225,7 @@
 >
 	<div class="relative mx-auto max-w-3xl">
 		{#if targetDeleted}<p role="status" class="text-sm">
-				{m.thread_reply_deleted()}
-				{m.error_parent_reply_unavailable()}
+				{m.thread_deleted_reply_target()}
 			</p>{/if}
 		<MentionSuggestions field={bodyField} placement="above" />
 		<p class="sr-only" aria-live="polite">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
 	import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -32,7 +33,6 @@
 		initialData: { pages: [data.mentions], pageParams: [null] },
 		initialDataUpdatedAt: data.loadedAt
 	}));
-	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
 	const deletions = getReplyDeletions();
 	const mentions = $derived(
 		mentionsQuery.data?.pages

@@ -110,7 +110,8 @@ export class ThreadReplyLoader {
 				const ids = replyIdsOf(this.storedReplies());
 				if (linkedId) ids.add(linkedId);
 				for (const id of ids) {
-					if (loaded.has(id) || this.isDeleted(id)) continue;
+					// Even a deleted linked child can have a parent that changed while disconnected.
+					if (loaded.has(id) || (id !== linkedId && this.isDeleted(id))) continue;
 					void PostApiClient.getLinkedReply(postId, id)
 						.then(({ reply, parentReply }) => {
 							for (const item of [reply, parentReply])

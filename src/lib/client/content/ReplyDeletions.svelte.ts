@@ -14,9 +14,13 @@ export class ReplyDeletions {
 	record({ courseId, postId, replyId }: ReplyDeletedEvent): void {
 		if (this.ids.has(replyId)) return;
 		this.ids.add(replyId);
+		// The placeholder is already visible. Refetching pages would reveal replies waiting behind a notice.
+		void this.queries.invalidateQueries({
+			queryKey: postQueryKeys.replies(postId),
+			refetchType: 'none'
+		});
 		for (const queryKey of [
 			postQueryKeys.detail(postId),
-			postQueryKeys.replies(postId),
 			postQueryKeys.lists(courseId),
 			reactionQueryKeys.thread(postId),
 			mentionQueryKeys.list(),

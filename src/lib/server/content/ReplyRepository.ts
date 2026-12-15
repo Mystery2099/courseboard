@@ -77,6 +77,15 @@ export class ReplyRepository {
 		);
 	}
 
+	async wasDeletedBy(postId: ObjectId, replyId: ObjectId, authorId: ObjectId): Promise<boolean> {
+		return (
+			(await this.collection().countDocuments(
+				{ _id: replyId, postId, authorId, state: 'deleted' },
+				{ limit: 1 }
+			)) === 1
+		);
+	}
+
 	async findPlacement(replyId: ObjectId, session?: ClientSession): Promise<ReplyPlacement | null> {
 		return this.collection().findOne(
 			{ _id: replyId, state: { $ne: 'deleted' } },
