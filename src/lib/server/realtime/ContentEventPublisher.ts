@@ -44,15 +44,22 @@ export class SocketContentEventPublisher implements ContentEventPublisher {
 	}
 
 	publishReplyDeleted(event: ReplyDeletedEvent, affectedUserIds: string[]): void {
+		const server = globalThis.academicPlatformSocketServer;
+		if (!server) return;
+		const rooms = [
+			RealtimeRooms.forCourse(event.courseId),
+			...affectedUserIds.map((id) => RealtimeRooms.forUser(id))
+		];
 		try {
-			globalThis.academicPlatformSocketServer
-				?.to([
-					RealtimeRooms.forCourse(event.courseId),
-					...affectedUserIds.map((id) => RealtimeRooms.forUser(id))
-				])
-				.emit(REALTIME_MESSAGES.replyDeleted, event);
+			server.to(rooms).emit(REALTIME_MESSAGES.replyDeleted, event);
 		} catch (error) {
 			console.error("Couldn't announce reply deletion:", error);
+			// Rejoining the affected rooms refreshes the thread, activity and mentions over HTTP.
+			try {
+				server.in(rooms).disconnectSockets(true);
+			} catch (disconnectError) {
+				console.error("Couldn't reconnect affected readers:", disconnectError);
+			}
 		}
 	}
 

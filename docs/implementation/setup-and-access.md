@@ -107,6 +107,7 @@ until podman exec cb-mongo-test mongosh --quiet --eval "db.adminCommand('ping').
 ### Maintenance and recovery
 
 - **Pull request previews share the production database.** Render builds a preview for each PR against the same Atlas database and Clerk instance. For schema or index cutovers where old and new releases can't coexist, put `[skip preview]` in the PR title (see [data model simplification](../technical/data-model-simplification.md)).
+- **Reply deletion rollout.** Use `[skip preview]` for the first release. Keep older previews and local builds off the shared database. [Render switches new traffic to the replacement instance](https://render.com/docs/deploys#zero-downtime-deploys), but requests on the previous instance can finish. Deploy between class sessions and let the old instance drain before using deletion. Older builds can still accept answers and add reactions to deleted replies.
 - **Moderation and accounts:** administrators manage invitations, courses, moderators, and the word filter under **Admin**, review and restore removed posts under **Admin → Moderation log**, and suspend or reinstate members from the member's `/users/{username}` profile page.
 - **Backups and recovery:** Atlas Free has no automated backups. Run manual `mongodump` exports and follow the [security and recovery plan](../technical/security-and-recovery.md#data-recovery). Local and scratch-database restores have been tested; account reconciliation (step 6) and a full Atlas/R2 restore haven't been run yet.
 
