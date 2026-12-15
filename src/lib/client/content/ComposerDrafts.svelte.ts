@@ -21,6 +21,14 @@ export class ComposerDraftTarget {
 	static newPost(courseId: string, threadKind: string): ComposerDraftTarget {
 		return new ComposerDraftTarget(`draft:post:${courseId}:${threadKind}`);
 	}
+
+	static postEdit(postId: string): ComposerDraftTarget {
+		return new ComposerDraftTarget(`draft:edit:post:${postId}`);
+	}
+
+	static replyEdit(replyId: string): ComposerDraftTarget {
+		return new ComposerDraftTarget(`draft:edit:reply:${replyId}`);
+	}
 }
 
 function parseDraftText(value: unknown): ComposerDraftText | null {
@@ -34,6 +42,10 @@ function isSameText(first: ComposerDraftText, second: ComposerDraftText): boolea
 	return first.title === second.title && first.bodyMarkdown === second.bodyMarkdown;
 }
 
+function isBlank(text: ComposerDraftText): boolean {
+	return text.title.trim() === '' && text.bodyMarkdown.trim() === '';
+}
+
 /**
  * A composer's text, saved on every change so it survives leaving the page or the browser closing
  * a background tab. When storage fails it is kept in memory until the tab closes or the account
@@ -42,6 +54,8 @@ function isSameText(first: ComposerDraftText, second: ComposerDraftText): boolea
 export class ComposerDraft {
 	private titleText = $state('');
 	private bodyMarkdownText = $state('');
+	/** The saved content an edit last started from. */
+	private editingStartText: ComposerDraftText | null = null;
 
 	constructor(
 		private readonly storage: AccountLocalStorage,
@@ -83,8 +97,51 @@ export class ComposerDraft {
 		const storedValue = this.storage.read(this.accountId, this.target.key);
 		if (storedValue === undefined) return;
 		const storedText = parseDraftText(storedValue);
+		// Another tab saved or dropped this edit. The text here stays instead of going blank, but
+		// counts as unchanged, so reopening starts from the saved content.
+		if (!storedText && this.editingStartText !== null) {
+			this.editingStartText = { title: this.titleText, bodyMarkdown: this.bodyMarkdownText };
+			return;
+		}
 		this.titleText = storedText?.title ?? '';
 		this.bodyMarkdownText = storedText?.bodyMarkdown ?? '';
+	}
+
+	/**
+	 * Starts an edit from the saved content unless unsaved changes are kept. The text is stored only
+	 * once it is changed, so an edit opened and left alone keeps no draft.
+	 */
+	startEditing(savedText: ComposerDraftText): void {
+		const currentText = { title: this.titleText, bodyMarkdown: this.bodyMarkdownText };
+		// Changes kept only in memory, because storage failed, count as unsaved changes too.
+		const hasChangesInMemory =
+			this.editingStartText !== null && !isSameText(currentText, this.editingStartText);
+		const keepsCurrentText =
+			this.storedTextExists() || (hasChangesInMemory && !isBlank(currentText));
+		this.editingStartText = savedText;
+		if (keepsCurrentText) return;
+		this.titleText = savedText.title;
+		this.bodyMarkdownText = savedText.bodyMarkdown;
+	}
+
+	/**
+	 * Marks the sent edit as the saved content, keeping the text shown, so an editor reopened while
+	 * the save was out doesn't go blank. Text changed since, here or in another tab, stays a draft.
+	 */
+	markSaved(sentText: ComposerDraftText): void {
+		if (!isSameText({ title: this.titleText, bodyMarkdown: this.bodyMarkdownText }, sentText)) {
+			return;
+		}
+		this.editingStartText = sentText;
+		const storedText = this.accountId
+			? parseDraftText(this.storage.read(this.accountId, this.target.key))
+			: null;
+		if (storedText && !isSameText(storedText, sentText)) {
+			this.titleText = storedText.title;
+			this.bodyMarkdownText = storedText.bodyMarkdown;
+		} else {
+			this.save();
+		}
 	}
 
 	clear(): void {
@@ -112,9 +169,20 @@ export class ComposerDraft {
 		}
 	}
 
+	private storedTextExists(): boolean {
+		return (
+			this.accountId !== null &&
+			parseDraftText(this.storage.read(this.accountId, this.target.key)) !== null
+		);
+	}
+
 	private save(): void {
 		if (this.accountId === null) return;
-		if (this.titleText.trim() === '' && this.bodyMarkdownText.trim() === '') {
+		const currentText = { title: this.titleText, bodyMarkdown: this.bodyMarkdownText };
+		// An edit changed back to the saved content keeps no draft, so it reopens from newer saves.
+		const matchesSavedContent =
+			this.editingStartText !== null && isSameText(currentText, this.editingStartText);
+		if (isBlank(currentText) || matchesSavedContent) {
 			this.storage.remove(this.accountId, this.target.key);
 		} else {
 			this.storage.write(this.accountId, this.target.key, {

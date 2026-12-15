@@ -82,6 +82,8 @@
 			activeIndex = 0;
 		};
 		const close = () => (mentionQuery = null);
+		// A field removed while focused blurs mid-render, where Svelte forbids state changes.
+		const closeAfterBlur = () => queueMicrotask(close);
 		const handleKeydown = (event: KeyboardEvent) => {
 			if (!isOpen || event.isComposing) return;
 			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -108,7 +110,7 @@
 		textField.addEventListener('click', findQuery, { signal });
 		textField.addEventListener('keyup', findQuery, { signal });
 		textField.addEventListener('keydown', handleKeydown, { signal });
-		textField.addEventListener('blur', close, { signal });
+		textField.addEventListener('blur', closeAfterBlur, { signal });
 		return () => listeners.abort();
 	});
 

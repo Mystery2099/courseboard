@@ -55,5 +55,5 @@
 	bind:open={isComposerOpen}
 	{courseId}
 	{kind}
-	onCreated={(post) => goto(resolve(THREAD_ROUTE_IDS[kind], { courseId, postId: post.id }))}
+	onSaved={(post) => goto(resolve(THREAD_ROUTE_IDS[kind], { courseId, postId: post.id }))}
 />

@@ -4,15 +4,17 @@ import {
 	postIdSchema,
 	type LinkedReplyResponse,
 	type ParsedCreateReplyRequest,
+	type ParsedUpdateReplyRequest,
 	type ReplyCreationResult,
 	type ReplyListQuery,
 	type ReplyListResponse,
-	type ReplyResponse
+	type ReplyResponse,
+	type ReplyUpdateResult
 } from '#lib/contracts/PostContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { AttachedImageMapper, ImageUnavailableError } from '#lib/server/media/AttachedImage.ts';
 import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
-import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
+import { mentionService, MentionService } from '#lib/server/mentions/MentionService.ts';
 import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
@@ -26,6 +28,7 @@ import { replyCreationRateLimiter } from './ContentCreationRateLimits.ts';
 import { reactionRepository, type ReactionRepository } from './ReactionRepository.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import type { ReplyDocument, ReplyWithAuthor } from './Reply.ts';
+import type { StoredContentEdit } from './Post.ts';
 import { replyRepository, type ReplyRepository } from './ReplyRepository.ts';
 import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 
@@ -64,7 +67,7 @@ export class ReplyService {
 		const page = replies.slice(0, pageSize);
 		const lastReply = page.at(-1);
 		return {
-			replies: page.map((reply) => ReplyService.toResponse(reply, viewer.id)),
+			replies: page.map((reply) => ReplyService.toResponse(reply, viewer)),
 			nextCursor: lastReply && replies.length > pageSize ? lastReply._id.toHexString() : null
 		};
 	}
@@ -87,13 +90,14 @@ export class ReplyService {
 
 		const reply = await this.replies.findInPost(postObjectId, new ObjectId(parsedReplyId.data));
 		if (!reply) return null;
-		if (!reply.parentReplyId)
-			return { reply: ReplyService.toResponse(reply, viewer.id), parentReply: null };
+		if (!reply.parentReplyId) {
+			return { reply: ReplyService.toResponse(reply, viewer), parentReply: null };
+		}
 		const parentReply = await this.replies.findInPost(postObjectId, reply.parentReplyId);
 		if (!parentReply) return null;
 		return {
-			reply: ReplyService.toResponse(reply, viewer.id),
-			parentReply: ReplyService.toResponse(parentReply, viewer.id)
+			reply: ReplyService.toResponse(reply, viewer),
+			parentReply: ReplyService.toResponse(parentReply, viewer)
 		};
 	}
 
@@ -115,13 +119,13 @@ export class ReplyService {
 
 		const storedEarlier = await this.replies.findBySubmission(authorId, request.submissionId);
 		if (storedEarlier)
-			return { kind: 'created', reply: ReplyService.toResponse(storedEarlier, author.id) };
+			return { kind: 'created', reply: ReplyService.toResponse(storedEarlier, author) };
 
 		const parentReplyId = request.parentReplyId ? new ObjectId(request.parentReplyId) : null;
 		const post = await this.posts.findById(postObjectId);
 		if (!post) return { kind: 'post-not-found' };
 		if (post.lockedAt) {
-			return this.refuseUnlessStored(authorId, request.submissionId, { kind: 'post-locked' });
+			return this.refuseUnlessStored(author, request.submissionId, { kind: 'post-locked' });
 		}
 
 		await this.wordFilter.requireAllowed({
@@ -134,8 +138,7 @@ export class ReplyService {
 		} catch (cause) {
 			// A retry that overlapped its original request may find the reply stored by now.
 			const stored = await this.replies.findBySubmission(authorId, request.submissionId);
-			if (stored)
-				return { kind: 'created', reply: ReplyService.toResponse(stored, authorId.toHexString()) };
+			if (stored) return { kind: 'created', reply: ReplyService.toResponse(stored, author) };
 			throw cause;
 		}
 		const mentioned = await this.mentions.resolveMentions(request.bodyMarkdown, author);
@@ -176,11 +179,11 @@ export class ReplyService {
 				return 'stored' as const;
 			});
 			if (result !== 'stored')
-				return this.refuseUnlessStored(authorId, request.submissionId, { kind: result });
+				return this.refuseUnlessStored(author, request.submissionId, { kind: result });
 		} catch (cause) {
 			// A concurrent request with the same submission may have claimed the images with its reply.
 			if (cause instanceof ImageUnavailableError) {
-				return this.refuseUnlessStored(authorId, request.submissionId, {
+				return this.refuseUnlessStored(author, request.submissionId, {
 					kind: 'image-unavailable'
 				});
 			}
@@ -193,7 +196,7 @@ export class ReplyService {
 				request.submissionId
 			);
 			if (!storedConcurrently) throw cause;
-			return { kind: 'created', reply: ReplyService.toResponse(storedConcurrently, author.id) };
+			return { kind: 'created', reply: ReplyService.toResponse(storedConcurrently, author) };
 		} finally {
 			await session.endSession();
 		}
@@ -208,8 +211,107 @@ export class ReplyService {
 		const { username, displayName } = author.profile;
 		return {
 			kind: 'created',
-			reply: ReplyService.toResponse({ ...reply, author: { username, displayName } }, author.id)
+			reply: ReplyService.toResponse({ ...reply, author: { username, displayName } }, author)
 		};
+	}
+
+	/**
+	 * Replaces the author's own reply, with the same checks as sending it but no rate limit. Replies
+	 * stay editable in locked threads and under a deleted post's placeholder, but not once a moderator
+	 * removed the thread. Images left out are deleted, and only newly mentioned people are notified.
+	 */
+	async updateReply(
+		postId: string,
+		replyId: string,
+		request: ParsedUpdateReplyRequest,
+		actor: ApplicationUser | null
+	): Promise<ReplyUpdateResult> {
+		const author = AccessPolicy.requireOnboardedUser(actor);
+		const parsedPostId = postIdSchema.safeParse(postId);
+		const parsedReplyId = objectIdSchema.safeParse(replyId);
+		if (!parsedPostId.success || !parsedReplyId.success) return { kind: 'reply-not-found' };
+		const postObjectId = new ObjectId(parsedPostId.data);
+		const replyObjectId = new ObjectId(parsedReplyId.data);
+		const authorId = new ObjectId(author.id);
+		const [post, before] = await Promise.all([
+			this.posts.findReadableById(postObjectId),
+			this.replies.findInPost(postObjectId, replyObjectId)
+		]);
+		if (!post || !before?.authorId.equals(authorId) || before.state === 'deleted')
+			return { kind: 'reply-not-found' };
+		await this.wordFilter.requireAllowed({
+			plainTextFields: ProfanityFilter.imageDescriptionFields(request.images),
+			markdownFields: { bodyMarkdown: request.bodyMarkdown }
+		});
+		const previousMentions = before.mentions ?? [];
+		const resolvedMentions = await this.mentions.resolveEditedMentions(
+			request.bodyMarkdown,
+			author,
+			previousMentions
+		);
+
+		let stored: StoredContentEdit | null;
+		try {
+			stored = await mongoClientProvider.runInTransaction(async (session) => {
+				// Checked again in the transaction, so a removal committed since the read above stops it.
+				if (!(await this.posts.isReadable(postObjectId, session))) return null;
+				const current = await this.replies.findOwnedInPost(
+					postObjectId,
+					replyObjectId,
+					authorId,
+					session
+				);
+				if (!current) return null;
+				const mentions = MentionService.withoutUnlinked(
+					resolvedMentions,
+					previousMentions,
+					current.mentions ?? []
+				);
+				const replacement = await this.images.replaceImages(
+					current.images ?? [],
+					request.images,
+					authorId,
+					{ postId: postObjectId, replyId: replyObjectId },
+					session
+				);
+				// Throwing aborts the transaction, so no new image stays claimed without the edit.
+				if (!replacement) throw new ImageUnavailableError();
+				const edit = {
+					bodyMarkdown: request.bodyMarkdown,
+					images: replacement.images,
+					mentions,
+					editedAt: new Date()
+				};
+				const isUpdated = await this.replies.updateOwnedInPost(
+					postObjectId,
+					replyObjectId,
+					authorId,
+					edit,
+					session
+				);
+				return isUpdated ? { edit, releasedImages: replacement.releasedImages } : null;
+			});
+		} catch (cause) {
+			if (cause instanceof ImageUnavailableError) return { kind: 'image-unavailable' };
+			throw cause;
+		}
+		if (!stored) return { kind: 'reply-not-found' };
+		const { edit, releasedImages } = stored;
+		void this.images
+			.deleteReleasedImages(releasedImages)
+			.catch((cause: unknown) => console.error("Couldn't delete an edited reply's images:", cause));
+		const event = {
+			courseId: post.courseId.toHexString(),
+			postId: parsedPostId.data,
+			replyId: parsedReplyId.data
+		};
+		this.events.publishReplyEdited(event);
+		this.mentions.announceMentions(
+			MentionService.newlyMentioned(edit.mentions, previousMentions),
+			{ ...event, postKind: post.kind },
+			author.id
+		);
+		return { kind: 'updated', reply: ReplyService.toResponse({ ...before, ...edit }, author) };
 	}
 
 	/**
@@ -217,14 +319,12 @@ export class ReplyService {
 	 * refusal, so look once more before telling the client it wasn't sent.
 	 */
 	private async refuseUnlessStored(
-		authorId: ObjectId,
+		author: ApplicationUser,
 		submissionId: string,
 		refusal: ReplyCreationResult
 	): Promise<ReplyCreationResult> {
-		const stored = await this.replies.findBySubmission(authorId, submissionId);
-		return stored
-			? { kind: 'created', reply: ReplyService.toResponse(stored, authorId.toHexString()) }
-			: refusal;
+		const stored = await this.replies.findBySubmission(new ObjectId(author.id), submissionId);
+		return stored ? { kind: 'created', reply: ReplyService.toResponse(stored, author) } : refusal;
 	}
 
 	async deleteReply(
@@ -265,19 +365,22 @@ export class ReplyService {
 		return true;
 	}
 
-	private static toResponse(reply: ReplyWithAuthor, viewerId: string): ReplyResponse {
+	/** Replies are only listed while their thread can be read, so their live author may change them. */
+	private static toResponse(reply: ReplyWithAuthor, viewer: ApplicationUser): ReplyResponse {
 		const isDeleted = reply.state === 'deleted';
+		const isOwnLiveReply = !isDeleted && reply.authorId.toHexString() === viewer.id;
 		return {
 			id: reply._id.toHexString(),
 			isDeleted,
-			viewerPermissions: { canDelete: !isDeleted && reply.authorId.toHexString() === viewerId },
 			postId: reply.postId.toHexString(),
 			parentReplyId: reply.parentReplyId?.toHexString() ?? null,
 			author: reply.author,
 			bodyMarkdown: reply.bodyMarkdown,
 			mentionedUsernames: (reply.mentions ?? []).map((mentioned) => mentioned.username),
 			images: AttachedImageMapper.toResponses(reply.images),
-			createdAt: reply.createdAt.toISOString()
+			createdAt: reply.createdAt.toISOString(),
+			...(!isDeleted && reply.editedAt && { editedAt: reply.editedAt.toISOString() }),
+			viewerPermissions: { canEdit: isOwnLiveReply, canDelete: isOwnLiveReply }
 		};
 	}
 }

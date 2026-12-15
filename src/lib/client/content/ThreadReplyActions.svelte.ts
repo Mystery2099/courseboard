@@ -1,10 +1,11 @@
-import { onDestroy } from 'svelte';
+import { onDestroy, tick } from 'svelte';
 import { page } from '$app/state';
 import { m } from '#lib/paraglide/messages.js';
 import Trash from 'lucide-svelte/icons/trash-2';
 import CircleCheck from 'lucide-svelte/icons/circle-check';
 import CircleX from 'lucide-svelte/icons/circle-x';
 import Copy from 'lucide-svelte/icons/copy';
+import Pencil from 'lucide-svelte/icons/pencil';
 import LinkIcon from 'lucide-svelte/icons/link';
 import ReplyIcon from 'lucide-svelte/icons/reply';
 import { LINKED_REPLY_QUERY_PARAMETER, type ReplyResponse } from '#lib/contracts/PostContract.ts';
@@ -18,6 +19,11 @@ import type { ThreadReplyLoader } from './ThreadReplyLoader.svelte.ts';
 export interface AcceptedReplyControl {
 	readonly isPending: boolean;
 	setAcceptedReply(replyId: string | null): void;
+}
+
+/** Editing a reply in place, which the thread tracks. */
+export interface ReplyEditingControl {
+	startEditing(replyId: string): void;
 }
 
 /**
@@ -35,6 +41,7 @@ export class ThreadReplyActions {
 		private readonly replyLoader: ThreadReplyLoader,
 		private readonly composers: ThreadReplyComposers,
 		private readonly acceptedReply: AcceptedReplyControl,
+		private readonly replyEditing: ReplyEditingControl,
 		private readonly threadPath: () => string,
 		private readonly deletion: { readonly isPending: boolean; confirm(id: string): void }
 	) {
@@ -84,6 +91,19 @@ export class ThreadReplyActions {
 					m.thread_reply_link_copy_failed()
 				)
 		});
+		// A removed thread can't be changed, but replies under a deleted post's placeholder can.
+		if (reply.viewerPermissions.canEdit && !this.postLoader.isRemoved) {
+			actions.push({
+				id: 'edit',
+				label: m.thread_edit_reply(),
+				icon: Pencil,
+				run: () => this.replyEditing.startEditing(reply.id),
+				moveFocus: () =>
+					void tick().then(() =>
+						document.getElementById(ReplyElement.editorFieldId(reply.id))?.focus()
+					)
+			});
+		}
 		if (post.viewerPermissions.canChooseAcceptedReply && !this.postLoader.isClosed) {
 			const isAccepted = reply.id === post.acceptedReplyId;
 			actions.push({

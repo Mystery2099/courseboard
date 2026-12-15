@@ -17,6 +17,7 @@ export class PostPlaceholder {
 				canLock: false,
 				canRemove: false,
 				canEditReview: false,
+				canEditPost: false,
 				canDelete: false
 			}
 		};

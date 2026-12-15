@@ -4,7 +4,8 @@ import { removePostSchema } from '#lib/contracts/ModerationContract.ts';
 import {
 	createPostSchema,
 	createReplySchema,
-	postListQuerySchema
+	postListQuerySchema,
+	updateReplySchema
 } from '#lib/contracts/PostContract.ts';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
 import { moderationLogService } from '#lib/server/moderation/ModerationLogService.ts';
@@ -207,6 +208,14 @@ it.skipIf(!testMongoDbUri)(
 			expect(await reactionService.addReaction(postId, replyId, 'thanks', reader)).toEqual({
 				kind: 'reply-not-found'
 			});
+			expect(
+				await replyService.updateReply(
+					postId,
+					replyId,
+					updateReplySchema.parse({ bodyMarkdown: 'Back again.' }),
+					reader
+				)
+			).toEqual({ kind: 'reply-not-found' });
 			await Promise.all([
 				replyService.deleteReply(postId, child.reply.id, author),
 				postService.chooseAcceptedReply(postId, child.reply.id, author),

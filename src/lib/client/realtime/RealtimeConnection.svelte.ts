@@ -4,11 +4,13 @@ import {
 	type CourseSubscriptionResult,
 	type MentionCreatedEvent,
 	type PostCreatedEvent,
+	type PostEditedEvent,
 	type PostLockChangedEvent,
 	type PostRemovedEvent,
 	type ReactionChangedEvent,
+	type ReplyCreatedEvent,
 	type ReplyDeletedEvent,
-	type ReplyCreatedEvent
+	type ReplyEditedEvent
 } from '#lib/contracts/RealtimeContract.ts';
 
 export type RealtimeConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'rejected';
@@ -22,7 +24,9 @@ export interface CourseActivityListener {
 	onPostCreated(event: PostCreatedEvent): void;
 	onPostLockChanged(event: PostLockChangedEvent): void;
 	onPostRemoved(event: PostRemovedEvent): void;
+	onPostEdited(event: PostEditedEvent): void;
 	onReplyCreated(event: ReplyCreatedEvent): void;
+	onReplyEdited(event: ReplyEditedEvent): void;
 	onReactionChanged(event: ReactionChangedEvent): void;
 	/**
 	 * Called each time the server confirms the subscription. Events sent before then, such as
@@ -94,6 +98,16 @@ export class RealtimeConnection {
 			}
 		});
 		this.socket.on(REALTIME_MESSAGES.replyDeleted, onReplyDeleted);
+		this.socket.on(REALTIME_MESSAGES.postEdited, (event: PostEditedEvent) => {
+			if (event.courseId === this.courseSubscription?.courseId) {
+				this.courseSubscription.listener.onPostEdited(event);
+			}
+		});
+		this.socket.on(REALTIME_MESSAGES.replyEdited, (event: ReplyEditedEvent) => {
+			if (event.courseId === this.courseSubscription?.courseId) {
+				this.courseSubscription.listener.onReplyEdited(event);
+			}
+		});
 		this.socket.on(REALTIME_MESSAGES.replyCreated, (event: ReplyCreatedEvent) => {
 			if (event.courseId === this.courseSubscription?.courseId) {
 				this.courseSubscription.listener.onReplyCreated(event);

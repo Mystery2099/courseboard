@@ -35,6 +35,7 @@ const review: PostDetailResponse = {
 		canLock: false,
 		canRemove: false,
 		canEditReview: true,
+		canEditPost: false,
 		canDelete: true
 	}
 };

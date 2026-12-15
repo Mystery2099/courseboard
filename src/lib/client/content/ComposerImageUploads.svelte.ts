@@ -1,16 +1,22 @@
 import { ApiRequestError } from '#lib/client/ApiRequest.ts';
 import { describeValidationIssue } from '#lib/client/ErrorPresentation.ts';
 import { ImageApiClient } from '#lib/client/content/ImageApiClient.ts';
+import { resolve } from '$app/paths';
 import {
 	IMAGE_ATTACHMENT_LIMIT,
 	IMAGE_UPLOAD_MAX_BYTES,
 	imageAltTextSchema,
+	imageEndpoints,
+	type AttachedImageResponse,
 	type ImageAttachment
 } from '#lib/contracts/ImageContract.ts';
 
 export type ComposerImageStatus = 'uploading' | 'uploaded' | 'failed';
 
-/** One image chosen in a composer, uploaded as soon as it is picked. */
+/**
+ * One image in a composer: picked and uploaded as soon as it is, or already attached to the post or
+ * reply being edited.
+ */
 export class ComposerImage {
 	readonly localId = crypto.randomUUID();
 	status = $state<ComposerImageStatus>('uploading');
@@ -23,12 +29,22 @@ export class ComposerImage {
 	settled: Promise<void> = Promise.resolve();
 	private imageId: string | null = null;
 
-	constructor(private readonly file: File) {
+	constructor(private readonly file: File | null) {
 		// A file over the limit is refused here, before it is read into memory or sent.
-		if (this.isTooLarge) return;
+		if (!file || this.isTooLarge) return;
 		const reader = new FileReader();
 		reader.onload = () => (this.previewUrl = reader.result as string);
 		reader.readAsDataURL(file);
+	}
+
+	/** An image the edited post or reply already has. Sending it again keeps it. */
+	static fromAttached(image: AttachedImageResponse): ComposerImage {
+		const composerImage = new ComposerImage(null);
+		composerImage.imageId = image.id;
+		composerImage.altText = image.altText;
+		composerImage.previewUrl = resolve(imageEndpoints.getImage.path, { imageId: image.id });
+		composerImage.status = 'uploaded';
+		return composerImage;
 	}
 
 	upload(): Promise<void> {
@@ -49,10 +65,12 @@ export class ComposerImage {
 
 	/** A file over the upload limit fails the same way every time. */
 	get isTooLarge(): boolean {
-		return this.file.size > IMAGE_UPLOAD_MAX_BYTES;
+		return this.file !== null && this.file.size > IMAGE_UPLOAD_MAX_BYTES;
 	}
 
 	private async attemptUpload(): Promise<void> {
+		if (!this.file) return;
+		const file = this.file;
 		if (this.isTooLarge) {
 			this.failure = new ApiRequestError(413, 'image-too-large', 'This image is too large.');
 			this.status = 'failed';
@@ -61,7 +79,7 @@ export class ComposerImage {
 		this.status = 'uploading';
 		this.failure = null;
 		try {
-			this.imageId = (await ImageApiClient.upload(this.file)).id;
+			this.imageId = (await ImageApiClient.upload(file)).id;
 			this.status = 'uploaded';
 		} catch (cause) {
 			this.failure = cause;
@@ -152,6 +170,12 @@ export class ComposerImageUploads {
 		// With nothing left of the stopped send, images added next are a new reply's.
 		if (this.images.length === 0) this.wasStoppedByFailure = false;
 		this.notifyRemoval();
+	}
+
+	/** Starts an edit from the images the post or reply has now, dropping any chosen before. */
+	startFrom(attachedImages: readonly AttachedImageResponse[]): void {
+		this.clear();
+		this.images = attachedImages.map((image) => ComposerImage.fromAttached(image));
 	}
 
 	clear(): void {

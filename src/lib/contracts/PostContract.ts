@@ -74,6 +74,19 @@ export const createPostSchema = z.object({
 export type CreatePostRequest = z.input<typeof createPostSchema>;
 export type ParsedCreatePostRequest = z.output<typeof createPostSchema>;
 
+/**
+ * The whole edited question or discussion. `images` lists the images to keep, by their ids, and newly
+ * uploaded ones, in display order; any image left out is deleted.
+ */
+export const updatePostSchema = createPostSchema.pick({
+	title: true,
+	bodyMarkdown: true,
+	images: true
+});
+
+export type UpdatePostRequest = z.input<typeof updatePostSchema>;
+export type ParsedUpdatePostRequest = z.output<typeof updatePostSchema>;
+
 export const postListQuerySchema = z
 	.object({
 		/** Left out on the course overview, which lists every kind. */
@@ -118,6 +131,12 @@ export const createReplySchema = z.object({
 
 export type CreateReplyRequest = z.input<typeof createReplySchema>;
 export type ParsedCreateReplyRequest = z.output<typeof createReplySchema>;
+
+/** The whole edited reply, with its images as `updatePostSchema` takes them. */
+export const updateReplySchema = createReplySchema.pick({ bodyMarkdown: true, images: true });
+
+export type UpdateReplyRequest = z.input<typeof updateReplySchema>;
+export type ParsedUpdateReplyRequest = z.output<typeof updateReplySchema>;
 
 export const replyListQuerySchema = z.object({
 	/** The `nextCursor` of the previous page. */
@@ -170,13 +189,14 @@ export interface PostDetailResponse extends PostSummaryResponse {
 		canLock: boolean;
 		canRemove: boolean;
 		canEditReview: boolean;
+		/** Questions and discussions; reviews use `canEditReview`. */
+		canEditPost: boolean;
 		canDelete: boolean;
 	};
 }
 
 export interface ReplyResponse {
 	isDeleted: boolean;
-	viewerPermissions: { canDelete: boolean };
 	id: string;
 	postId: string;
 	parentReplyId: string | null;
@@ -187,6 +207,9 @@ export interface ReplyResponse {
 	mentionedUsernames: string[];
 	images: AttachedImageResponse[];
 	createdAt: string;
+	/** Absent on a deleted reply. */
+	editedAt?: string;
+	viewerPermissions: { canEdit: boolean; canDelete: boolean };
 }
 
 /** The query parameter of a reply's link, so the server can load that reply even past the first page. */
@@ -217,6 +240,16 @@ export type ReplyCreationResult =
 	| { kind: 'parent-reply-unavailable' }
 	| { kind: 'image-unavailable' };
 
+export type PostUpdateResult =
+	| { kind: 'updated'; post: PostDetailResponse }
+	| { kind: 'post-not-found' }
+	| { kind: 'image-unavailable' };
+
+export type ReplyUpdateResult =
+	| { kind: 'updated'; reply: ReplyResponse }
+	| { kind: 'reply-not-found' }
+	| { kind: 'image-unavailable' };
+
 export type AcceptedReplyChangeResult =
 	| { kind: 'changed'; post: PostDetailResponse }
 	| { kind: 'post-not-found' }
@@ -232,6 +265,10 @@ export const postEndpoints = {
 		.withJsonBody(createPostSchema)
 		.creating<PostDetailResponse>(),
 	getPost: ApiEndpoint.get('/api/posts/[postId]').returning<PostDetailResponse>(),
+	/** Replaces a question's or discussion's title, body, and images. Its author only. */
+	updatePost: ApiEndpoint.put('/api/posts/[postId]')
+		.withJsonBody(updatePostSchema)
+		.returning<PostDetailResponse>(),
 	getLinkedReply: ApiEndpoint.get(
 		'/api/posts/[postId]/replies/[replyId]'
 	).returning<LinkedReplyResponse>(),
@@ -246,6 +283,10 @@ export const postEndpoints = {
 	createReply: ApiEndpoint.post('/api/posts/[postId]/replies')
 		.withJsonBody(createReplySchema)
 		.creating<ReplyResponse>(),
+	/** Replaces the reply's body and images. Its author only. */
+	updateReply: ApiEndpoint.put('/api/posts/[postId]/replies/[replyId]')
+		.withJsonBody(updateReplySchema)
+		.returning<ReplyResponse>(),
 	/** Chooses or replaces the accepted reply. Only the question's author may. */
 	chooseAcceptedReply: ApiEndpoint.put('/api/posts/[postId]/accepted-reply')
 		.withJsonBody(acceptReplySchema)

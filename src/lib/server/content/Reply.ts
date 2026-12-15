@@ -19,6 +19,8 @@ export interface ReplyDocument {
 	/** Serializes reaction insertion with deletion without keeping counts on the reply. */
 	lastReactionWriteId?: ObjectId;
 	createdAt: Date;
+	/** Set when the author last edited the reply. */
+	editedAt?: Date;
 	/** Absent on older replies and when nobody is mentioned. */
 	mentions?: MentionedUser[];
 	/** Absent when the reply has no images. */
@@ -34,6 +36,7 @@ export interface ReplyWithAuthor extends Pick<
 	| 'parentReplyId'
 	| 'bodyMarkdown'
 	| 'createdAt'
+	| 'editedAt'
 	| 'mentions'
 	| 'images'
 > {

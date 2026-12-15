@@ -19,3 +19,19 @@ export const { DELETE } = ApiRoute.serve(
 			return apiError(404, 'reply-not-found', 'This reply is unavailable.');
 	}
 );
+
+export const { PUT } = ApiRoute.serve(
+	postEndpoints.updateReply,
+	'onboarded',
+	async ({ actor, params, body }) => {
+		const result = await replyService.updateReply(params.postId, params.replyId, body, actor);
+		switch (result.kind) {
+			case 'updated':
+				return result.reply;
+			case 'reply-not-found':
+				return apiError(404, 'reply-not-found', 'This reply does not exist.');
+			case 'image-unavailable':
+				return apiError(409, 'image-unavailable', 'An attached image is no longer available.');
+		}
+	}
+);

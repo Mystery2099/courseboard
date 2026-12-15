@@ -11,8 +11,10 @@ import {
 	type PostDetail,
 	type PostDocument,
 	type PostPageCriteria,
+	type ContentEdit,
 	type PostSummary
 } from './Post.ts';
+import { THREAD_KINDS } from '#lib/contracts/PostContract.ts';
 
 export interface PostSearchRow {
 	_id: ObjectId;
@@ -171,12 +173,15 @@ export class PostRepository {
 	}
 
 	/** True for a visible post and for the placeholder of a deleted one. */
-	async isReadable(postId: ObjectId): Promise<boolean> {
-		return this.matchesOne({ _id: postId, ...READABLE_POST_FILTER });
+	async isReadable(postId: ObjectId, session?: ClientSession): Promise<boolean> {
+		return this.matchesOne({ _id: postId, ...READABLE_POST_FILTER }, session);
 	}
 
-	private async matchesOne(filter: Filter<PostDocument>): Promise<boolean> {
-		return (await this.collection().countDocuments(filter, { limit: 1 })) === 1;
+	private async matchesOne(
+		filter: Filter<PostDocument>,
+		session?: ClientSession
+	): Promise<boolean> {
+		return (await this.collection().countDocuments(filter, { limit: 1, session })) === 1;
 	}
 
 	/**
@@ -292,6 +297,46 @@ export class PostRepository {
 			{ _id: postId, state: 'removed' },
 			{ projection: { _id: 0, courseId: 1 } }
 		);
+	}
+
+	/** The author's own visible question or discussion, as it stands inside an edit's transaction. */
+	async findEditableThread(
+		postId: ObjectId,
+		authorId: ObjectId,
+		session: ClientSession
+	): Promise<Pick<PostDocument, 'images' | 'mentions'> | null> {
+		return this.collection().findOne(
+			{ _id: postId, authorId, kind: { $in: [...THREAD_KINDS] }, ...VISIBLE_POST_FILTER },
+			{ projection: { _id: 0, images: 1, mentions: 1 }, session }
+		);
+	}
+
+	/** Returns false when the post was removed or deleted since it was read. */
+	async updateOwnedThread(
+		postId: ObjectId,
+		authorId: ObjectId,
+		title: string,
+		{ bodyMarkdown, images, mentions, editedAt }: ContentEdit,
+		session: ClientSession
+	): Promise<boolean> {
+		const result = await this.collection().updateOne(
+			{ _id: postId, authorId, kind: { $in: [...THREAD_KINDS] }, ...VISIBLE_POST_FILTER },
+			{
+				$set: {
+					title,
+					bodyMarkdown,
+					editedAt,
+					...(images.length > 0 && { images }),
+					...(mentions.length > 0 && { mentions })
+				},
+				$unset: {
+					...(images.length === 0 && { images: '' }),
+					...(mentions.length === 0 && { mentions: '' })
+				}
+			},
+			{ session }
+		);
+		return result.matchedCount === 1;
 	}
 
 	/** Returns the lock time the post had before this write, or null when no post matched. */

@@ -2,11 +2,13 @@ import {
 	REALTIME_MESSAGES,
 	type MentionCreatedEvent,
 	type PostCreatedEvent,
+	type PostEditedEvent,
 	type PostLockChangedEvent,
 	type PostRemovedEvent,
 	type ReactionChangedEvent,
+	type ReplyCreatedEvent,
 	type ReplyDeletedEvent,
-	type ReplyCreatedEvent
+	type ReplyEditedEvent
 } from '#lib/contracts/RealtimeContract.ts';
 import { RealtimeRooms } from './RealtimeRooms.ts';
 
@@ -18,6 +20,10 @@ export interface ContentEventPublisher {
 	publishPostCreated(event: PostCreatedEvent, authorId: string): void;
 	/** Sent to everyone in the course except the author, whose page already shows it. */
 	publishReplyCreated(event: ReplyCreatedEvent, authorId: string): void;
+	/** Sent to everyone in the course, the author's other tabs included. */
+	publishPostEdited(event: PostEditedEvent): void;
+	/** Sent to everyone in the course, the author's other tabs included. */
+	publishReplyEdited(event: ReplyEditedEvent): void;
 	publishReplyDeleted(
 		event: ReplyDeletedEvent,
 		affectedUserIds: string[],
@@ -71,6 +77,14 @@ export class SocketContentEventPublisher implements ContentEventPublisher {
 		}
 	}
 
+	publishPostEdited(event: PostEditedEvent): void {
+		this.emit(REALTIME_MESSAGES.postEdited, event, null);
+	}
+
+	publishReplyEdited(event: ReplyEditedEvent): void {
+		this.emit(REALTIME_MESSAGES.replyEdited, event, null);
+	}
+
 	publishPostLockChanged(event: PostLockChangedEvent): void {
 		this.emit(REALTIME_MESSAGES.postLockChanged, event, null);
 	}
@@ -101,6 +115,8 @@ export class SocketContentEventPublisher implements ContentEventPublisher {
 		event:
 			| PostCreatedEvent
 			| ReplyCreatedEvent
+			| PostEditedEvent
+			| ReplyEditedEvent
 			| PostLockChangedEvent
 			| PostRemovedEvent
 			| ReactionChangedEvent,

@@ -22,7 +22,7 @@
 	import { useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
 	import type { PostListResponse } from '#lib/contracts/PostContract.ts';
 	import { PostListCache } from '#lib/client/content/PostListCache.ts';
-	import { postQueryKeys } from '#lib/client/content/PostApiClient.ts';
+	import { PostApiClient, postQueryKeys } from '#lib/client/content/PostApiClient.ts';
 	import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 	import { reactionQueryKeys } from '#lib/client/content/ReactionApiClient.ts';
 	import { getRealtimeConnectionAccessor } from '#lib/client/realtime/RealtimeConnectionContext.ts';
@@ -76,7 +76,31 @@
 				void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(event.postId) });
 				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(event.courseId) });
 			},
+			// An edit moves nothing, so loaded lists only take the new title, without loading the new
+			// posts a notice is holding back.
+			onPostEdited: async (event) => {
+				// A detail request already on its way may predate this edit, so a fresh one replaces it.
+				await queryClient.cancelQueries({ queryKey: postQueryKeys.detail(event.postId) });
+				void queryClient.invalidateQueries({ queryKey: postQueryKeys.detail(event.postId) });
+				const lists = queryClient.getQueriesData<InfiniteData<PostListResponse>>({
+					queryKey: postQueryKeys.lists(event.courseId)
+				});
+				if (!lists.some(([, list]) => PostListCache.containsPost(list, event.postId))) return;
+				const editedPost = await queryClient
+					.fetchQuery({
+						queryKey: postQueryKeys.detail(event.postId),
+						queryFn: () => PostApiClient.getPost(event.postId)
+					})
+					.catch(() => null);
+				if (!editedPost) return;
+				queryClient.setQueriesData<InfiniteData<PostListResponse>>(
+					{ queryKey: postQueryKeys.lists(event.courseId) },
+					(list) => PostListCache.withEditedPost(list, editedPost)
+				);
+			},
 			onReplyCreated: (event) => courseActivityNotices.recordReply(event),
+			onReplyEdited: (event) =>
+				void queryClient.invalidateQueries({ queryKey: postQueryKeys.replies(event.postId) }),
 			// Counts change in place without moving anything, so they refresh without a notice.
 			onReactionChanged: (event) =>
 				void queryClient.invalidateQueries({ queryKey: reactionQueryKeys.thread(event.postId) }),

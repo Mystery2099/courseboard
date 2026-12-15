@@ -38,6 +38,8 @@ function createService(kind: PostDocument['kind'] = 'question') {
 	const events = {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
+		publishPostEdited: vi.fn(),
+		publishReplyEdited: vi.fn(),
 		publishReplyDeleted: vi.fn(),
 		publishPostLockChanged: vi.fn(),
 		publishPostRemoved: vi.fn(),

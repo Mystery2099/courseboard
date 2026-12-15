@@ -6,6 +6,11 @@ export class ReplyElement {
 		return `reply-${replyId}`;
 	}
 
+	/** The body field of the reply's editor, while its author edits it. */
+	static editorFieldId(replyId: string): string {
+		return `reply-${replyId}-editor`;
+	}
+
 	static find(replyId: string): HTMLElement | null {
 		return document.getElementById(ReplyElement.elementId(replyId));
 	}
