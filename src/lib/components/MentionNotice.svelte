@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ApiRequestError } from '#lib/client/ApiRequest.ts';
 	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
 	import { untrack } from 'svelte';
 	import { PostApiClient } from '#lib/client/content/PostApiClient.ts';
@@ -33,8 +34,9 @@
 			.then(({ reply }) => {
 				if (reply.isDeleted && latestMention === mention) latestMention = null;
 			})
-			.catch(() => {
-				if (latestMention === mention) latestMention = null;
+			.catch((error: unknown) => {
+				if (error instanceof ApiRequestError && error.status === 404 && latestMention === mention)
+					latestMention = null;
 			});
 	});
 </script>

@@ -17,6 +17,7 @@ export class ReplyDeletions {
 		// The placeholder is already visible. Refetching pages would reveal replies waiting behind a notice.
 		void this.queries.invalidateQueries({
 			queryKey: postQueryKeys.replies(postId),
+			type: 'inactive',
 			refetchType: 'none'
 		});
 		for (const queryKey of [
