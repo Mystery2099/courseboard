@@ -10,7 +10,9 @@ import {
 	type PostListResponse,
 	type LinkedReplyResponse,
 	type ReplyListResponse,
-	type ReplyResponse
+	type ReplyResponse,
+	type UpdatePostRequest,
+	type UpdateReplyRequest
 } from '#lib/contracts/PostContract.ts';
 
 /** Narrows a review list; null keeps every value. */
@@ -71,6 +73,10 @@ export class PostApiClient {
 		return ApiRequest.send(postEndpoints.getPost, { params: { postId } });
 	}
 
+	static updatePost(postId: string, request: UpdatePostRequest): Promise<PostDetailResponse> {
+		return ApiRequest.send(postEndpoints.updatePost, { params: { postId }, body: request });
+	}
+
 	static listReplies(postId: string, after: string | null): Promise<ReplyListResponse> {
 		return ApiRequest.send(postEndpoints.listReplies, {
 			params: { postId },
@@ -88,6 +94,17 @@ export class PostApiClient {
 
 	static createReply(postId: string, request: CreateReplyRequest): Promise<ReplyResponse> {
 		return ApiRequest.send(postEndpoints.createReply, { params: { postId }, body: request });
+	}
+
+	static updateReply(
+		postId: string,
+		replyId: string,
+		request: UpdateReplyRequest
+	): Promise<ReplyResponse> {
+		return ApiRequest.send(postEndpoints.updateReply, {
+			params: { postId, replyId },
+			body: request
+		});
 	}
 
 	static chooseAcceptedReply(postId: string, replyId: string): Promise<PostDetailResponse> {

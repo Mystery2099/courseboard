@@ -10,6 +10,8 @@
 	import { longPress } from '#lib/client/gestures/LongPressGesture.ts';
 	import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
 	import type { ReactionCountResponse, ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import type { Snippet } from 'svelte';
 	import AttachedImages from './AttachedImages.svelte';
 	import ContentByline from './ContentByline.svelte';
 	import MarkdownBody from './MarkdownBody.svelte';
@@ -29,6 +31,7 @@
 		reactionError,
 		copyNotice,
 		parentReplyAuthorName = null,
+		editor,
 		onToggleReaction,
 		onOpenActionSheet,
 		onShowParentReply
@@ -46,6 +49,8 @@
 		copyNotice: string;
 		/** On a nested reply, who wrote the reply its branch answers, which it links back to. */
 		parentReplyAuthorName?: string | null;
+		/** Shown in place of the reply's text and images while its author edits it. */
+		editor?: Snippet;
 		onToggleReaction: (emoji: ReactionEmoji, isAdding: boolean) => void;
 		onOpenActionSheet: (opener: HTMLElement) => void;
 		onShowParentReply?: () => void;
@@ -84,6 +89,15 @@
 	<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-center gap-x-2">
 		<div class="flex flex-wrap items-center gap-2">
 			<ContentByline author={reply.author} createdAt={reply.createdAt} />
+			{#if reply.editedAt}
+				<span class="text-xs text-on-surface-variant"
+					><time datetime={reply.editedAt}
+						>{m.thread_edited({
+							date: new Date(reply.editedAt).toLocaleDateString(getLocale())
+						})}</time
+					></span
+				>
+			{/if}
 			{#if isAccepted}
 				<Badge variant="success"
 					><Star size={14} class="fill-gold stroke-on-success-container" />
@@ -94,13 +108,17 @@
 		{#if reply.isDeleted}
 			<p class="col-span-2 mt-2 text-on-surface-variant">{m.thread_reply_deleted()}</p>
 		{:else}
-			<MarkdownBody
-				class="col-span-2 row-start-2 mt-2 tablet:mt-1"
-				markdown={reply.bodyMarkdown}
-				mentionedUsernames={reply.mentionedUsernames}
-				topHeadingLevel={3}
-			/>
-			<AttachedImages class="col-span-2 row-start-3 mt-3" images={reply.images} />
+			{#if editor}
+				<div class="col-span-2 row-start-2 mt-2 tablet:mt-1">{@render editor()}</div>
+			{:else}
+				<MarkdownBody
+					class="col-span-2 row-start-2 mt-2 tablet:mt-1"
+					markdown={reply.bodyMarkdown}
+					mentionedUsernames={reply.mentionedUsernames}
+					topHeadingLevel={3}
+				/>
+				<AttachedImages class="col-span-2 row-start-3 mt-3" images={reply.images} />
+			{/if}
 			<div
 				class="col-span-2 row-start-4 mt-2 flex flex-wrap items-center gap-2 text-sm tablet:col-span-1 tablet:col-start-2 tablet:row-start-1 tablet:mt-0 tablet:justify-end"
 			>

@@ -7,6 +7,7 @@ import {
 import { getReplyDeletions } from './ReplyDeletions.svelte.ts';
 import { getCourseActivityNotices } from '#lib/client/realtime/CourseActivityNotices.svelte.ts';
 import { tick, untrack } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import type {
 	LinkedReplyResponse,
 	ReplyListResponse,
@@ -31,6 +32,8 @@ export class ThreadReplyLoader {
 	}
 	readonly #repliesQuery: DefinedCreateInfiniteQueryResult<InfiniteData<ReplyListResponse>>;
 	readonly #queryClient = useQueryClient();
+	/** Replies edited here that are shown before their page is loaded, so they show the saved edit. */
+	readonly #editedUnloadedReplies = new SvelteMap<string, ReplyResponse>();
 
 	readonly #loadedReplies = $derived.by(() =>
 		this.#repliesQuery.data.pages.flatMap((page) => page.replies)
@@ -50,7 +53,10 @@ export class ThreadReplyLoader {
 				!loadedReplyIds.has(reply.id) &&
 				replies.findIndex((other) => other.id === reply.id) === index
 		);
-		return [...this.#loadedReplies, ...unloadedReplies].map((reply) =>
+		return [
+			...this.#loadedReplies,
+			...unloadedReplies.map((reply) => this.#editedUnloadedReplies.get(reply.id) ?? reply)
+		].map((reply) =>
 			this.#deletions.ids.has(reply.id)
 				? {
 						...reply,
@@ -58,7 +64,8 @@ export class ThreadReplyLoader {
 						bodyMarkdown: '',
 						mentionedUsernames: [],
 						images: [],
-						viewerPermissions: { canDelete: false }
+						editedAt: undefined,
+						viewerPermissions: { canEdit: false, canDelete: false }
 					}
 				: reply
 		);
@@ -130,6 +137,12 @@ export class ThreadReplyLoader {
 			initialData: { pages: [initialReplies()], pageParams: [null] },
 			initialDataUpdatedAt: initialLoadedAt()
 		}));
+	}
+
+	/** Shows a reply this account just edited, wherever it is shown from. Returns it. */
+	showEditedReply(editedReply: ReplyResponse): ReplyResponse {
+		this.#editedUnloadedReplies.set(editedReply.id, editedReply);
+		return editedReply;
 	}
 
 	get hasNextPage(): boolean {

@@ -1,9 +1,14 @@
-import type { QueryClient } from '@tanstack/svelte-query';
+import type { InfiniteData, QueryClient } from '@tanstack/svelte-query';
 import { PostApiClient, postQueryKeys } from '#lib/client/content/PostApiClient.ts';
 import { PostPlaceholder } from '#lib/client/content/PostPlaceholder.ts';
 import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 import type { RemovePostRequest } from '#lib/contracts/ModerationContract.ts';
-import type { PostDetailResponse } from '#lib/contracts/PostContract.ts';
+import type {
+	PostDetailResponse,
+	ReplyListResponse,
+	ReplyResponse,
+	UpdateReplyRequest
+} from '#lib/contracts/PostContract.ts';
 
 /** Changes one thread and refreshes the cached thread and the course lists that show it. */
 export class ThreadMutations {
@@ -66,6 +71,24 @@ export class ThreadMutations {
 			this.queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(this.courseId) }),
 			this.queryClient.invalidateQueries({ queryKey: reviewQueryKeys.context(this.courseId) })
 		]);
+	}
+
+	/** Shows the saved reply in place, then refetches in case another change landed in between. */
+	async updateReply(replyId: string, request: UpdateReplyRequest): Promise<ReplyResponse> {
+		const updatedReply = await PostApiClient.updateReply(this.postId, replyId, request);
+		this.queryClient.setQueryData<InfiniteData<ReplyListResponse>>(
+			postQueryKeys.replies(this.postId),
+			(cached) =>
+				cached && {
+					...cached,
+					pages: cached.pages.map((page) => ({
+						...page,
+						replies: page.replies.map((reply) => (reply.id === replyId ? updatedReply : reply))
+					}))
+				}
+		);
+		void this.queryClient.invalidateQueries({ queryKey: postQueryKeys.replies(this.postId) });
+		return updatedReply;
 	}
 
 	/** Shows the post as a change to it returned it, such as a saved review. */

@@ -1,8 +1,12 @@
 import type { QueryClient } from '@tanstack/svelte-query';
 import { PostApiClient, postQueryKeys } from '#lib/client/content/PostApiClient.ts';
-import type { CreatePostRequest, PostDetailResponse } from '#lib/contracts/PostContract.ts';
+import type {
+	CreatePostRequest,
+	PostDetailResponse,
+	UpdatePostRequest
+} from '#lib/contracts/PostContract.ts';
 
-/** Publishes posts and refreshes the course's post lists. */
+/** Publishes and edits posts and refreshes the course's post lists. */
 export class PostMutations {
 	constructor(private readonly queryClient: QueryClient) {}
 
@@ -15,6 +19,17 @@ export class PostMutations {
 		const post = await PostApiClient.createPost(courseId, request);
 		onStored(post);
 		await this.queryClient.invalidateQueries({ queryKey: postQueryKeys.lists(courseId) });
+		return post;
+	}
+
+	/** `onStored` runs as soon as the server has the edit; the thread then shows the returned post. */
+	async updatePost(
+		postId: string,
+		request: UpdatePostRequest,
+		onStored: (post: PostDetailResponse) => void
+	): Promise<PostDetailResponse> {
+		const post = await PostApiClient.updatePost(postId, request);
+		onStored(post);
 		return post;
 	}
 }

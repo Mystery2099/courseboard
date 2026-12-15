@@ -57,6 +57,23 @@ export interface PostDocument {
 	images?: AttachedImage[];
 }
 
+/** An edit as stored, with the images it released for deletion once it commits. */
+export interface StoredContentEdit {
+	edit: ContentEdit;
+	releasedImages: AttachedImage[];
+}
+
+/**
+ * What an author's edit replaces on a question, discussion, or reply. Empty lists are stored as
+ * absent fields, as on new content.
+ */
+export interface ContentEdit {
+	bodyMarkdown: string;
+	images: AttachedImage[];
+	mentions: MentionedUser[];
+	editedAt: Date;
+}
+
 export interface ContentAuthor {
 	username: string;
 	displayName: string;

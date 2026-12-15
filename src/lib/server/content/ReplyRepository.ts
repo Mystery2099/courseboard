@@ -1,4 +1,5 @@
 import type { ClientSession, Collection, Filter, ObjectId } from 'mongodb';
+import type { ContentEdit } from './Post.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { ContentAuthorLookup } from './ContentAuthorLookup.ts';
 import {
@@ -16,6 +17,7 @@ export class ReplyRepository {
 		parentReplyId: 1,
 		bodyMarkdown: 1,
 		createdAt: 1,
+		editedAt: 1,
 		mentions: 1,
 		images: 1,
 		author: 1
@@ -84,6 +86,45 @@ export class ReplyRepository {
 				{ limit: 1 }
 			)) === 1
 		);
+	}
+
+	/** The author's own live reply in this post, as it stands inside an edit's transaction. */
+	async findOwnedInPost(
+		postId: ObjectId,
+		replyId: ObjectId,
+		authorId: ObjectId,
+		session: ClientSession
+	): Promise<Pick<ReplyDocument, 'images' | 'mentions'> | null> {
+		return this.collection().findOne(
+			{ _id: replyId, postId, authorId, state: { $ne: 'deleted' } },
+			{ projection: { _id: 0, images: 1, mentions: 1 }, session }
+		);
+	}
+
+	async updateOwnedInPost(
+		postId: ObjectId,
+		replyId: ObjectId,
+		authorId: ObjectId,
+		{ bodyMarkdown, images, mentions, editedAt }: ContentEdit,
+		session: ClientSession
+	): Promise<boolean> {
+		const result = await this.collection().updateOne(
+			{ _id: replyId, postId, authorId, state: { $ne: 'deleted' } },
+			{
+				$set: {
+					bodyMarkdown,
+					editedAt,
+					...(images.length > 0 && { images }),
+					...(mentions.length > 0 && { mentions })
+				},
+				$unset: {
+					...(images.length === 0 && { images: '' }),
+					...(mentions.length === 0 && { mentions: '' })
+				}
+			},
+			{ session }
+		);
+		return result.matchedCount === 1;
 	}
 
 	async findPlacement(replyId: ObjectId, session?: ClientSession): Promise<ReplyPlacement | null> {

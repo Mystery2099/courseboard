@@ -4,10 +4,12 @@ import {
 	POST_KINDS,
 	type AcceptedReplyChangeResult,
 	type ParsedCreatePostRequest,
+	type ParsedUpdatePostRequest,
 	type PostCreationResult,
 	type PostDetailResponse,
 	type PostListQuery,
 	type PostListResponse,
+	type PostUpdateResult,
 	type ReviewListOrder
 } from '#lib/contracts/PostContract.ts';
 import { courseIdSchema } from '#lib/contracts/CourseCatalogContract.ts';
@@ -20,7 +22,7 @@ import {
 } from '#lib/server/realtime/ContentEventPublisher.ts';
 import { ImageUnavailableError } from '#lib/server/media/AttachedImage.ts';
 import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
-import { mentionService, type MentionService } from '#lib/server/mentions/MentionService.ts';
+import { mentionService, MentionService } from '#lib/server/mentions/MentionService.ts';
 import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
@@ -41,7 +43,8 @@ import type {
 	PostDocument,
 	PostOrderField,
 	PostPagePosition,
-	ReviewPageCriteria
+	ReviewPageCriteria,
+	StoredContentEdit
 } from './Post.ts';
 import { postCreationRateLimiter } from './ContentCreationRateLimits.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
@@ -184,6 +187,102 @@ export class PostService {
 			kind: 'created',
 			post: PostResponseMapper.toDetailResponse(
 				{ ...post, author: { username, displayName } },
+				author,
+				authorCanModerate
+			)
+		};
+	}
+
+	/**
+	 * Replaces the author's own question or discussion, with the same checks as publishing it but no
+	 * rate limit. Images left out are deleted, and only newly mentioned people are notified. Another
+	 * author's post and removed or deleted posts answer not found.
+	 */
+	async updatePost(
+		postId: string,
+		request: ParsedUpdatePostRequest,
+		actor: ApplicationUser | null
+	): Promise<PostUpdateResult> {
+		const author = AccessPolicy.requireOnboardedUser(actor);
+		const parsedPostId = postIdSchema.safeParse(postId);
+		if (!parsedPostId.success) return { kind: 'post-not-found' };
+		const postObjectId = new ObjectId(parsedPostId.data);
+		const authorId = new ObjectId(author.id);
+		const before = await this.posts.findById(postObjectId);
+		if (!before || !before.authorId.equals(authorId) || before.kind === 'review') {
+			return { kind: 'post-not-found' };
+		}
+		await this.wordFilter.requireAllowed({
+			plainTextFields: {
+				title: request.title,
+				...ProfanityFilter.imageDescriptionFields(request.images)
+			},
+			markdownFields: { bodyMarkdown: request.bodyMarkdown }
+		});
+		const previousMentions = before.mentions ?? [];
+		const resolvedMentions = await this.mentions.resolveEditedMentions(
+			request.bodyMarkdown,
+			author,
+			previousMentions
+		);
+		// Read before the write, so a saved edit always gets its response.
+		const authorCanModerate = await this.moderation.canModerate(author, before.courseId);
+
+		// The transaction checks the post again, so a removal or deletion since the read above wins.
+		let stored: StoredContentEdit | null;
+		try {
+			stored = await mongoClientProvider.runInTransaction(async (session) => {
+				const current = await this.posts.findEditableThread(postObjectId, authorId, session);
+				if (!current) return null;
+				const mentions = MentionService.withoutUnlinked(
+					resolvedMentions,
+					previousMentions,
+					current.mentions ?? []
+				);
+				const replacement = await this.images.replaceImages(
+					current.images ?? [],
+					request.images,
+					authorId,
+					{ postId: postObjectId, replyId: null },
+					session
+				);
+				// Throwing aborts the transaction, so no new image stays claimed without the edit.
+				if (!replacement) throw new ImageUnavailableError();
+				const edit = {
+					bodyMarkdown: request.bodyMarkdown,
+					images: replacement.images,
+					mentions,
+					editedAt: new Date()
+				};
+				const isUpdated = await this.posts.updateOwnedThread(
+					postObjectId,
+					authorId,
+					request.title,
+					edit,
+					session
+				);
+				return isUpdated ? { edit, releasedImages: replacement.releasedImages } : null;
+			});
+		} catch (cause) {
+			if (cause instanceof ImageUnavailableError) return { kind: 'image-unavailable' };
+			throw cause;
+		}
+		if (!stored) return { kind: 'post-not-found' };
+		const { edit, releasedImages } = stored;
+		void this.images
+			.deleteReleasedImages(releasedImages)
+			.catch((cause: unknown) => console.error("Couldn't delete an edited post's images:", cause));
+		const courseIdText = before.courseId.toHexString();
+		this.events.publishPostEdited({ courseId: courseIdText, postId: parsedPostId.data });
+		this.mentions.announceMentions(
+			MentionService.newlyMentioned(edit.mentions, previousMentions),
+			{ courseId: courseIdText, postId: parsedPostId.data, postKind: before.kind, replyId: null },
+			author.id
+		);
+		return {
+			kind: 'updated',
+			post: PostResponseMapper.toDetailResponse(
+				{ ...before, ...edit, title: request.title },
 				author,
 				authorCanModerate
 			)

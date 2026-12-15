@@ -147,7 +147,42 @@ export class ImageService {
 		return attachedImages;
 	}
 
-	/** Stops a deleted post's images from loading, inside the deletion's transaction. */
+	/**
+	 * Swaps an edited post's or reply's images inside the edit's transaction. Images still listed stay
+	 * with their new descriptions, newly uploaded ones are claimed, and the rest are released, to be
+	 * deleted with `deleteReleasedImages` once the edit commits. Null when a new image can't be
+	 * claimed, so the caller aborts and nothing changes.
+	 */
+	async replaceImages(
+		currentImages: readonly AttachedImage[],
+		requestedImages: readonly ImageAttachment[],
+		uploaderId: ObjectId,
+		placement: ImagePlacement,
+		session: ClientSession
+	): Promise<{ images: AttachedImage[]; releasedImages: AttachedImage[] } | null> {
+		const currentById = new Map(currentImages.map((image) => [image.imageId.toHexString(), image]));
+		const claimedImages = await this.attachImages(
+			requestedImages.filter(({ imageId }) => !currentById.has(imageId)),
+			uploaderId,
+			placement,
+			session
+		);
+		if (!claimedImages) return null;
+		const claimedById = new Map(claimedImages.map((image) => [image.imageId.toHexString(), image]));
+		const images = requestedImages.flatMap(({ imageId, altText }) => {
+			const keptImage = currentById.get(imageId);
+			if (keptImage) return [{ ...keptImage, altText }];
+			return claimedById.get(imageId) ?? [];
+		});
+		const requestedIds = new Set(requestedImages.map(({ imageId }) => imageId));
+		const releasedImages = currentImages.filter(
+			(image) => !requestedIds.has(image.imageId.toHexString())
+		);
+		await this.releaseImages(releasedImages, session);
+		return { images, releasedImages };
+	}
+
+	/** Stops released images from loading, inside the deletion's or edit's transaction. */
 	async releaseImages(images: readonly AttachedImage[], session: ClientSession): Promise<void> {
 		if (images.length === 0) return;
 		await this.images.releaseAttached(
@@ -157,7 +192,7 @@ export class ImageService {
 	}
 
 	/**
-	 * Deletes released images once their post's deletion has committed. A failure leaves them claimed,
+	 * Deletes released images once the deletion or edit that released them has committed. A failure leaves them claimed,
 	 * and the hourly sweep deletes them once they are a day old.
 	 */
 	async deleteReleasedImages(images: readonly AttachedImage[]): Promise<void> {

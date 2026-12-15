@@ -58,7 +58,7 @@ Don't expose the number of hidden history entries, hint at private courses anywh
 | Browse, read, follow courses | Yes | Yes | Yes |
 | Ask, discuss, and reply | Yes; no need to follow the course | Yes | Yes |
 | Write a review | Requires a Taking/Took entry | Same | Same |
-| Delete own posts and replies, edit own reviews | Yes, except editing moderator-removed content | Same | Same |
+| Delete own posts and replies, edit own posts, replies, and reviews | Yes, except editing moderator-removed content | Same | Same |
 | Remove content, lock discussions | No | Only assigned courses | Across the platform |
 | See removed content | No | No | Title, reason, and actor in the moderation log |
 | Restore removed content | No | Only assigned courses, through the API | Yes, from the moderation log |
@@ -73,7 +73,7 @@ Check sessions, admission, suspension, and permissions on every page, API, image
 
 ## Content and reviews
 
-Initial post types are questions, discussions, and reviews. Defer Experience posts. Replies nest at most one level. The question author can select, replace, or clear one accepted reply. Deleting the accepted answer clears acceptance. Questions, discussions, and their replies take reactions from a fixed set of six emoji, one of each per person. Reactions never rank, sort, or filter anything, and review threads don't take them. Authors can delete their own posts and replies and edit their reviews. Editing questions, discussions, and replies is deferred. Defer votes and reputation.
+Initial post types are questions, discussions, and reviews. Defer Experience posts. Replies nest at most one level. The question author can select, replace, or clear one accepted reply. Deleting the accepted answer clears acceptance. Questions, discussions, and their replies take reactions from a fixed set of six emoji, one of each per person. Reactions never rank, sort, or filter anything, and review threads don't take them. Authors can delete their own posts and replies and edit their posts, replies, and reviews. A deleted reply can't be edited. Defer votes and reputation.
 
 Publishing a review requires a Taking/Took entry; Planning doesn't qualify. Permit one editable review per person per course, even with repeated attempts. Record workload from 1 to 5, would-take-again yes/no, term, participation status, and written feedback. Before publishing, warn that the review discloses self-reported participation even when the history entry is private. Publishing never changes history visibility, and nothing should claim a school verified it.
 

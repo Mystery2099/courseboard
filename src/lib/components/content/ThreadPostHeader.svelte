@@ -17,6 +17,7 @@
 	import { REMOVAL_REASON_LABELS } from '#lib/client/moderation/ModerationLabels.ts';
 	import type { ReactionCountResponse, ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
 	import AttachedImages from './AttachedImages.svelte';
+	import PostComposerDialog from './PostComposerDialog.svelte';
 	import ContentByline from './ContentByline.svelte';
 	import MarkdownBody from './MarkdownBody.svelte';
 	import ReactionBar from './ReactionBar.svelte';
@@ -38,7 +39,7 @@
 		onToggleLock,
 		onRemove,
 		onDelete,
-		onReviewSaved
+		onPostSaved
 	}: {
 		post: PostDetailResponse;
 		/** A moderator removed the post while it was open; it stays readable but can't be changed. */
@@ -56,10 +57,13 @@
 		onToggleLock: () => void;
 		onRemove: (request: RemovePostRequest) => void;
 		onDelete: () => void;
-		onReviewSaved: (updatedPost: PostDetailResponse) => void;
+		/** An edit of the post or review was saved. */
+		onPostSaved: (updatedPost: PostDetailResponse) => void;
 	} = $props();
 
 	let isReviewEditorOpen = $state(false);
+	let isPostEditorOpen = $state(false);
+	const canEditPost = $derived(post.viewerPermissions.canEditPost && !isRemoved);
 	let isConfirmingRemoval = $state(false);
 	let isConfirmingDeletion = $state(false);
 	let keepOwnPostButton = $state<HTMLButtonElement | null>(null);
@@ -153,7 +157,7 @@
 						courseId={post.courseId}
 						editedReview={post}
 						onSaved={(updatedPost) => {
-							onReviewSaved(updatedPost);
+							onPostSaved(updatedPost);
 							isReviewEditorOpen = false;
 						}}
 						onCancel={() => (isReviewEditorOpen = false)}
@@ -162,8 +166,22 @@
 			{/if}
 		</details>
 	{/if}
-	{#if !isRemoved && (post.viewerPermissions.canLock || post.viewerPermissions.canRemove || post.viewerPermissions.canDelete)}
+	{#if !isRemoved && (canEditPost || post.viewerPermissions.canLock || post.viewerPermissions.canRemove || post.viewerPermissions.canDelete)}
 		<div class="mt-4 flex flex-wrap items-center gap-2">
+			{#if canEditPost && post.kind !== 'review'}
+				<Button variant="outlined" size="compact" onclick={() => (isPostEditorOpen = true)}
+					>{post.kind === 'question'
+						? m.thread_edit_question()
+						: m.thread_edit_discussion()}</Button
+				>
+				<PostComposerDialog
+					bind:open={isPostEditorOpen}
+					courseId={post.courseId}
+					kind={post.kind}
+					editedPost={post}
+					onSaved={onPostSaved}
+				/>
+			{/if}
 			{#if post.viewerPermissions.canLock}
 				<Button variant="outlined" size="compact" disabled={isLockPending} onclick={onToggleLock}
 					>{post.isLocked ? m.thread_unlock() : m.thread_lock()}</Button

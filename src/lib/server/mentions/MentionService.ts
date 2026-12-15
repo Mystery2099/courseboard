@@ -70,24 +70,46 @@ export class MentionService {
 	 * against the author's limits, so call it once per new post or reply, before storing it.
 	 */
 	async resolveMentions(bodyMarkdown: string, author: OnboardedUser): Promise<MentionedUser[]> {
-		const usernames = MarkdownRenderer.toMentionedUsernames(bodyMarkdown)
-			.filter((username) => username !== author.profile.username)
+		return this.resolveEditedMentions(bodyMarkdown, author, []);
+	}
+
+	/**
+	 * Like `resolveMentions`, for an edit: people the content already mentions and still does are
+	 * kept without counting against the author's limits again, so editing never drops them.
+	 */
+	async resolveEditedMentions(
+		bodyMarkdown: string,
+		author: OnboardedUser,
+		previousMentions: readonly MentionedUser[]
+	): Promise<MentionedUser[]> {
+		const usernames = MarkdownRenderer.toMentionedUsernames(bodyMarkdown).filter(
+			(username) => username !== author.profile.username
+		);
+		const previousByUsername = new Map(
+			previousMentions.map((mentioned) => [mentioned.username, mentioned])
+		);
+		// Kept mentions need no lookup, so new handles can't push them past the lookup limit.
+		const newUsernames = usernames
+			.filter((username) => !previousByUsername.has(username))
 			.slice(0, MentionService.LOOKUP_LIMIT);
-		// A mention never refuses the post or reply, so a failed lookup stores it without any.
-		const accounts = await this.users
-			.findMentionableByUsernames(usernames)
-			.catch((error: unknown) => {
-				console.error("Couldn't look up mentioned usernames; storing no mentions:", error);
-				return [];
-			});
+		// A mention never refuses the post or reply, so a failed lookup stores it without new ones.
+		const accounts =
+			newUsernames.length === 0
+				? []
+				: await this.users.findMentionableByUsernames(newUsernames).catch((error: unknown) => {
+						console.error("Couldn't look up mentioned usernames; storing no new mentions:", error);
+						return [];
+					});
 		const idsByUsername = new Map(accounts.map((account) => [account.username, account._id]));
 
-		const mentioned: MentionedUser[] = [];
-		for (const username of usernames) {
+		// People already mentioned were admitted before, so only new ones compete for what's left.
+		const mentioned = usernames
+			.flatMap((username) => previousByUsername.get(username) ?? [])
+			.slice(0, MENTIONS_PER_BODY_LIMIT);
+		for (const username of newUsernames) {
 			if (mentioned.length === MENTIONS_PER_BODY_LIMIT) break;
 			const userId = idsByUsername.get(username);
-			if (!userId) continue;
-			if (!this.limiters.byAuthor.hasCapacity(author.id)) break;
+			if (!userId || !this.limiters.byAuthor.hasCapacity(author.id)) continue;
 			if (!this.limiters.byAuthorAndRecipient.tryAcquire(`${author.id}:${userId.toHexString()}`)) {
 				continue;
 			}
@@ -95,6 +117,32 @@ export class MentionService {
 			mentioned.push({ userId, username });
 		}
 		return mentioned;
+	}
+
+	/**
+	 * Drops kept mentions the stored content no longer has, such as an account deleted since the
+	 * edit's mentions were resolved, so the edit doesn't link them again.
+	 */
+	static withoutUnlinked(
+		mentioned: readonly MentionedUser[],
+		previousMentions: readonly MentionedUser[],
+		storedMentions: readonly MentionedUser[]
+	): MentionedUser[] {
+		const storedUserIds = new Set(storedMentions.map(({ userId }) => userId.toHexString()));
+		const previousUserIds = new Set(previousMentions.map(({ userId }) => userId.toHexString()));
+		return mentioned.filter(
+			({ userId }) =>
+				!previousUserIds.has(userId.toHexString()) || storedUserIds.has(userId.toHexString())
+		);
+	}
+
+	/** People an edit mentions who weren't mentioned before, so nobody is notified twice. */
+	static newlyMentioned(
+		mentioned: readonly MentionedUser[],
+		previousMentions: readonly MentionedUser[]
+	): MentionedUser[] {
+		const previousUserIds = new Set(previousMentions.map(({ userId }) => userId.toHexString()));
+		return mentioned.filter(({ userId }) => !previousUserIds.has(userId.toHexString()));
 	}
 
 	/** Call only after the post or reply was first stored, never for a retried submission. */

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { ComposerDraftTarget } from '#lib/client/content/ComposerDrafts.svelte.ts';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
@@ -40,6 +41,7 @@
 	import { ReplyElement } from '#lib/client/content/ReplyElement.ts';
 	import PendingReplyCard from './PendingReplyCard.svelte';
 	import ReplyCard from './ReplyCard.svelte';
+	import ReplyEditor from './ReplyEditor.svelte';
 	import ReplyActionSheet from './ReplyActionSheet.svelte';
 	import DockedReplyComposer from './DockedReplyComposer.svelte';
 	import ThreadPostHeader from './ThreadPostHeader.svelte';
@@ -184,6 +186,9 @@
 			deleteMutation.error
 	);
 
+	/** The reply its author is editing in place; one at a time. */
+	let editingReplyId = $state<string | null>(null);
+
 	const deletions = getReplyDeletions();
 	let deletingId = $state<string | null>(null);
 	let deletionFocusTarget: HTMLElement | null = null;
@@ -191,6 +196,8 @@
 	const deleteReplyMutation = createMutation(() => ({
 		mutationFn: async (replyId: string) => {
 			await PostApiClient.deleteReply(postId, replyId);
+			// An unsaved edit would otherwise keep the deleted text in this browser.
+			accountLocalData.composerDrafts.open(ComposerDraftTarget.replyEdit(replyId)).clear();
 			deletions.record({ courseId, postId, replyId });
 		},
 		onSuccess: async (_, id) => {
@@ -201,6 +208,7 @@
 	$effect(() => {
 		if (actionSheet.isOpen && actionSheet.reply && replyLoader.isDeleted(actionSheet.reply.id))
 			actionSheet.close();
+		if (editingReplyId && replyLoader.isDeleted(editingReplyId)) editingReplyId = null;
 	});
 	const replyActions = new ThreadReplyActions(
 		postLoader,
@@ -212,6 +220,7 @@
 			},
 			setAcceptedReply: (replyId) => acceptedReplyMutation.mutate(replyId)
 		},
+		{ startEditing: (replyId) => (editingReplyId = replyId) },
 		() => threadPath,
 		{
 			get isPending() {
@@ -233,6 +242,19 @@
 </script>
 
 {#snippet replyCard(reply: ReplyResponse)}
+	{#snippet editor()}
+		<ReplyEditor
+			{reply}
+			onSave={async (request) =>
+				replyLoader.showEditedReply(await threadMutations.updateReply(reply.id, request))}
+			onClose={() => {
+				// A slower save of another reply leaves the reply now being edited alone.
+				if (editingReplyId !== reply.id) return;
+				editingReplyId = null;
+				ReplyElement.find(reply.id)?.focus();
+			}}
+		/>
+	{/snippet}
 	<ReplyCard
 		{reply}
 		isAccepted={!reply.isDeleted && reply.id === post.acceptedReplyId}
@@ -247,6 +269,7 @@
 		onShowParentReply={() => reply.parentReplyId && ReplyElement.reveal(reply.parentReplyId)}
 		onToggleReaction={(emoji, isAdding) => threadReactions.toggle(reply.id, emoji, isAdding)}
 		onOpenActionSheet={(opener) => actionSheet.open(reply, opener)}
+		editor={editingReplyId === reply.id && !isRemoved && !reply.isDeleted ? editor : undefined}
 	/>
 {/snippet}
 
@@ -265,7 +288,7 @@
 	onToggleLock={() => lockMutation.mutate(!post.isLocked)}
 	onRemove={(request) => removeMutation.mutate(request)}
 	onDelete={() => deleteMutation.mutate()}
-	onReviewSaved={(review) => threadMutations.showUpdatedPost(review)}
+	onPostSaved={(updatedPost) => threadMutations.showUpdatedPost(updatedPost)}
 />
 
 <section class="mt-8 desktop:grow" aria-labelledby="replies-heading">

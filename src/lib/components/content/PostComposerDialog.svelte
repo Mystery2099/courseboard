@@ -10,6 +10,7 @@
 	import { formatMarkdownOnShortcut } from '#lib/client/hotkeys/MarkdownFormattingShortcuts.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import {
 		describeFieldIssues,
@@ -29,34 +30,49 @@
 		createPostSchema,
 		type CreatePostRequest,
 		type PostDetailResponse,
-		type ThreadKind
+		type ThreadKind,
+		type UpdatePostRequest
 	} from '#lib/contracts/PostContract.ts';
 
 	let {
 		open = $bindable(false),
 		courseId,
 		kind,
-		onCreated
+		editedPost = null,
+		onSaved
 	}: {
 		open?: boolean;
 		courseId: string;
 		kind: ThreadKind;
-		onCreated: (post: PostDetailResponse) => void;
+		/** The author's own question or discussion to edit; null writes a new one. */
+		editedPost?: PostDetailResponse | null;
+		onSaved: (post: PostDetailResponse) => void;
 	} = $props();
 
 	const formId = $props.id();
 	const postMutations = new PostMutations(useQueryClient());
 	const accountLocalData = getAccountLocalData();
 	const composerDrafts = accountLocalData.composerDrafts;
-	// Closing the dialog keeps the draft; each channel of each course has its own.
-	const draft = $derived(composerDrafts.open(ComposerDraftTarget.newPost(courseId, kind)));
+	// Closing the dialog keeps the draft; each channel of each course, and each edited post, has its own.
+	const draft = $derived(
+		composerDrafts.open(
+			editedPost
+				? ComposerDraftTarget.postEdit(editedPost.id)
+				: ComposerDraftTarget.newPost(courseId, kind)
+		)
+	);
 	let fieldErrors = $state<{ title?: string; bodyMarkdown?: string }>({});
 	let bodyField = $state<HTMLTextAreaElement | null>(null);
 	// Uploaded images aren't part of the saved draft, so they stay with this dialog.
 	const imageUploads = new ComposerImageUploads();
 
+	/** A new post, or an edit of the author's own post. */
+	type PostRequest =
+		| { editedPostId: null; body: CreatePostRequest }
+		| { editedPostId: string; body: UpdatePostRequest };
+
 	interface PublishRequest {
-		request: CreatePostRequest;
+		request: PostRequest;
 		submittedDraft: ComposerDraft;
 		submittedText: ComposerDraftText;
 		/** Who sent it. While it is pending, that account can't post again, even after switching back. */
@@ -76,10 +92,12 @@
 	const publishMutation = createMutation(() => ({
 		// The draft that was sent, even if the dialog has since moved to another channel, keeping
 		// anything typed while it was publishing.
-		mutationFn: ({ request, submittedDraft, submittedText }: PublishRequest) =>
-			postMutations.publishPost(courseId, request, () =>
-				submittedDraft.clearIfUnchanged(submittedText)
-			),
+		mutationFn: ({ request, submittedDraft, submittedText }: PublishRequest) => {
+			const clearSentDraft = () => submittedDraft.clearIfUnchanged(submittedText);
+			return request.editedPostId === null
+				? postMutations.publishPost(courseId, request.body, clearSentDraft)
+				: postMutations.updatePost(request.editedPostId, request.body, clearSentDraft);
+		},
 		onMutate: ({ accountId }) => {
 			publishingAccountIds.add(accountId);
 		},
@@ -90,7 +108,7 @@
 			if (!isSameAccountSession(sentInSession)) return;
 			imageUploads.clear();
 			open = false;
-			onCreated(post);
+			onSaved(post);
 		},
 		// The images unlock for another try.
 		onError: (_error, { accountSession: sentInSession }) => {
@@ -99,10 +117,11 @@
 	}));
 
 	// The next account starts clean, without the images chosen before. An earlier publish still
-	// finishes, but leaves this dialog alone.
+	// finishes, but leaves this dialog alone. An edit closes, since the post isn't the next account's.
 	onAccountChange(accountLocalData, () => {
 		accountSession++;
 		imageUploads.clear();
+		if (editedPost) open = false;
 	});
 	const publishVariables = $derived(publishMutation.variables);
 	// Post stays disabled while this account's own publish is out, so switching away and back can't
@@ -115,6 +134,20 @@
 			: null
 	);
 
+	// An edit starts from the post as it is now, keeping only text changes that weren't saved.
+	// Images aren't part of the draft, so they start from the post's own each time.
+	let wasOpen = false;
+	$effect.pre(() => {
+		const isOpening = open && !wasOpen;
+		wasOpen = open;
+		if (!isOpening || !editedPost) return;
+		const post = editedPost;
+		untrack(() => {
+			draft.startEditing({ title: post.title, bodyMarkdown: post.bodyMarkdown });
+			if (!isOwnPublishPending) imageUploads.startFrom(post.images);
+		});
+	});
+
 	// Closing the dialog, or leaving the page, cancels a post still waiting for its uploads. A post
 	// already sent keeps its images locked until it succeeds or fails, even after closing.
 	$effect(() => {
@@ -123,7 +156,20 @@
 	$effect(() => () => imageUploads.cancelWaiting());
 
 	const isSubmitting = $derived(isOwnPublishPending || imageUploads.isSending);
-	const submitLabel = $derived(isSubmitting ? m.post_composer_posting() : m.post_composer_post());
+	const submitLabel = $derived.by(() => {
+		if (editedPost) return isSubmitting ? m.common_saving() : m.common_save_changes();
+		return isSubmitting ? m.post_composer_posting() : m.post_composer_post();
+	});
+	const dialogTitle = $derived.by(() => {
+		if (editedPost) {
+			return kind === 'question'
+				? m.post_composer_edit_question()
+				: m.post_composer_edit_discussion();
+		}
+		return kind === 'question'
+			? m.post_composer_ask_question()
+			: m.post_composer_start_discussion();
+	});
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -132,6 +178,7 @@
 		// Captured now, so text typed while uploads finish isn't treated as sent.
 		const submittedDraft = draft;
 		const submittedText = { title: draft.title, bodyMarkdown: draft.bodyMarkdown };
+		// An edit keeps the post's kind, and its title and body follow the same rules.
 		const textCheck = createPostSchema.safeParse({ kind, ...submittedText });
 		const isAltTextValid = imageUploads.checkAltText();
 		fieldErrors = textCheck.success ? {} : describeFieldIssues(textCheck.error);
@@ -142,8 +189,11 @@
 		// Posting waits for uploads still running; failed ones must be retried or removed first.
 		const images = await imageUploads.waitForAttachments();
 		if (!images) return;
+		const { title, bodyMarkdown } = textCheck.data;
 		publishMutation.mutate({
-			request: { ...textCheck.data, images },
+			request: editedPost
+				? { editedPostId: editedPost.id, body: { title, bodyMarkdown, images } }
+				: { editedPostId: null, body: { kind, title, bodyMarkdown, images } },
 			submittedDraft,
 			submittedText,
 			accountId: accountLocalData.currentAccountId,
@@ -154,7 +204,7 @@
 
 <EditorDialog
 	bind:open
-	title={kind === 'question' ? m.post_composer_ask_question() : m.post_composer_start_discussion()}
+	title={dialogTitle}
 	description={m.post_composer_description()}
 	{formId}
 	{submitLabel}
@@ -211,7 +261,12 @@
 		<ComposerImagePicker uploads={imageUploads} />
 		{#if publishError}
 			<p class="text-sm text-error" role="alert">
-				{describeRequestFailure(publishError, m.post_composer_publish_failed)}
+				{describeRequestFailure(
+					publishError,
+					publishVariables?.request.editedPostId
+						? m.post_composer_save_failed
+						: m.post_composer_publish_failed
+				)}
 			</p>
 		{/if}
 		<!-- On phones the header carries Post, and the close button cancels. -->

@@ -46,6 +46,7 @@ export class PostResponseMapper {
 				canLock: canModerate,
 				canRemove: canModerate,
 				canEditReview: post.kind === 'review' && isAuthor,
+				canEditPost: post.kind !== 'review' && isAuthor,
 				canDelete: isAuthor
 			}
 		};

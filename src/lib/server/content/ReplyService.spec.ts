@@ -54,6 +54,8 @@ function createEventPublisher() {
 	return {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
+		publishPostEdited: vi.fn(),
+		publishReplyEdited: vi.fn(),
 		publishReplyDeleted: vi.fn(),
 		publishPostLockChanged: vi.fn(),
 		publishPostRemoved: vi.fn(),
@@ -231,8 +233,8 @@ describe('reply service', () => {
 			_id: new ObjectId('000000000000000000000007'),
 			postId,
 			parentReplyId: null,
-			bodyMarkdown: 'Count me in.',
 			authorId: new ObjectId(student.id),
+			bodyMarkdown: 'Count me in.',
 			createdAt: new Date('2026-11-03T10:00:00Z'),
 			author: { username: 'alex_m', displayName: 'Alex M' }
 		};
@@ -262,8 +264,8 @@ describe('reply service', () => {
 				_id: new ObjectId('000000000000000000000008'),
 				postId,
 				parentReplyId: null,
-				bodyMarkdown: 'Count me in.',
 				authorId: new ObjectId(student.id),
+				bodyMarkdown: 'Count me in.',
 				createdAt: new Date('2026-11-03T10:00:00Z'),
 				author: { username: 'alex_m', displayName: 'Alex M' }
 			};

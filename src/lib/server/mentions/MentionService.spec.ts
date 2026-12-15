@@ -41,6 +41,8 @@ function createService(mentionable = [sam, kim]) {
 	const events = {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
+		publishPostEdited: vi.fn(),
+		publishReplyEdited: vi.fn(),
 		publishReplyDeleted: vi.fn(),
 		publishPostLockChanged: vi.fn(),
 		publishPostRemoved: vi.fn(),
@@ -108,6 +110,51 @@ describe('mention service', () => {
 		]);
 		advanceBy(HOUR);
 		expect(await service.resolveMentions('@sam', author)).toHaveLength(1);
+	});
+
+	it('keeps people an edit still mentions without counting them again', async () => {
+		const { service, findMentionable } = createService();
+		for (let count = 0; count < 5; count += 1) await service.resolveMentions('@sam', author);
+		const previousMentions = [{ userId: sam._id, username: 'sam' }];
+
+		const mentioned = await service.resolveEditedMentions(
+			'@sam and @kim',
+			author,
+			previousMentions
+		);
+
+		expect(findMentionable).toHaveBeenLastCalledWith(['kim']);
+		expect(mentioned).toEqual([...previousMentions, { userId: kim._id, username: 'kim' }]);
+		expect(MentionService.newlyMentioned(mentioned, previousMentions)).toEqual([
+			{ userId: kim._id, username: 'kim' }
+		]);
+	});
+
+	it('keeps an edit’s existing mentions ahead of new ones at the ten-mention cap', async () => {
+		const people = Array.from({ length: 12 }, (_, index) => ({
+			_id: new ObjectId(),
+			username: `person${index}`
+		}));
+		const { service } = createService(people);
+		const previousMentions = people
+			.slice(2)
+			.map((person) => ({ userId: person._id, username: person.username }));
+		const body = people.map((person) => `@${person.username}`).join(' ');
+
+		const mentioned = await service.resolveEditedMentions(body, author, previousMentions);
+
+		expect(mentioned).toEqual(previousMentions);
+	});
+
+	it('drops kept mentions an account deletion unlinked during the edit', () => {
+		const keptSam = { userId: sam._id, username: 'sam' };
+		const newKim = { userId: kim._id, username: 'kim' };
+
+		expect(MentionService.withoutUnlinked([keptSam, newKim], [keptSam], [])).toEqual([newKim]);
+		expect(MentionService.withoutUnlinked([keptSam, newKim], [keptSam], [keptSam])).toEqual([
+			keptSam,
+			newKim
+		]);
 	});
 
 	it('stops storing an author’s mentions after thirty an hour', async () => {
