@@ -13,6 +13,7 @@ export const REALTIME_MESSAGES = {
 	postLockChanged: 'post.lock.changed',
 	postRemoved: 'post.removed',
 	replyCreated: 'reply.created',
+	replyDeleted: 'reply.deleted',
 	reactionChanged: 'reaction.changed',
 	mentionCreated: 'mention.created'
 } as const;
@@ -44,6 +45,7 @@ export interface PostRemovedEvent {
 	postId: string;
 }
 
+export type ReplyDeletedEvent = ReplyCreatedEvent;
 export interface ReplyCreatedEvent {
 	courseId: string;
 	postId: string;

@@ -4,7 +4,9 @@ import {
 	type DefinedCreateInfiniteQueryResult,
 	type InfiniteData
 } from '@tanstack/svelte-query';
-import { tick } from 'svelte';
+import { getReplyDeletions } from './ReplyDeletions.svelte.ts';
+import { getCourseActivityNotices } from '#lib/client/realtime/CourseActivityNotices.svelte.ts';
+import { tick, untrack } from 'svelte';
 import type {
 	LinkedReplyResponse,
 	ReplyListResponse,
@@ -19,6 +21,14 @@ import { groupReplies, indexRepliesById, replyIdsOf } from './PostPresentation.t
  */
 export class ThreadReplyLoader {
 	readonly #postId: string;
+	readonly #notices = getCourseActivityNotices();
+	readonly #deletions = getReplyDeletions();
+
+	isDeleted(replyId: string): boolean {
+		return (
+			this.#deletions.ids.has(replyId) || this.#shownRepliesById.get(replyId)?.isDeleted === true
+		);
+	}
 	readonly #repliesQuery: DefinedCreateInfiniteQueryResult<InfiniteData<ReplyListResponse>>;
 	readonly #queryClient = useQueryClient();
 
@@ -40,7 +50,18 @@ export class ThreadReplyLoader {
 				!loadedReplyIds.has(reply.id) &&
 				replies.findIndex((other) => other.id === reply.id) === index
 		);
-		return [...this.#loadedReplies, ...unloadedReplies];
+		return [...this.#loadedReplies, ...unloadedReplies].map((reply) =>
+			this.#deletions.ids.has(reply.id)
+				? {
+						...reply,
+						isDeleted: true,
+						bodyMarkdown: '',
+						mentionedUsernames: [],
+						images: [],
+						viewerPermissions: { canDelete: false }
+					}
+				: reply
+		);
 	});
 	readonly replyBranches = $derived(groupReplies(this.shownReplies));
 	readonly #shownRepliesById = $derived(indexRepliesById(this.shownReplies));
@@ -48,7 +69,11 @@ export class ThreadReplyLoader {
 
 	/** Stored replies whose branch isn't shown appear at thread level until it loads. */
 	readonly storedRepliesUnderHiddenBranches = $derived.by(() =>
-		this.storedReplies().filter((reply) => this.isUnderHiddenBranch(reply.parentReplyId))
+		this.shownReplies.filter(
+			(reply) =>
+				this.isUnderHiddenBranch(reply.parentReplyId) &&
+				this.storedReplies().some((stored) => stored.id === reply.id)
+		)
 	);
 	/** Replies as the list renders them; nested replies whose branch isn't loaded aren't drawn. */
 	readonly renderedReplies = $derived([
@@ -75,6 +100,26 @@ export class ThreadReplyLoader {
 		private readonly storedReplies: () => ReplyResponse[]
 	) {
 		this.#postId = postId;
+		// A rejoined room can miss deletions. Page refetches don't cover linked or newly sent replies beyond the cursor.
+		$effect(() => {
+			const version = this.#notices.subscriptionVersion;
+			const linkedId = this.linkedReply()?.reply.id;
+			if (!version) return;
+			untrack(() => {
+				const loaded = replyIdsOf(this.#loadedReplies);
+				const ids = replyIdsOf(this.storedReplies());
+				if (linkedId) ids.add(linkedId);
+				for (const id of ids) {
+					if (loaded.has(id) || this.isDeleted(id)) continue;
+					void PostApiClient.getLinkedReply(postId, id)
+						.then(({ reply, parentReply }) => {
+							for (const item of [reply, parentReply])
+								if (item?.isDeleted) this.#deletions.ids.add(item.id);
+						})
+						.catch(() => undefined);
+				}
+			});
+		});
 		this.#repliesQuery = createInfiniteQuery(() => ({
 			queryKey: postQueryKeys.replies(postId),
 			queryFn: ({ pageParam }) => PostApiClient.listReplies(postId, pageParam),

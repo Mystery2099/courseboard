@@ -1,3 +1,4 @@
+import { getReplyDeletions } from './ReplyDeletions.svelte.ts';
 import { onDestroy, untrack } from 'svelte';
 import { m } from '#lib/paraglide/messages.js';
 import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
@@ -19,12 +20,12 @@ export class NewReplyArrivals {
 	announcement = $state('');
 	isShowingArrivedReplies = $state(false);
 
+	readonly #deletions = getReplyDeletions();
 	readonly #courseActivityNotices = getCourseActivityNotices();
 	readonly #unshownAnnouncedReplyIds = $derived.by(() =>
-		this.#courseActivityNotices.findNewReplyIds(
-			this.postId,
-			replyIdsOf(this.replyLoader.shownReplies)
-		)
+		this.#courseActivityNotices
+			.findNewReplyIds(this.postId, replyIdsOf(this.replyLoader.shownReplies))
+			.filter((id) => !this.#deletions.ids.has(id))
 	);
 	/** While older pages are still unloaded, new replies arrive through Load more replies instead. */
 	readonly newReplyIds = $derived.by(() =>

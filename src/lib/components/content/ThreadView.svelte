@@ -2,7 +2,11 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-	import { onDestroy, untrack } from 'svelte';
+	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import { focusWhenDialogOpens } from '#lib/client/focus/DialogOpeningFocus.ts';
+	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
+	import { PostApiClient } from '#lib/client/content/PostApiClient.ts';
+	import { onDestroy, untrack, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
@@ -137,7 +141,11 @@
 	const composerSwapFocus = new ReplyComposerSwapFocus(postLoader, composers);
 
 	const replyJumps = new ReplyJumpNavigator(replyLoader);
-	const jumpableAcceptedReplyId = $derived(post.kind === 'question' ? post.acceptedReplyId : null);
+	const jumpableAcceptedReplyId = $derived(
+		post.kind === 'question' && post.acceptedReplyId && !replyLoader.isDeleted(post.acceptedReplyId)
+			? post.acceptedReplyId
+			: null
+	);
 	let repliesList = $state<HTMLElement | null>(null);
 
 	let isThreadOpen = true;
@@ -175,6 +183,23 @@
 			deleteMutation.error
 	);
 
+	const deletions = getReplyDeletions();
+	let deletingId = $state<string | null>(null);
+	let keepButton = $state<HTMLButtonElement | null>(null);
+	const deleteReplyMutation = createMutation(() => ({
+		mutationFn: async (replyId: string) => {
+			await PostApiClient.deleteReply(postId, replyId);
+			deletions.record({ courseId, postId, replyId });
+		},
+		onSuccess: async (_, id) => {
+			await tick();
+			if (isThreadOpen && document.activeElement === document.body) ReplyElement.find(id)?.focus();
+		}
+	}));
+	$effect(() => {
+		if (actionSheet.isOpen && actionSheet.reply && replyLoader.isDeleted(actionSheet.reply.id))
+			actionSheet.close();
+	});
 	const replyActions = new ThreadReplyActions(
 		postLoader,
 		replyLoader,
@@ -185,7 +210,13 @@
 			},
 			setAcceptedReply: (replyId) => acceptedReplyMutation.mutate(replyId)
 		},
-		() => threadPath
+		() => threadPath,
+		(id) => {
+			if (!deleteReplyMutation.isPending) {
+				deleteReplyMutation.reset();
+				deletingId = id;
+			}
+		}
 	);
 	const actionSheet = new ReplyActionSheetHistory(() => threadPath);
 
@@ -198,7 +229,7 @@
 {#snippet replyCard(reply: ReplyResponse)}
 	<ReplyCard
 		{reply}
-		isAccepted={reply.id === post.acceptedReplyId}
+		isAccepted={!reply.isDeleted && reply.id === post.acceptedReplyId}
 		isLinked={reply.id === linkedReply?.reply.id}
 		actions={replyActions.actionsFor(reply)}
 		reactions={reactions && !isClosed ? (reactions.replies[reply.id] ?? []) : null}
@@ -264,6 +295,12 @@
 	/>
 	<p class="sr-only" aria-live="polite">{newReplyArrivals.announcement}</p>
 
+	<p role="status" class="sr-only">
+		{deleteReplyMutation.isSuccess ? m.thread_reply_deleted() : ''}
+	</p>
+	{#if deleteReplyMutation.error}<p role="alert" class="text-error">
+			{m.thread_delete_reply_failed()}
+		</p>{/if}
 	<ul bind:this={repliesList} class="mt-3 flex flex-col gap-3">
 		{#each replyLoader.replyBranches as branch (branch.reply.id)}
 			<li>
@@ -341,6 +378,9 @@
 	<DockedReplyComposer
 		bind:this={composers.dockedReplyComposer}
 		replyTargetName={replyTarget?.authorName ?? null}
+		targetDeleted={!!replyTarget &&
+			(replyLoader.isDeleted(replyTarget.replyId) ||
+				replyLoader.isDeleted(replyTarget.parentReplyId))}
 		draft={composers.branchReplyDraft ?? composers.threadReplyDraft}
 		imageUploads={replyTarget ? composers.branchReplyImages : composers.threadReplyImages}
 		onSubmit={composers.sendToReplyTarget}
@@ -349,6 +389,29 @@
 			replyTarget && ReplyElement.reveal(replyTarget.replyId, moveFocus)}
 	/>
 {/if}
+
+<AlertDialog.Root
+	open={deletingId !== null}
+	onOpenChange={(open) => {
+		if (!open) deletingId = null;
+	}}
+>
+	<AlertDialog.Content onOpenAutoFocus={focusWhenDialogOpens(() => keepButton)}>
+		<AlertDialog.Header>
+			<AlertDialog.Title>{m.thread_delete_reply_confirm()}</AlertDialog.Title>
+			<AlertDialog.Description>{m.thread_delete_reply_explanation()}</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel bind:ref={keepButton}>{m.thread_keep_reply()}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				variant="destructive"
+				onclick={() => {
+					if (deletingId) deleteReplyMutation.mutate(deletingId);
+				}}>{m.thread_delete_reply()}</AlertDialog.Action
+			>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
 
 <ReplyActionSheet
 	isOpen={actionSheet.isOpen}

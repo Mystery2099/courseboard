@@ -41,6 +41,7 @@ function createService(mentionable = [sam, kim]) {
 	const events = {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
+		publishReplyDeleted: vi.fn(),
 		publishPostLockChanged: vi.fn(),
 		publishPostRemoved: vi.fn(),
 		publishReactionChanged: vi.fn(),

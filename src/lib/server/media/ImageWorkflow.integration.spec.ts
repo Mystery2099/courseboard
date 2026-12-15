@@ -1,3 +1,4 @@
+import { reactionRepository } from '#lib/server/content/ReactionRepository.ts';
 import { expect, it, vi } from 'vitest';
 import { MongoClient, ObjectId } from 'mongodb';
 import { createPostSchema, createReplySchema } from '#lib/contracts/PostContract.ts';
@@ -96,7 +97,8 @@ it.skipIf(!testMongoDbUri)(
 				mentionService,
 				images,
 				new FixedWindowRateLimiter(100, 60_000),
-				profanityFilter
+				profanityFilter,
+				reactionRepository
 			);
 			const author = createUser('author');
 			const reader = createUser('reader');

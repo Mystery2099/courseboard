@@ -32,7 +32,13 @@
 		initialData: { pages: [data.mentions], pageParams: [null] },
 		initialDataUpdatedAt: data.loadedAt
 	}));
-	const mentions = $derived(mentionsQuery.data?.pages.flatMap((page) => page.mentions) ?? []);
+	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
+	const deletions = getReplyDeletions();
+	const mentions = $derived(
+		mentionsQuery.data?.pages
+			.flatMap((page) => page.mentions)
+			.filter((item) => !item.replyId || !deletions.ids.has(item.replyId)) ?? []
+	);
 </script>
 
 <svelte:head><title>{m.mentions_title()}</title></svelte:head>

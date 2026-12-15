@@ -12,6 +12,8 @@
 
 	const realtimeConnection = getRealtimeConnectionAccessor();
 	const queryClient = useQueryClient();
+	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
+	const deletions = getReplyDeletions();
 	let latestMention = $state<MentionCreatedEvent | null>(null);
 
 	$effect(() =>
@@ -31,7 +33,7 @@
 	role="status"
 	aria-live="polite"
 >
-	{#if latestMention}
+	{#if latestMention && (!latestMention.replyId || !deletions.ids.has(latestMention.replyId))}
 		<div
 			class="pointer-events-auto flex max-w-md items-center gap-2 rounded-full bg-inverse-surface py-1 ps-5 pe-1 text-inverse-on-surface shadow-floating"
 		>

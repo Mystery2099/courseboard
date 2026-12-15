@@ -105,7 +105,13 @@ export class AuthorActivityRepository {
 	): Promise<AuthorReplyRow[]> {
 		return this.replies()
 			.aggregate<AuthorReplyRow>([
-				{ $match: { authorId, ...(after && TimestampIdCursor.olderThan('createdAt', after)) } },
+				{
+					$match: {
+						authorId,
+						state: { $ne: 'deleted' },
+						...(after && TimestampIdCursor.olderThan('createdAt', after))
+					}
+				},
 				{ $sort: { createdAt: -1, _id: -1 } },
 				{ $limit: limit },
 				{

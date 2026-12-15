@@ -64,7 +64,7 @@
 		isAccepted && 'bg-success-container',
 		isLinked && 'ring-2 ring-primary'
 	]}
-	{@attach longPress((article) => onOpenActionSheet(article))}
+	{@attach longPress((article) => !reply.isDeleted && onOpenActionSheet(article))}
 >
 	{#if parentReplyAuthorName && onShowParentReply}
 		<Button
@@ -91,42 +91,46 @@
 				>
 			{/if}
 		</div>
-		<MarkdownBody
-			class="col-span-2 row-start-2 mt-2 tablet:mt-1"
-			markdown={reply.bodyMarkdown}
-			mentionedUsernames={reply.mentionedUsernames}
-			topHeadingLevel={3}
-		/>
-		<AttachedImages class="col-span-2 row-start-3 mt-3" images={reply.images} />
-		<div
-			class="col-span-2 row-start-4 mt-2 flex flex-wrap items-center gap-2 text-sm tablet:col-span-1 tablet:col-start-2 tablet:row-start-1 tablet:mt-0 tablet:justify-end"
-		>
-			{#if reactions}
-				<ReactionBar {reactions} onToggle={onToggleReaction} />
-			{/if}
-			{#each inlineActions as action (action.id)}
-				<Button
-					variant="outlined"
-					size="compact"
-					class="max-w-full whitespace-normal"
-					disabled={action.disabled}
-					onclick={() => {
-						action.run();
-						action.moveFocus?.();
-					}}>{action.label}</Button
-				>
-			{/each}
-			<span role="status" class="text-on-surface-variant">{copyNotice}</span>
-			<div class="ml-auto">
-				<ReplyActionMenuButton
-					label={m.thread_reply_actions({ name: formatAuthorName(reply.author) })}
-					{actions}
-					onOpenSheet={onOpenActionSheet}
-				/>
+		{#if reply.isDeleted}
+			<p class="col-span-2 mt-2 text-on-surface-variant">{m.thread_reply_deleted()}</p>
+		{:else}
+			<MarkdownBody
+				class="col-span-2 row-start-2 mt-2 tablet:mt-1"
+				markdown={reply.bodyMarkdown}
+				mentionedUsernames={reply.mentionedUsernames}
+				topHeadingLevel={3}
+			/>
+			<AttachedImages class="col-span-2 row-start-3 mt-3" images={reply.images} />
+			<div
+				class="col-span-2 row-start-4 mt-2 flex flex-wrap items-center gap-2 text-sm tablet:col-span-1 tablet:col-start-2 tablet:row-start-1 tablet:mt-0 tablet:justify-end"
+			>
+				{#if reactions}
+					<ReactionBar {reactions} onToggle={onToggleReaction} />
+				{/if}
+				{#each inlineActions as action (action.id)}
+					<Button
+						variant="outlined"
+						size="compact"
+						class="max-w-full whitespace-normal"
+						disabled={action.disabled}
+						onclick={() => {
+							action.run();
+							action.moveFocus?.();
+						}}>{action.label}</Button
+					>
+				{/each}
+				<span role="status" class="text-on-surface-variant">{copyNotice}</span>
+				<div class="ml-auto">
+					<ReplyActionMenuButton
+						label={m.thread_reply_actions({ name: formatAuthorName(reply.author) })}
+						{actions}
+						onOpenSheet={onOpenActionSheet}
+					/>
+				</div>
 			</div>
-		</div>
+		{/if}
 	</div>
-	{#if reactionError}
+	{#if !reply.isDeleted && reactionError}
 		<p class="mt-2 text-sm text-error" role="alert">
 			{describeRequestFailure(reactionError, m.reaction_failed)}
 		</p>

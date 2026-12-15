@@ -13,6 +13,7 @@ import { ApplicationUserRepository } from '#lib/server/users/ApplicationUserRepo
 import type { PostDetail } from './Post.ts';
 import { PostRepository } from './PostRepository.ts';
 import type { ReplyWithAuthor } from './Reply.ts';
+import { ReactionRepository } from './ReactionRepository.ts';
 import { ReplyRepository } from './ReplyRepository.ts';
 import { ReplyService } from './ReplyService.ts';
 import { ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
@@ -53,6 +54,7 @@ function createEventPublisher() {
 	return {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
+		publishReplyDeleted: vi.fn(),
 		publishPostLockChanged: vi.fn(),
 		publishPostRemoved: vi.fn(),
 		publishReactionChanged: vi.fn(),
@@ -99,7 +101,8 @@ function createService(storedPost: PostDetail | null = post) {
 			createMentionService(events),
 			new ImageService(new ImageRepository(), null, new FixedWindowRateLimiter(1, 1)),
 			new FixedWindowRateLimiter(100, 60_000),
-			createProfanityFilterWithoutTerms()
+			createProfanityFilterWithoutTerms(),
+			new ReactionRepository()
 		),
 		replies,
 		recordReply,
@@ -196,6 +199,32 @@ describe('reply service', () => {
 		expect(insert).toHaveBeenCalledTimes(scenario.isAllowed ? 1 : 0);
 	});
 
+	it('returns only the placeholder when a deleted submission is retried', async () => {
+		const { service, replies, insert, events } = createService();
+		vi.spyOn(replies, 'findBySubmission').mockResolvedValue({
+			_id: topLevelReplyId,
+			postId,
+			parentReplyId: null,
+			authorId: new ObjectId(student.id),
+			author: student.profile,
+			bodyMarkdown: '',
+			state: 'deleted',
+			createdAt: new Date()
+		});
+		expect(
+			await service.createReply(
+				postId.toHexString(),
+				createReplySchema.parse({ bodyMarkdown: 'Original text', submissionId }),
+				student
+			)
+		).toMatchObject({
+			kind: 'created',
+			reply: { isDeleted: true, bodyMarkdown: '', viewerPermissions: { canDelete: false } }
+		});
+		expect(insert).not.toHaveBeenCalled();
+		expect(events.publishReplyCreated).not.toHaveBeenCalled();
+	});
+
 	it('returns the stored reply without announcing it again when a submission is retried', async () => {
 		const { service, replies, recordReply, insert, events } = createService();
 		const stored: ReplyWithAuthor = {
@@ -203,6 +232,7 @@ describe('reply service', () => {
 			postId,
 			parentReplyId: null,
 			bodyMarkdown: 'Count me in.',
+			authorId: new ObjectId(student.id),
 			createdAt: new Date('2026-11-03T10:00:00Z'),
 			author: { username: 'alex_m', displayName: 'Alex M' }
 		};
@@ -233,6 +263,7 @@ describe('reply service', () => {
 				postId,
 				parentReplyId: null,
 				bodyMarkdown: 'Count me in.',
+				authorId: new ObjectId(student.id),
 				createdAt: new Date('2026-11-03T10:00:00Z'),
 				author: { username: 'alex_m', displayName: 'Alex M' }
 			};
@@ -260,6 +291,7 @@ describe('reply service', () => {
 			.spyOn(replies, 'findInPost')
 			.mockImplementation(async (_postId, replyId) => ({
 				_id: replyId,
+				authorId: new ObjectId(student.id),
 				postId,
 				parentReplyId: replyId.equals(nestedReplyId) ? topLevelReplyId : null,
 				bodyMarkdown: 'Same here.',

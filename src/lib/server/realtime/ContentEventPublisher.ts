@@ -5,6 +5,7 @@ import {
 	type PostLockChangedEvent,
 	type PostRemovedEvent,
 	type ReactionChangedEvent,
+	type ReplyDeletedEvent,
 	type ReplyCreatedEvent
 } from '#lib/contracts/RealtimeContract.ts';
 import { RealtimeRooms } from './RealtimeRooms.ts';
@@ -17,6 +18,7 @@ export interface ContentEventPublisher {
 	publishPostCreated(event: PostCreatedEvent, authorId: string): void;
 	/** Sent to everyone in the course except the author, whose page already shows it. */
 	publishReplyCreated(event: ReplyCreatedEvent, authorId: string): void;
+	publishReplyDeleted(event: ReplyDeletedEvent, affectedUserIds: string[]): void;
 	/** Sent to everyone in the course, the moderator's other tabs included. */
 	publishPostLockChanged(event: PostLockChangedEvent): void;
 	/** Sent to everyone in the course, the moderator's other tabs included. */
@@ -39,6 +41,19 @@ export class SocketContentEventPublisher implements ContentEventPublisher {
 
 	publishReplyCreated(event: ReplyCreatedEvent, authorId: string): void {
 		this.emit(REALTIME_MESSAGES.replyCreated, event, authorId);
+	}
+
+	publishReplyDeleted(event: ReplyDeletedEvent, affectedUserIds: string[]): void {
+		try {
+			globalThis.academicPlatformSocketServer
+				?.to([
+					RealtimeRooms.forCourse(event.courseId),
+					...affectedUserIds.map((id) => RealtimeRooms.forUser(id))
+				])
+				.emit(REALTIME_MESSAGES.replyDeleted, event);
+		} catch (error) {
+			console.error("Couldn't announce reply deletion:", error);
+		}
 	}
 
 	publishPostLockChanged(event: PostLockChangedEvent): void {

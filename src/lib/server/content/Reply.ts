@@ -14,6 +14,10 @@ export interface ReplyDocument {
 	bodyMarkdown: string;
 	/** Chosen by the client and unique per author, so a retried submission is stored once. */
 	submissionId: string;
+	state?: 'deleted';
+	deletedAt?: Date;
+	/** Serializes reaction insertion with deletion without keeping counts on the reply. */
+	lastReactionWriteId?: ObjectId;
 	createdAt: Date;
 	/** Absent on older replies and when nobody is mentioned. */
 	mentions?: MentionedUser[];
@@ -23,7 +27,15 @@ export interface ReplyDocument {
 
 export interface ReplyWithAuthor extends Pick<
 	ReplyDocument,
-	'_id' | 'postId' | 'parentReplyId' | 'bodyMarkdown' | 'createdAt' | 'mentions' | 'images'
+	| '_id'
+	| 'authorId'
+	| 'state'
+	| 'postId'
+	| 'parentReplyId'
+	| 'bodyMarkdown'
+	| 'createdAt'
+	| 'mentions'
+	| 'images'
 > {
 	/** Null when the author deleted their account. */
 	author: ContentAuthor | null;

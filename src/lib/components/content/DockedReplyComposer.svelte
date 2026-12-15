@@ -27,6 +27,7 @@
 
 	let {
 		replyTargetName,
+		targetDeleted,
 		draft,
 		imageUploads,
 		onSubmit,
@@ -35,6 +36,7 @@
 	}: {
 		/** Whose reply is being answered, or null for a reply to the thread itself. */
 		replyTargetName: string | null;
+		targetDeleted: boolean;
 		/** The draft for whichever reply the bar is writing, so changing target swaps the text. */
 		draft: ComposerDraft;
 		/** The images for that same reply. */
@@ -139,7 +141,7 @@
 		wasSendClickedByPointer = false;
 		// A shortcut pressed again during a send is ignored, so it can't end that send's wait.
 		const uploads = imageUploads;
-		if (uploads.isSending) return;
+		if (targetDeleted || uploads.isSending) return;
 		const submittedDraft = draft;
 		const submittedTargetName = replyTargetName;
 		const sendToSubmittedTarget = onSubmit;
@@ -222,6 +224,10 @@
 	{@attach acceptPastedAndDroppedImages(imageUploads)}
 >
 	<div class="relative mx-auto max-w-3xl">
+		{#if targetDeleted}<p role="status" class="text-sm">
+				{m.thread_reply_deleted()}
+				{m.error_parent_reply_unavailable()}
+			</p>{/if}
 		<MentionSuggestions field={bodyField} placement="above" />
 		<p class="sr-only" aria-live="polite">
 			{replyTargetName ? m.thread_replying_to({ name: replyTargetName }) : ''}
@@ -307,7 +313,7 @@
 						size="icon"
 						type="submit"
 						class="text-primary"
-						disabled={imageUploads.isSending}
+						disabled={targetDeleted || imageUploads.isSending}
 						aria-label={imageUploads.isSending
 							? m.composer_image_uploading()
 							: m.thread_send_reply()}

@@ -13,6 +13,9 @@ import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { postService } from './PostService.ts';
 import { profileActivityService } from './ProfileActivityService.ts';
+import { reactionService } from './ReactionService.ts';
+import { ImageRepository } from '#lib/server/media/ImageRepository.ts';
+import { MentionRepository } from '#lib/server/mentions/MentionRepository.ts';
 import { replyService } from './ReplyService.ts';
 import { reviewService } from './ReviewService.ts';
 
@@ -121,6 +124,101 @@ it.skipIf(!testMongoDbUri)(
 					{ _id: new ObjectId(postId) },
 					{ $set: { images: [{ imageId, altText: 'Lab', width: 10, height: 10 }] } }
 				);
+			const submission = createReplySchema.parse({
+				bodyMarkdown: 'Old answer @sam_r',
+				submissionId: crypto.randomUUID()
+			});
+			const original = await replyService.createReply(postId, submission, reader);
+			if (original.kind !== 'created') throw new Error('Missing original reply');
+			const replyId = original.reply.id;
+			const replyImageId = new ObjectId();
+			const images = new ImageRepository();
+			const mentions = new MentionRepository();
+			await database.collection('images').insertOne({
+				_id: replyImageId,
+				postId: new ObjectId(postId),
+				replyId: new ObjectId(replyId),
+				objectKey: 'example',
+				state: 'attached'
+			});
+			await database
+				.collection('replies')
+				.updateOne(
+					{ _id: new ObjectId(replyId) },
+					{ $set: { images: [{ imageId: replyImageId, altText: 'Room', width: 10, height: 10 }] } }
+				);
+			expect(await images.findReadableObjectKey(replyImageId)).toBe('example');
+			expect(await mentions.findPage(new ObjectId(author.id), null, 10)).toHaveLength(1);
+			await postService.chooseAcceptedReply(postId, replyId, author);
+			await reactionService.addReaction(postId, replyId, 'thanks', author);
+			const child = await replyService.createReply(
+				postId,
+				createReplySchema.parse({
+					parentReplyId: replyId,
+					bodyMarkdown: 'Room 204.',
+					submissionId: crypto.randomUUID()
+				}),
+				author
+			);
+			if (child.kind !== 'created') throw new Error('Missing nested reply');
+			const before = await postService.getPost(postId, author);
+			expect(before).toMatchObject({ replyCount: 2, acceptedReplyId: replyId });
+			expect(await replyService.deleteReply(postId, replyId, administrator)).toBe(false);
+			expect(await replyService.deleteReply(new ObjectId().toHexString(), replyId, reader)).toBe(
+				false
+			);
+			const outcomes = await Promise.all([
+				replyService.deleteReply(postId, replyId, reader),
+				replyService.deleteReply(postId, replyId, reader)
+			]);
+			expect(outcomes.sort()).toEqual([false, true]);
+			const placeholder = {
+				id: replyId,
+				isDeleted: true,
+				bodyMarkdown: '',
+				images: [],
+				mentionedUsernames: [],
+				viewerPermissions: { canDelete: false }
+			};
+			expect(await replyService.findLinkedReply(postId, child.reply.id, reader)).toMatchObject({
+				parentReply: placeholder,
+				reply: { bodyMarkdown: 'Room 204.' }
+			});
+			expect(await replyService.createReply(postId, submission, reader)).toMatchObject({
+				reply: placeholder
+			});
+			expect(await postService.getPost(postId, author)).toMatchObject({
+				replyCount: 1,
+				acceptedReplyId: null,
+				lastActivityAt: before?.lastActivityAt
+			});
+			expect(await images.findReadableObjectKey(replyImageId)).toBeNull();
+			expect(await mentions.findPage(new ObjectId(author.id), null, 10)).toHaveLength(0);
+			expect(
+				await profileActivityService.listOwnActivity({ type: 'replies' }, reader)
+			).toMatchObject({ replies: [] });
+			expect(
+				await database.collection('reactions').countDocuments({ replyId: new ObjectId(replyId) })
+			).toBe(0);
+			expect(await postService.chooseAcceptedReply(postId, replyId, author)).toEqual({
+				kind: 'reply-not-found'
+			});
+			expect(await reactionService.addReaction(postId, replyId, 'thanks', reader)).toEqual({
+				kind: 'reply-not-found'
+			});
+			await Promise.all([
+				replyService.deleteReply(postId, child.reply.id, author),
+				postService.chooseAcceptedReply(postId, child.reply.id, author),
+				reactionService.addReaction(postId, child.reply.id, 'heart', reader)
+			]);
+			expect(await postService.getPost(postId, reader)).toMatchObject({
+				replyCount: 0,
+				acceptedReplyId: null
+			});
+			expect(
+				await database.collection('reactions').countDocuments({ postId: new ObjectId(postId) })
+			).toBe(0);
+
 			const reply = await replyService.createReply(
 				postId,
 				createReplySchema.parse({ bodyMarkdown: 'Room 204.', submissionId: crypto.randomUUID() }),
@@ -146,7 +244,7 @@ it.skipIf(!testMongoDbUri)(
 					canDelete: false
 				}
 			});
-			expect((await replyService.listReplies(postId, {}, reader))?.replies).toHaveLength(1);
+			expect((await replyService.listReplies(postId, {}, reader))?.replies).toHaveLength(3);
 			expect(
 				(await postService.listPosts(courseIdText, postListQuerySchema.parse({}), reader))?.posts
 			).toEqual([]);

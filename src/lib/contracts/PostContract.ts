@@ -175,6 +175,8 @@ export interface PostDetailResponse extends PostSummaryResponse {
 }
 
 export interface ReplyResponse {
+	isDeleted: boolean;
+	viewerPermissions: { canDelete: boolean };
 	id: string;
 	postId: string;
 	parentReplyId: string | null;
@@ -230,6 +232,10 @@ export const postEndpoints = {
 		.withJsonBody(createPostSchema)
 		.creating<PostDetailResponse>(),
 	getPost: ApiEndpoint.get('/api/posts/[postId]').returning<PostDetailResponse>(),
+	getLinkedReply: ApiEndpoint.get(
+		'/api/posts/[postId]/replies/[replyId]'
+	).returning<LinkedReplyResponse>(),
+	deleteReply: ApiEndpoint.delete('/api/posts/[postId]/replies/[replyId]'),
 	/** Deletes the post, leaving a placeholder with its replies. Its author only. */
 	deletePost: ApiEndpoint.delete('/api/posts/[postId]'),
 	/** One page of the thread's replies, oldest first. */

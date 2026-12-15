@@ -1,6 +1,7 @@
 import type { ClientSession, Collection, ObjectId } from 'mongodb';
 import type { ReactionEmoji } from '#lib/contracts/ReactionContract.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { REPLIES_COLLECTION_NAME, type ReplyDocument } from './Reply.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
 import {
 	REACTIONS_COLLECTION_NAME,
@@ -25,8 +26,24 @@ export class ReactionRepository {
 	}
 
 	/** Returns false when the person had already reacted with this emoji. */
-	async insert(reaction: ReactionDocument): Promise<boolean> {
+	async insert(reaction: ReactionDocument): Promise<boolean | null> {
 		try {
+			const replyId = reaction.replyId;
+			if (replyId)
+				return await mongoClientProvider.runInTransaction(async (session) => {
+					// Both operations must write the same reply, or a concurrent delete could leave an orphan.
+					const result = await mongoClientProvider
+						.getDatabase()
+						.collection<ReplyDocument>(REPLIES_COLLECTION_NAME)
+						.updateOne(
+							{ _id: replyId, postId: reaction.postId, state: { $ne: 'deleted' } },
+							{ $set: { lastReactionWriteId: reaction._id } },
+							{ session }
+						);
+					if (!result.matchedCount) return null;
+					await this.collection().insertOne(reaction, { session });
+					return true;
+				});
 			await this.collection().insertOne(reaction);
 			return true;
 		} catch (cause) {
@@ -39,6 +56,10 @@ export class ReactionRepository {
 	async delete(target: ReactionTarget, userId: ObjectId, emoji: ReactionEmoji): Promise<boolean> {
 		const result = await this.collection().deleteOne({ ...target, userId, emoji });
 		return result.deletedCount === 1;
+	}
+
+	async deleteForReply(postId: ObjectId, replyId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().deleteMany({ postId, replyId }, { session });
 	}
 
 	/** Unindexed by person, which is fine for a rare deletion over a small collection. */

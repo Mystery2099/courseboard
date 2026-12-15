@@ -22,7 +22,7 @@ After sign-in, resume the last accessible course or open Explore. New users star
 
 Discovery defaults to the primary institution but allows other institutions. Admitted users can read, ask, discuss, and reply without following a course or claiming attendance.
 
-Course channels (Questions, Discussion, Reviews) default to **Active** (latest reply or creation), with **Newest** (creation date) and, on Questions, **Unanswered** (no replies yet). Overview combines all three kinds in **Active** order with no order selector. Reviews can also be ordered by lowest or highest workload and narrowed to one workload or one would-take-again answer. Replies remain chronological. Thread activity advances only on creation and new replies, not edits, moderation actions, or accepted-answer changes.
+Course channels (Questions, Discussion, Reviews) default to **Active** (latest reply or creation), with **Newest** (creation date) and, on Questions, **Unanswered** (no remaining replies). Overview combines all three kinds in **Active** order with no order selector. Reviews can also be ordered by lowest or highest workload and narrowed to one workload or one would-take-again answer. Replies remain chronological. Thread activity advances only on creation and new replies, not edits, moderation actions, or accepted-answer changes.
 
 ## Histories and profiles
 
@@ -58,7 +58,7 @@ Don't expose the number of hidden history entries, hint at private courses anywh
 | Browse, read, follow courses | Yes | Yes | Yes |
 | Ask, discuss, and reply | Yes; no need to follow the course | Yes | Yes |
 | Write a review | Requires a Taking/Took entry | Same | Same |
-| Delete own posts, edit own reviews | Yes, except editing moderator-removed content | Same | Same |
+| Delete own posts and replies, edit own reviews | Yes, except editing moderator-removed content | Same | Same |
 | Remove content, lock discussions | No | Only assigned courses | Across the platform |
 | See removed content | No | No | Title, reason, and actor in the moderation log |
 | Restore removed content | No | Only assigned courses, through the API | Yes, from the moderation log |
@@ -73,7 +73,7 @@ Check sessions, admission, suspension, and permissions on every page, API, image
 
 ## Content and reviews
 
-Initial post types are questions, discussions, and reviews. Defer Experience posts. Replies nest at most one level. The question author can select, replace, or clear one accepted reply. Removing that reply should clear acceptance once replies can be removed. Questions, discussions, and their replies take reactions from a fixed set of six emoji, one of each per person. Reactions never rank, sort, or filter anything, and review threads don't take them. Authors can delete their own posts and edit their reviews; editing questions, discussions, and replies, and deleting replies, aren't built yet. Defer votes and reputation.
+Initial post types are questions, discussions, and reviews. Defer Experience posts. Replies nest at most one level. The question author can select, replace, or clear one accepted reply. Deleting the accepted answer clears acceptance. Questions, discussions, and their replies take reactions from a fixed set of six emoji, one of each per person. Reactions never rank, sort, or filter anything, and review threads don't take them. Authors can delete their own posts and replies and edit their reviews. Editing questions, discussions, and replies is deferred. Defer votes and reputation.
 
 Publishing a review requires a Taking/Took entry; Planning doesn't qualify. Permit one editable review per person per course, even with repeated attempts. Record workload from 1 to 5, would-take-again yes/no, term, participation status, and written feedback. Before publishing, warn that the review discloses self-reported participation even when the history entry is private. Publishing never changes history visibility, and nothing should claim a school verified it.
 
@@ -105,13 +105,15 @@ Persist writes through authenticated HTTP requests before publishing small Socke
 
 ## Moderation and deletion
 
-Course moderators can lock discussions, preventing new replies, and remove posts with a reason. Reports, and removing individual replies, are [delegated](../implementation/delegated-work.md): a student who sees a problem tells a moderator or me directly. Admins manage catalog, invitations, roles, and platform moderation. Suspension denies requests and disconnects sockets while preserving records.
+Course moderators can lock discussions, preventing new replies, and remove posts with a reason. Reports and moderator removal of individual replies are [delegated](../implementation/delegated-work.md): a student who sees a problem tells a moderator or me directly. Admins manage catalog, invitations, roles, and platform moderation. Suspension denies requests and disconnects sockets while preserving records.
 
 Admins manage a short profanity list and exception list. Block submissions with clear validation feedback and preserve drafts. Match whole words case-insensitively in titles, prose, image descriptions, usernames, and display names. Exempt email addresses everywhere, and fenced/inline code and bare web addresses in Markdown bodies; titles and names are checked as plain text. Private notes and passwords aren't checked. Changes apply to future submissions and edits, without rewriting existing content.
 
 Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for review and restoration. Admins see removals in the moderation log, which shows the newest 200 actions, and can restore them there; an admin or an assigned-course moderator can also restore one by its id through the API. Nobody can open a removed thread, and permanent deletion of removed content is deferred. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
 
 Limit how fast one person can create things, so a stolen session or a script can't flood the platform: 10 posts an hour (questions, discussions, and reviews together), 60 replies an hour, 30 image uploads an hour, and 10 invitation redemption attempts an hour per account, failed ones included. The limits are well above what a student in a small invitation-only class needs. Edits aren't limited. A refused submission keeps its text and says to try again later. Reports will need a limit if they're built.
+
+Authors can delete their own replies, even in locked threads. Explain before confirmation that deletion permanently removes the text, images and reactions. The author's name, timestamp, link and any nested replies remain. A deleted reply shows a localized placeholder, leaves Mentions and Activity, and no longer counts toward the thread's reply count. A question with no remaining replies returns to Unanswered. Nobody can react to or accept a placeholder or add replies under a deleted parent.
 
 Author deletion removes the post body and attachments, preserves a deleted placeholder and replies (unless the post had been removed, which keeps the thread hidden), and excludes the post from feeds, search, and statistics. Account deletion removes private history and profile data and anonymizes retained content as Deleted user. Remove images attached only to deleted content. Explain retention before confirmation. Retained prose may still contain identifying details.
 
