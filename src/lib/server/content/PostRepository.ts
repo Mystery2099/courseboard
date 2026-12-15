@@ -195,11 +195,11 @@ export class PostRepository {
 
 	async recordReplyDeletion(postId: ObjectId, replyId: ObjectId, session: ClientSession) {
 		const post = await this.collection().findOneAndUpdate(
-			{ _id: postId, replyCount: { $gt: 0 } },
+			{ _id: postId },
 			[
 				{
 					$set: {
-						replyCount: { $subtract: ['$replyCount', 1] },
+						replyCount: { $max: [0, { $subtract: ['$replyCount', 1] }] },
 						acceptedReplyId: {
 							$cond: [{ $eq: ['$acceptedReplyId', replyId] }, null, '$acceptedReplyId']
 						}
@@ -208,7 +208,7 @@ export class PostRepository {
 			],
 			{ session, projection: { courseId: 1, state: 1, removedAt: 1 } }
 		);
-		if (!post) throw new Error('Missing post or inconsistent reply count.');
+		if (!post) throw new Error('Missing post.');
 		return post;
 	}
 
