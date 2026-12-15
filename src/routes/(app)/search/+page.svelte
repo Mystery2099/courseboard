@@ -9,6 +9,7 @@
 	import SearchX from 'lucide-svelte/icons/search-x';
 	import StateMessage from '#lib/components/StateMessage.svelte';
 	import UserAvatar from '#lib/components/UserAvatar.svelte';
+	import CourseSuggestions from '#lib/components/search/CourseSuggestions.svelte';
 	import { formatRelativeTime, THREAD_KIND_LABELS } from '#lib/client/content/PostPresentation.ts';
 	import {
 		formatTerm,
@@ -31,6 +32,9 @@
 	const query = $derived(search.query);
 	// What's in the field now, so changing the scope searches for it rather than the last query.
 	let queryText = $derived(query.q ?? '');
+	let queryField = $state<HTMLInputElement | null>(null);
+	// Posts and People don't list courses, so only the scopes that do complete course codes.
+	const suggestsCourses = $derived(query.scope === 'everything' || query.scope === 'courses');
 	const SCOPE_LABELS: Record<SearchScope, () => string> = {
 		everything: m.search_scope_everything,
 		courses: m.search_scope_courses,
@@ -102,7 +106,12 @@
 				type="search"
 				name="q"
 				bind:value={queryText}
+				bind:this={queryField}
 				maxlength="100"
+				autocomplete="off"
+				autocapitalize="none"
+				autocorrect="off"
+				spellcheck="false"
 				placeholder={m.search_placeholder()}
 				class="min-h-13 w-full rounded-full py-3 pr-15 pl-13 text-base"
 			/>
@@ -114,6 +123,9 @@
 			class="absolute top-1/2 right-1 -translate-y-1/2"
 			aria-label={m.search_submit()}><ArrowRight /></Button
 		>
+		{#if suggestsCourses}
+			<CourseSuggestions field={queryField} institutionId={search.institution?.id ?? ''} />
+		{/if}
 	</form>
 
 	<div class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-3">

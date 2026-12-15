@@ -1,6 +1,6 @@
 # Security and data recovery plan
 
-**Last reviewed:** December 14, 2026
+**Last reviewed:** December 15, 2026
 
 The syllabus lists a security and data recovery plan as a course objective, and the [self-review questions](../course/lab-self-review-questions.md) ask whether the app follows industry security practices and is secure enough for its users. This is where I answer both. The privacy and permission rules themselves are in the [product spec](../product/product-spec.md#privacy-and-permissions); this file covers how the app protects them and how I'd recover if something went wrong.
 
@@ -84,6 +84,7 @@ Free hosting makes abuse a practical problem, not just a security one: a flood o
 | Live mention notices | 1 / 10 min per author and recipient pair | Suppresses extra notices only |
 | Search (page and API) | 120 / minute per account | `429 too-many-requests` |
 | Mention suggestions | 180 / minute per account | `429 too-many-requests` |
+| Course-code suggestions | 180 / minute per account, separate from searches | `429 too-many-requests`; the search itself keeps working |
 | Socket course subscriptions | 60 / minute per account | Subscription refused (`unavailable`) |
 
 ## Data recovery
