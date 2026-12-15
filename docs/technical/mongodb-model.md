@@ -42,7 +42,7 @@ Deleting an account sets `status` to `deleted` with `deletedAt`, nulls `admitted
 
 ### Reply deletion
 
-A live reply has no `state`. Author deletion sets `state: 'deleted'` and `deletedAt`, empties `bodyMarkdown`, and unsets `mentions`, `images` and `lastReactionWriteId`. The placeholder keeps the author, time, parent and submission ID so links, nested replies and retries still work. The same transaction drops the reply's reactions, releases its images, decrements the post's reply count and clears acceptance if it points to that reply. Adding a reaction writes its ID to `lastReactionWriteId` so that a concurrent deletion conflicts with the insert.
+A live reply has no `state`. Author deletion sets `state: 'deleted'` and `deletedAt`, empties `bodyMarkdown`, and unsets `mentions`, `images` and `lastReactionWriteId`. The placeholder keeps the author, time, parent and submission ID so links, nested replies and retries still work. The same transaction drops the reply's reactions, releases its images, decrements the post's reply count (never below zero) and clears acceptance if it points to that reply. Adding a reaction writes its ID to `lastReactionWriteId` so that a concurrent deletion conflicts with the insert.
 
 ### Image ownership and cleanup
 

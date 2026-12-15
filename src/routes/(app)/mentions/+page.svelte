@@ -108,7 +108,7 @@
 					: m.common_load_more()}</Button
 		>
 	{/if}
-	{#if mentionsQuery.isFetchNextPageError}
+	{#if mentionsQuery.isFetchNextPageError || (mentionsQuery.isError && mentions.length === 0 && mentionsQuery.hasNextPage)}
 		<p class="mt-2 text-sm text-error" role="alert">{m.mentions_load_failed()}</p>
 	{/if}
 </main>
