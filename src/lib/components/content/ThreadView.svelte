@@ -85,6 +85,7 @@
 	const threadPath = $derived(resolve(THREAD_ROUTE_IDS[post.kind], { courseId, postId }));
 
 	const replyLoader = new ThreadReplyLoader(
+		courseId,
 		postId,
 		() => initialReplies,
 		() => initialLoadedAt,

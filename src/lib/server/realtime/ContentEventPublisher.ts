@@ -18,7 +18,11 @@ export interface ContentEventPublisher {
 	publishPostCreated(event: PostCreatedEvent, authorId: string): void;
 	/** Sent to everyone in the course except the author, whose page already shows it. */
 	publishReplyCreated(event: ReplyCreatedEvent, authorId: string): void;
-	publishReplyDeleted(event: ReplyDeletedEvent, affectedUserIds: string[]): void;
+	publishReplyDeleted(
+		event: ReplyDeletedEvent,
+		affectedUserIds: string[],
+		audience: 'course-and-accounts' | 'accounts-only'
+	): void;
 	/** Sent to everyone in the course, the moderator's other tabs included. */
 	publishPostLockChanged(event: PostLockChangedEvent): void;
 	/** Sent to everyone in the course, the moderator's other tabs included. */
@@ -43,11 +47,15 @@ export class SocketContentEventPublisher implements ContentEventPublisher {
 		this.emit(REALTIME_MESSAGES.replyCreated, event, authorId);
 	}
 
-	publishReplyDeleted(event: ReplyDeletedEvent, affectedUserIds: string[]): void {
+	publishReplyDeleted(
+		event: ReplyDeletedEvent,
+		affectedUserIds: string[],
+		audience: 'course-and-accounts' | 'accounts-only'
+	): void {
 		const server = globalThis.academicPlatformSocketServer;
 		if (!server) return;
 		const rooms = [
-			RealtimeRooms.forCourse(event.courseId),
+			...(audience === 'course-and-accounts' ? [RealtimeRooms.forCourse(event.courseId)] : []),
 			...affectedUserIds.map((id) => RealtimeRooms.forUser(id))
 		];
 		try {

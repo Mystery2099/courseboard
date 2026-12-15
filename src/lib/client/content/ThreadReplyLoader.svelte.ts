@@ -93,6 +93,7 @@ export class ThreadReplyLoader {
 	 * Every function argument is read live, so fresh server data for the same post seeds the query.
 	 */
 	constructor(
+		courseId: string,
 		postId: string,
 		initialReplies: () => ReplyListResponse,
 		initialLoadedAt: () => number,
@@ -115,7 +116,7 @@ export class ThreadReplyLoader {
 					void PostApiClient.getLinkedReply(postId, id)
 						.then(({ reply, parentReply }) => {
 							for (const item of [reply, parentReply])
-								if (item?.isDeleted) this.#deletions.ids.add(item.id);
+								if (item?.isDeleted) this.#deletions.record({ courseId, postId, replyId: item.id });
 						})
 						.catch(() => undefined);
 				}

@@ -249,16 +249,16 @@ export class ReplyService {
 		// A retry after a lost response succeeds without counting or publishing the deletion twice.
 		if (!deleted) return this.replies.wasDeletedBy(postObjectId, replyObjectId, authorId);
 		const { post, reply } = deleted;
-		if (!post.removedAt && post.state !== 'removed') {
-			this.events.publishReplyDeleted(
-				{
-					courseId: post.courseId.toHexString(),
-					postId: postObjectId.toHexString(),
-					replyId: replyObjectId.toHexString()
-				},
-				[author.id, ...(reply.mentions ?? []).map((mention) => mention.userId.toHexString())]
-			);
-		}
+
+		this.events.publishReplyDeleted(
+			{
+				courseId: post.courseId.toHexString(),
+				postId: postObjectId.toHexString(),
+				replyId: replyObjectId.toHexString()
+			},
+			[author.id, ...(reply.mentions ?? []).map((mention) => mention.userId.toHexString())],
+			post.removedAt || post.state === 'removed' ? 'accounts-only' : 'course-and-accounts'
+		);
 		void this.images
 			.deleteReleasedImages(reply.images ?? [])
 			.catch((cause: unknown) => console.error("Couldn't delete released reply images:", cause));
