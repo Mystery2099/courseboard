@@ -95,7 +95,7 @@ At the quota, existing content keeps working and new uploads fail clearly. An ad
 
 ## Search and realtime
 
-One search page covers everything, courses, posts, and people, with institution context. People filters cover name/username, institution, course, and history status, using visible academic information only. Start with course-code prefix lookup and ordinary text search. Defer fuzzy matching and search autocomplete.
+One search page covers everything, courses, posts, and people, with institution context. People filters cover name/username, institution, course, and history status, using visible academic information only. Use course-code prefix lookup and ordinary text search. While a course code is typed in Everything or Courses, the field suggests up to five matching courses at the chosen school; picking one opens the course, and Enter without picking one still searches. Other autocomplete and fuzzy (typo-tolerant) matching are deferred; see the [decision register](../planning/decision-register.md#what-we-turned-down).
 
 Persist writes through authenticated HTTP requests before publishing small Socket.IO notices. Authenticate sockets, authorize subscriptions, and refetch persisted content on reconnect.
 

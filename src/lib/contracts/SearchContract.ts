@@ -93,6 +93,38 @@ export interface SearchResponse {
 	courseOptions: SearchCourseOption[];
 }
 
+/** How many courses the search field offers while a course code is typed. */
+export const COURSE_SUGGESTION_LIMIT = 5;
+
+/** A subject such as `CISY`, optionally followed by the start of a number, such as `CISY 22`. */
+const COURSE_CODE_PREFIX_PATTERN = /^[A-Z]{2,6}(\d{1,5}[A-Z]?)?$/;
+
+/**
+ * The typed text as a course-code prefix, uppercased without whitespace, or null when it can't be
+ * the start of a code. Only these are worth asking the server to complete.
+ */
+export function toCourseCodePrefix(text: string): string | null {
+	const prefix = text.replace(/\s+/g, '').toUpperCase();
+	return COURSE_CODE_PREFIX_PATTERN.test(prefix) ? prefix : null;
+}
+
+/** An empty `institutionId` means every school, as in a search. */
+export const courseSuggestionQuerySchema = z.object({
+	prefix: z.string().trim().min(1).max(SEARCH_QUERY_MAX_LENGTH),
+	institutionId: z.union([objectIdSchema, z.literal('')]).default('')
+});
+
+export type CourseSuggestionQuery = z.output<typeof courseSuggestionQuerySchema>;
+
+export interface CourseSuggestionListResponse {
+	/** In code order, so an exact code comes first. */
+	suggestions: CourseSearchResult[];
+}
+
 export const searchEndpoints = {
-	search: ApiEndpoint.get('/api/search').withQuery(searchQuerySchema).returning<SearchResponse>()
+	search: ApiEndpoint.get('/api/search').withQuery(searchQuerySchema).returning<SearchResponse>(),
+	/** Courses whose code starts with `prefix`, offered while it's typed in the search field. */
+	suggestCourses: ApiEndpoint.get('/api/search/course-suggestions')
+		.withQuery(courseSuggestionQuerySchema)
+		.returning<CourseSuggestionListResponse>()
 };

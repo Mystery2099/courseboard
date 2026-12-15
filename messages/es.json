@@ -543,6 +543,17 @@
 	"search_post_meta": "{courseCode} · {kind} · {author}",
 	"search_person_entry": "{courseCode} · {status} · {term} · autodeclarado",
 	"search_person_entry_no_term": "{courseCode} · {status} · autodeclarado",
+	"search_course_suggestions_label": "Cursos que coinciden",
+	"search_course_suggestions_available": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "1 curso coincide. Usa las flechas y Enter para abrirlo.",
+				"countPlural=*": "{count} cursos coinciden. Usa las flechas y Enter para abrir uno."
+			}
+		}
+	],
 	"navigation_search": "Buscar",
 	"navigation_mentions": "Menciones",
 	"mentions_title": "Menciones",

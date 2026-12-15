@@ -543,6 +543,17 @@
 	"search_post_meta": "{courseCode} · {kind} · {author}",
 	"search_person_entry": "{courseCode} · {status} · {term} · self-reported",
 	"search_person_entry_no_term": "{courseCode} · {status} · self-reported",
+	"search_course_suggestions_label": "Matching courses",
+	"search_course_suggestions_available": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "1 matching course. Use the arrow keys and Enter to open it.",
+				"countPlural=*": "{count} matching courses. Use the arrow keys and Enter to open one."
+			}
+		}
+	],
 	"navigation_search": "Search",
 	"navigation_mentions": "Mentions",
 	"mentions_title": "Mentions",
