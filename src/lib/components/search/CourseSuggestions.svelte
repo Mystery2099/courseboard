@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SearchApiClient, searchQueryKeys } from '#lib/client/search/SearchApiClient.ts';
@@ -19,7 +19,7 @@
 	} = $props();
 
 	const listId = $props.id();
-	/** What's been typed, while it can be the start of a course code and the list isn't dismissed. */
+	/** The typed course-code prefix, normalized, or empty when there is none or the list was dismissed. */
 	let typedPrefix = $state('');
 	let requestedPrefix = $state('');
 	/** -1 until an option is chosen with the arrow keys, so Enter still searches for the text. */
@@ -64,11 +64,33 @@
 		}
 	});
 
+	// The field stays on the page in the Posts and People scopes, which don't complete anything.
+	$effect(() => {
+		const searchField = field;
+		return () => {
+			for (const name of [
+				'role',
+				'aria-autocomplete',
+				'aria-expanded',
+				'aria-controls',
+				'aria-activedescendant'
+			]) {
+				searchField?.removeAttribute(name);
+			}
+		};
+	});
+
+	// Back and Forward change the field's text without an input event.
+	afterNavigate(() => {
+		typedPrefix = '';
+		activeIndex = -1;
+	});
+
 	$effect(() => {
 		const searchField = field;
 		if (!searchField) return;
 		const updatePrefix = () => {
-			typedPrefix = toCourseCodePrefix(searchField.value) ? searchField.value.trim() : '';
+			typedPrefix = toCourseCodePrefix(searchField.value) ?? '';
 			activeIndex = -1;
 		};
 		const close = () => {
