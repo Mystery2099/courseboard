@@ -193,15 +193,36 @@ export class PostRepository {
 		return result.matchedCount === 1;
 	}
 
+	async recordReplyDeletion(postId: ObjectId, replyId: ObjectId, session: ClientSession) {
+		const post = await this.collection().findOneAndUpdate(
+			{ _id: postId },
+			[
+				{
+					$set: {
+						replyCount: { $max: [0, { $subtract: ['$replyCount', 1] }] },
+						acceptedReplyId: {
+							$cond: [{ $eq: ['$acceptedReplyId', replyId] }, null, '$acceptedReplyId']
+						}
+					}
+				}
+			],
+			{ session, projection: { courseId: 1, state: 1, removedAt: 1 } }
+		);
+		if (!post) throw new Error('Missing post.');
+		return post;
+	}
+
 	/** Matches on the author and kind too, so only a question's author can change its answer. */
 	async setAcceptedReply(
 		postId: ObjectId,
 		authorId: ObjectId,
-		acceptedReplyId: ObjectId | null
+		acceptedReplyId: ObjectId | null,
+		session: ClientSession
 	): Promise<boolean> {
 		const result = await this.collection().updateOne(
 			{ _id: postId, authorId, kind: 'question', ...VISIBLE_POST_FILTER },
-			{ $set: { acceptedReplyId } }
+			{ $set: { acceptedReplyId } },
+			{ session }
 		);
 		return result.matchedCount === 1;
 	}

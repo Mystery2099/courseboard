@@ -1,6 +1,7 @@
 import { onDestroy } from 'svelte';
 import { page } from '$app/state';
 import { m } from '#lib/paraglide/messages.js';
+import Trash from 'lucide-svelte/icons/trash-2';
 import CircleCheck from 'lucide-svelte/icons/circle-check';
 import CircleX from 'lucide-svelte/icons/circle-x';
 import Copy from 'lucide-svelte/icons/copy';
@@ -34,17 +35,23 @@ export class ThreadReplyActions {
 		private readonly replyLoader: ThreadReplyLoader,
 		private readonly composers: ThreadReplyComposers,
 		private readonly acceptedReply: AcceptedReplyControl,
-		private readonly threadPath: () => string
+		private readonly threadPath: () => string,
+		private readonly deletion: { readonly isPending: boolean; confirm(id: string): void }
 	) {
 		onDestroy(() => clearTimeout(this.#copyNoticeTimer));
 	}
 
 	actionsFor(reply: ReplyResponse): ReplyAction[] {
+		if (reply.isDeleted || this.replyLoader.isDeleted(reply.id)) return [];
 		const post = this.postLoader.post;
 		const actions: ReplyAction[] = [];
 		// Answers go in the reply's branch, so one whose branch isn't loaded yet can't be answered.
 		const canReply = !this.replyLoader.isUnderHiddenBranch(reply.parentReplyId);
-		if (canReply && this.postLoader.acceptsReplies) {
+		if (
+			canReply &&
+			!this.replyLoader.parentReplyOf(reply)?.isDeleted &&
+			this.postLoader.acceptsReplies
+		) {
 			actions.push({
 				id: 'reply',
 				label: m.common_reply(),
@@ -85,6 +92,15 @@ export class ThreadReplyActions {
 				icon: isAccepted ? CircleX : CircleCheck,
 				disabled: this.acceptedReply.isPending,
 				run: () => this.acceptedReply.setAcceptedReply(isAccepted ? null : reply.id)
+			});
+		}
+		if (reply.viewerPermissions.canDelete) {
+			actions.push({
+				id: 'delete-reply',
+				label: m.thread_delete_reply(),
+				icon: Trash,
+				disabled: this.deletion.isPending,
+				run: () => this.deletion.confirm(reply.id)
 			});
 		}
 		return actions;

@@ -9,6 +9,7 @@ import type { PostCreatedEvent, ReplyCreatedEvent } from '#lib/contracts/Realtim
  * page already shows, so a notice clears itself once a refetch loads its items.
  */
 export class CourseActivityNotices {
+	subscriptionVersion = $state(0);
 	private readonly newPostKinds = new SvelteMap<string, PostKind>();
 	/** Reply ID to the ID of its post. */
 	private readonly newReplyPostIds = new SvelteMap<string, string>();

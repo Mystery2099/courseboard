@@ -7,6 +7,7 @@ import {
 	type PostLockChangedEvent,
 	type PostRemovedEvent,
 	type ReactionChangedEvent,
+	type ReplyDeletedEvent,
 	type ReplyCreatedEvent
 } from '#lib/contracts/RealtimeContract.ts';
 
@@ -54,7 +55,10 @@ export class RealtimeConnection {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	private readonly mentionListeners = new Set<(event: MentionCreatedEvent) => void>();
 
-	constructor(sessionTokenProvider: () => Promise<string | null>) {
+	constructor(
+		sessionTokenProvider: () => Promise<string | null>,
+		onReplyDeleted: (event: ReplyDeletedEvent) => void
+	) {
 		this.socket = io({
 			transports: ['websocket'],
 			auth: (provideCredentials) => {
@@ -89,6 +93,7 @@ export class RealtimeConnection {
 				this.courseSubscription.listener.onPostRemoved(event);
 			}
 		});
+		this.socket.on(REALTIME_MESSAGES.replyDeleted, onReplyDeleted);
 		this.socket.on(REALTIME_MESSAGES.replyCreated, (event: ReplyCreatedEvent) => {
 			if (event.courseId === this.courseSubscription?.courseId) {
 				this.courseSubscription.listener.onReplyCreated(event);

@@ -62,6 +62,7 @@ function createEventPublisher() {
 	return {
 		publishPostCreated: vi.fn(),
 		publishReplyCreated: vi.fn(),
+		publishReplyDeleted: vi.fn(),
 		publishPostLockChanged: vi.fn(),
 		publishPostRemoved: vi.fn(),
 		publishReactionChanged: vi.fn(),
@@ -235,7 +236,12 @@ describe('post service', () => {
 			kind: 'changed',
 			post: { acceptedReplyId: replyId.toHexString(), hasAcceptedReply: true }
 		});
-		expect(setAcceptedReply).toHaveBeenCalledWith(postId, question.authorId, replyId);
+		expect(setAcceptedReply).toHaveBeenCalledWith(
+			postId,
+			question.authorId,
+			replyId,
+			expect.anything()
+		);
 	});
 
 	it('has no accepted reply on discussions', async () => {

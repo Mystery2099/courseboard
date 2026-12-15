@@ -23,6 +23,7 @@ import {
 } from '#lib/server/realtime/ContentEventPublisher.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { replyCreationRateLimiter } from './ContentCreationRateLimits.ts';
+import { reactionRepository, type ReactionRepository } from './ReactionRepository.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import type { ReplyDocument, ReplyWithAuthor } from './Reply.ts';
 import { replyRepository, type ReplyRepository } from './ReplyRepository.ts';
@@ -39,7 +40,8 @@ export class ReplyService {
 		private readonly mentions: MentionService,
 		private readonly images: ImageService,
 		private readonly repliesByAuthor: FixedWindowRateLimiter,
-		private readonly wordFilter: ProfanityFilter
+		private readonly wordFilter: ProfanityFilter,
+		private readonly reactions: ReactionRepository
 	) {}
 
 	/** Returns null when the post doesn't exist or the id is malformed. */
@@ -48,7 +50,7 @@ export class ReplyService {
 		{ after }: ReplyListQuery,
 		actor: ApplicationUser | null
 	): Promise<ReplyListResponse | null> {
-		AccessPolicy.requireAdmittedUser(actor);
+		const viewer = AccessPolicy.requireAdmittedUser(actor);
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return null;
 		const postObjectId = new ObjectId(parsedPostId.data);
@@ -62,7 +64,7 @@ export class ReplyService {
 		const page = replies.slice(0, pageSize);
 		const lastReply = page.at(-1);
 		return {
-			replies: page.map(ReplyService.toResponse),
+			replies: page.map((reply) => ReplyService.toResponse(reply, viewer.id)),
 			nextCursor: lastReply && replies.length > pageSize ? lastReply._id.toHexString() : null
 		};
 	}
@@ -76,7 +78,7 @@ export class ReplyService {
 		replyId: string,
 		actor: ApplicationUser | null
 	): Promise<LinkedReplyResponse | null> {
-		AccessPolicy.requireAdmittedUser(actor);
+		const viewer = AccessPolicy.requireAdmittedUser(actor);
 		const parsedPostId = postIdSchema.safeParse(postId);
 		const parsedReplyId = objectIdSchema.safeParse(replyId);
 		if (!parsedPostId.success || !parsedReplyId.success) return null;
@@ -85,12 +87,13 @@ export class ReplyService {
 
 		const reply = await this.replies.findInPost(postObjectId, new ObjectId(parsedReplyId.data));
 		if (!reply) return null;
-		if (!reply.parentReplyId) return { reply: ReplyService.toResponse(reply), parentReply: null };
+		if (!reply.parentReplyId)
+			return { reply: ReplyService.toResponse(reply, viewer.id), parentReply: null };
 		const parentReply = await this.replies.findInPost(postObjectId, reply.parentReplyId);
 		if (!parentReply) return null;
 		return {
-			reply: ReplyService.toResponse(reply),
-			parentReply: ReplyService.toResponse(parentReply)
+			reply: ReplyService.toResponse(reply, viewer.id),
+			parentReply: ReplyService.toResponse(parentReply, viewer.id)
 		};
 	}
 
@@ -111,19 +114,14 @@ export class ReplyService {
 		const authorId = new ObjectId(author.id);
 
 		const storedEarlier = await this.replies.findBySubmission(authorId, request.submissionId);
-		if (storedEarlier) return { kind: 'created', reply: ReplyService.toResponse(storedEarlier) };
+		if (storedEarlier)
+			return { kind: 'created', reply: ReplyService.toResponse(storedEarlier, author.id) };
 
 		const parentReplyId = request.parentReplyId ? new ObjectId(request.parentReplyId) : null;
-		const [post, parent] = await Promise.all([
-			this.posts.findById(postObjectId),
-			parentReplyId ? this.replies.findPlacement(parentReplyId) : null
-		]);
+		const post = await this.posts.findById(postObjectId);
 		if (!post) return { kind: 'post-not-found' };
 		if (post.lockedAt) {
 			return this.refuseUnlessStored(authorId, request.submissionId, { kind: 'post-locked' });
-		}
-		if (parentReplyId && (!parent?.postId.equals(postObjectId) || parent.parentReplyId)) {
-			return { kind: 'parent-reply-unavailable' };
 		}
 
 		await this.wordFilter.requireAllowed({
@@ -136,7 +134,8 @@ export class ReplyService {
 		} catch (cause) {
 			// A retry that overlapped its original request may find the reply stored by now.
 			const stored = await this.replies.findBySubmission(authorId, request.submissionId);
-			if (stored) return { kind: 'created', reply: ReplyService.toResponse(stored) };
+			if (stored)
+				return { kind: 'created', reply: ReplyService.toResponse(stored, authorId.toHexString()) };
 			throw cause;
 		}
 		const mentioned = await this.mentions.resolveMentions(request.bodyMarkdown, author);
@@ -154,8 +153,14 @@ export class ReplyService {
 		await DatabaseIndexInitializer.ensureIndexes();
 		const session = mongoClientProvider.startSession();
 		try {
-			const wasStored = await session.withTransaction(async () => {
-				if (!(await this.posts.recordReply(postObjectId, reply.createdAt, session))) return false;
+			const result = await session.withTransaction(async () => {
+				if (parentReplyId) {
+					const parent = await this.replies.findPlacement(parentReplyId, session);
+					if (!parent?.postId.equals(postObjectId) || parent.parentReplyId)
+						return 'parent-reply-unavailable' as const;
+				}
+				if (!(await this.posts.recordReply(postObjectId, reply.createdAt, session)))
+					return 'post-locked' as const;
 				if (request.images.length > 0) {
 					const images = await this.images.attachImages(
 						request.images,
@@ -168,12 +173,10 @@ export class ReplyService {
 					reply.images = images;
 				}
 				await this.replies.insert(reply, session);
-				return true;
+				return 'stored' as const;
 			});
-			// The post was locked or removed after the check above.
-			if (!wasStored) {
-				return this.refuseUnlessStored(authorId, request.submissionId, { kind: 'post-locked' });
-			}
+			if (result !== 'stored')
+				return this.refuseUnlessStored(authorId, request.submissionId, { kind: result });
 		} catch (cause) {
 			// A concurrent request with the same submission may have claimed the images with its reply.
 			if (cause instanceof ImageUnavailableError) {
@@ -190,7 +193,7 @@ export class ReplyService {
 				request.submissionId
 			);
 			if (!storedConcurrently) throw cause;
-			return { kind: 'created', reply: ReplyService.toResponse(storedConcurrently) };
+			return { kind: 'created', reply: ReplyService.toResponse(storedConcurrently, author.id) };
 		} finally {
 			await session.endSession();
 		}
@@ -205,7 +208,7 @@ export class ReplyService {
 		const { username, displayName } = author.profile;
 		return {
 			kind: 'created',
-			reply: ReplyService.toResponse({ ...reply, author: { username, displayName } })
+			reply: ReplyService.toResponse({ ...reply, author: { username, displayName } }, author.id)
 		};
 	}
 
@@ -219,12 +222,55 @@ export class ReplyService {
 		refusal: ReplyCreationResult
 	): Promise<ReplyCreationResult> {
 		const stored = await this.replies.findBySubmission(authorId, submissionId);
-		return stored ? { kind: 'created', reply: ReplyService.toResponse(stored) } : refusal;
+		return stored
+			? { kind: 'created', reply: ReplyService.toResponse(stored, authorId.toHexString()) }
+			: refusal;
 	}
 
-	private static toResponse(reply: ReplyWithAuthor): ReplyResponse {
+	async deleteReply(
+		postId: string,
+		replyId: string,
+		actor: ApplicationUser | null
+	): Promise<boolean> {
+		const author = AccessPolicy.requireAdmittedUser(actor);
+		if (!postIdSchema.safeParse(postId).success || !objectIdSchema.safeParse(replyId).success)
+			return false;
+		const postObjectId = new ObjectId(postId);
+		const replyObjectId = new ObjectId(replyId);
+		const authorId = new ObjectId(author.id);
+		const deleted = await mongoClientProvider.runInTransaction(async (session) => {
+			const reply = await this.replies.markDeleted(postObjectId, replyObjectId, authorId, session);
+			if (!reply) return null;
+			const post = await this.posts.recordReplyDeletion(postObjectId, replyObjectId, session);
+			await this.images.releaseImages(reply.images ?? [], session);
+			await this.reactions.deleteForReply(postObjectId, replyObjectId, session);
+			return { post, reply };
+		});
+		// A retry after a lost response succeeds without counting or publishing the deletion twice.
+		if (!deleted) return this.replies.wasDeletedBy(postObjectId, replyObjectId, authorId);
+		const { post, reply } = deleted;
+
+		this.events.publishReplyDeleted(
+			{
+				courseId: post.courseId.toHexString(),
+				postId: postObjectId.toHexString(),
+				replyId: replyObjectId.toHexString()
+			},
+			[author.id, ...(reply.mentions ?? []).map((mention) => mention.userId.toHexString())],
+			post.removedAt || post.state === 'removed' ? 'accounts-only' : 'course-and-accounts'
+		);
+		void this.images
+			.deleteReleasedImages(reply.images ?? [])
+			.catch((cause: unknown) => console.error("Couldn't delete released reply images:", cause));
+		return true;
+	}
+
+	private static toResponse(reply: ReplyWithAuthor, viewerId: string): ReplyResponse {
+		const isDeleted = reply.state === 'deleted';
 		return {
 			id: reply._id.toHexString(),
+			isDeleted,
+			viewerPermissions: { canDelete: !isDeleted && reply.authorId.toHexString() === viewerId },
 			postId: reply.postId.toHexString(),
 			parentReplyId: reply.parentReplyId?.toHexString() ?? null,
 			author: reply.author,
@@ -243,5 +289,6 @@ export const replyService = new ReplyService(
 	mentionService,
 	imageService,
 	replyCreationRateLimiter,
-	profanityFilter
+	profanityFilter,
+	reactionRepository
 );

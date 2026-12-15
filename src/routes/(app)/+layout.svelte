@@ -3,6 +3,8 @@
 	import { onMount } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { useClerkContext } from 'svelte-clerk';
+	import { ReplyDeletions, setReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
+	import { profileActivityQueryKeys } from '#lib/client/profile/ProfileActivityApiClient.ts';
 	import { RealtimeConnection } from '#lib/client/realtime/RealtimeConnection.svelte.ts';
 	import { setRealtimeConnectionAccessor } from '#lib/client/realtime/RealtimeConnectionContext.ts';
 	import FloatingDock from '#lib/components/FloatingDock.svelte';
@@ -72,12 +74,15 @@
 	let isKeyboardShortcutsDialogOpen = $state(false);
 	setKeyboardShortcutsDialogOpener({ open: () => (isKeyboardShortcutsDialogOpen = true) });
 
+	const deletions = new ReplyDeletions(useQueryClient());
+	setReplyDeletions(deletions);
 	let realtimeConnection = $state<RealtimeConnection | null>(null);
 	setRealtimeConnectionAccessor(() => realtimeConnection);
 	$effect(() => {
 		if (!isSignedIn) return;
 		const connection = new RealtimeConnection(
-			async () => (await clerkContext.session?.getToken()) ?? null
+			async () => (await clerkContext.session?.getToken()) ?? null,
+			(event) => deletions.record(event)
 		);
 		realtimeConnection = connection;
 		return () => {
@@ -96,6 +101,7 @@
 			wasRealtimeDisconnected = true;
 		} else if (status === 'connected' && wasRealtimeDisconnected) {
 			wasRealtimeDisconnected = false;
+			void queryClient.invalidateQueries({ queryKey: profileActivityQueryKeys.all });
 			void queryClient.invalidateQueries({ queryKey: mentionQueryKeys.list() });
 		}
 	});

@@ -12,9 +12,11 @@ Some moderation features are handed off instead of built in this project. Each s
 
 ## Removing replies
 
-**In production:** replies get the same `state`, `removedAt`, and `removedById` fields as posts. Every read that returns reply content filters on them: thread pages, linked replies, mentions, profile activity, and reactions. A removed top-level reply shows a "removed" placeholder so its answers keep their place. Removing the accepted answer clears `acceptedReplyId` and decrements `replyCount` in the same transaction, and a `reply.removed` event updates open threads.
+Authors can permanently delete their own replies. This section covers moderators removing someone else’s reply and retaining it for review.
 
-**Why it isn't built here:** replies have no state today, so removal touches six read paths and needs three behavior decisions (placeholder or hidden branch, the accepted answer, the reply count), each with its own tests. The risk of getting one wrong and showing removed text is higher than the benefit for a small invite-only class. Until then, a moderator can lock a thread with a bad reply, or remove the whole post with a reason and restore it later.
+**In production:** moderators set a separate `removed` state with `removedAt` and `removedById` as on posts. Every read that returns reply content filters on them: thread pages, linked replies, mentions, profile activity, and reactions. A removed top-level reply shows a "removed" placeholder so its answers keep their place. Removing the accepted answer clears `acceptedReplyId` and decrements `replyCount` in the same transaction, and a `reply.removed` event updates open threads.
+
+**Why it isn't built here:** author deletion erases the text. Restorable moderation would keep that text and the images, so every read would have to hide them consistently. The risk of exposing removed content outweighs the benefit for a small invite-only class. Until then, a moderator can lock a thread with a bad reply, or remove the whole post with a reason and restore it later.
 
 ## A course moderator's own log
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
 	import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -32,7 +33,12 @@
 		initialData: { pages: [data.mentions], pageParams: [null] },
 		initialDataUpdatedAt: data.loadedAt
 	}));
-	const mentions = $derived(mentionsQuery.data?.pages.flatMap((page) => page.mentions) ?? []);
+	const deletions = getReplyDeletions();
+	const mentions = $derived(
+		mentionsQuery.data?.pages
+			.flatMap((page) => page.mentions)
+			.filter((item) => !item.replyId || !deletions.ids.has(item.replyId)) ?? []
+	);
 </script>
 
 <svelte:head><title>{m.mentions_title()}</title></svelte:head>
@@ -41,7 +47,7 @@
 	<h1 class="text-headline font-bold">{m.mentions_title()}</h1>
 	<p class="mt-1 text-sm text-on-surface-variant">{m.mentions_description()}</p>
 
-	{#if mentionsQuery.isError && mentions.length === 0}
+	{#if mentionsQuery.isError && mentions.length === 0 && !mentionsQuery.hasNextPage}
 		<p class="mt-4 text-sm text-error" role="alert">
 			{m.mentions_load_failed()}
 			<button
@@ -50,7 +56,7 @@
 				onclick={() => mentionsQuery.refetch()}>{m.common_try_again()}</button
 			>
 		</p>
-	{:else if mentions.length === 0}
+	{:else if mentions.length === 0 && !mentionsQuery.hasNextPage}
 		<StateMessage icon={AtSign} title={m.mentions_empty_title()} detail={m.mentions_empty()}>
 			{#snippet actions()}
 				<Button variant="outlined" href={resolve('/(app)/explore')}
@@ -58,7 +64,7 @@
 				>
 			{/snippet}
 		</StateMessage>
-	{:else}
+	{:else if mentions.length > 0}
 		<ul class="mt-6 divide-y overflow-hidden rounded-card border bg-surface">
 			{#each mentions as mention (mention.id)}
 				<li>
@@ -87,22 +93,22 @@
 				</li>
 			{/each}
 		</ul>
-		{#if mentionsQuery.hasNextPage}
-			<Button
-				variant="outlined"
-				size="compact"
-				class="mt-3"
-				disabled={mentionsQuery.isFetchingNextPage}
-				onclick={() => mentionsQuery.fetchNextPage()}
-				>{mentionsQuery.isFetchingNextPage
-					? m.common_loading()
-					: mentionsQuery.isFetchNextPageError
-						? m.common_try_again()
-						: m.common_load_more()}</Button
-			>
-		{/if}
-		{#if mentionsQuery.isFetchNextPageError}
-			<p class="mt-2 text-sm text-error" role="alert">{m.mentions_load_failed()}</p>
-		{/if}
+	{/if}
+	{#if mentionsQuery.hasNextPage}
+		<Button
+			variant="outlined"
+			size="compact"
+			class="mt-3"
+			disabled={mentionsQuery.isFetchingNextPage}
+			onclick={() => mentionsQuery.fetchNextPage()}
+			>{mentionsQuery.isFetchingNextPage
+				? m.common_loading()
+				: mentionsQuery.isFetchNextPageError
+					? m.common_try_again()
+					: m.common_load_more()}</Button
+		>
+	{/if}
+	{#if mentionsQuery.isFetchNextPageError || (mentionsQuery.isError && mentions.length === 0 && mentionsQuery.hasNextPage)}
+		<p class="mt-2 text-sm text-error" role="alert">{m.mentions_load_failed()}</p>
 	{/if}
 </main>

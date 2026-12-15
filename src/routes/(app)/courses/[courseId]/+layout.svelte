@@ -83,6 +83,7 @@
 			// Catches up on anything sent before the room was joined. Only queries on screen refetch,
 			// and the notices then clear themselves.
 			onSubscribed: () => {
+				courseActivityNotices.subscriptionVersion++;
 				void queryClient.invalidateQueries({ queryKey: postQueryKeys.all });
 				void queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all });
 			}

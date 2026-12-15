@@ -10,6 +10,8 @@ import {
 
 export class ReplyRepository {
 	private static readonly REPLY_FIELDS = {
+		authorId: 1,
+		state: 1,
 		postId: 1,
 		parentReplyId: 1,
 		bodyMarkdown: 1,
@@ -59,10 +61,35 @@ export class ReplyRepository {
 		return reply ?? null;
 	}
 
-	async findPlacement(replyId: ObjectId): Promise<ReplyPlacement | null> {
+	async markDeleted(
+		postId: ObjectId,
+		replyId: ObjectId,
+		authorId: ObjectId,
+		session: ClientSession
+	) {
+		return this.collection().findOneAndUpdate(
+			{ _id: replyId, postId, authorId, state: { $ne: 'deleted' } },
+			{
+				$set: { state: 'deleted', deletedAt: new Date(), bodyMarkdown: '' },
+				$unset: { images: '', mentions: '', lastReactionWriteId: '' }
+			},
+			{ session, returnDocument: 'before', projection: { images: 1, mentions: 1 } }
+		);
+	}
+
+	async wasDeletedBy(postId: ObjectId, replyId: ObjectId, authorId: ObjectId): Promise<boolean> {
+		return (
+			(await this.collection().countDocuments(
+				{ _id: replyId, postId, authorId, state: 'deleted' },
+				{ limit: 1 }
+			)) === 1
+		);
+	}
+
+	async findPlacement(replyId: ObjectId, session?: ClientSession): Promise<ReplyPlacement | null> {
 		return this.collection().findOne(
-			{ _id: replyId },
-			{ projection: { _id: 0, postId: 1, parentReplyId: 1 } }
+			{ _id: replyId, state: { $ne: 'deleted' } },
+			{ session, projection: { _id: 0, postId: 1, parentReplyId: 1 } }
 		);
 	}
 

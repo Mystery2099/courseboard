@@ -1,3 +1,4 @@
+import { getReplyDeletions } from './ReplyDeletions.svelte.ts';
 import { onDestroy, untrack } from 'svelte';
 import { m } from '#lib/paraglide/messages.js';
 import type { ReplyResponse } from '#lib/contracts/PostContract.ts';
@@ -19,12 +20,12 @@ export class NewReplyArrivals {
 	announcement = $state('');
 	isShowingArrivedReplies = $state(false);
 
+	readonly #deletions = getReplyDeletions();
 	readonly #courseActivityNotices = getCourseActivityNotices();
 	readonly #unshownAnnouncedReplyIds = $derived.by(() =>
-		this.#courseActivityNotices.findNewReplyIds(
-			this.postId,
-			replyIdsOf(this.replyLoader.shownReplies)
-		)
+		this.#courseActivityNotices
+			.findNewReplyIds(this.postId, replyIdsOf(this.replyLoader.shownReplies))
+			.filter((id) => !this.#deletions.ids.has(id))
 	);
 	/** While older pages are still unloaded, new replies arrive through Load more replies instead. */
 	readonly newReplyIds = $derived.by(() =>
@@ -113,13 +114,18 @@ export class NewReplyArrivals {
 
 	#announce(arrivedReplies: ReplyResponse[]): void {
 		if (arrivedReplies.length === 0) return;
-		const announcement =
-			arrivedReplies.length === 1
-				? m.realtime_new_reply_from({ name: formatAuthorName(arrivedReplies[0].author) })
-				: m.realtime_new_replies_shown({ count: arrivedReplies.length });
-		// Cleared, then set in a later task, so the same words twice in a row are still read out.
+		// Check again when the live region updates. A deletion can arrive during the delay.
 		clearTimeout(this.#announcementTimer);
 		this.announcement = '';
-		this.#announcementTimer = setTimeout(() => (this.announcement = announcement), 100);
+		this.#announcementTimer = setTimeout(() => {
+			const visible = arrivedReplies.filter(
+				(reply) => !reply.isDeleted && !this.replyLoader.isDeleted(reply.id)
+			);
+			if (visible.length === 0) return;
+			this.announcement =
+				visible.length === 1
+					? m.realtime_new_reply_from({ name: formatAuthorName(visible[0].author) })
+					: m.realtime_new_replies_shown({ count: visible.length });
+		}, 100);
 	}
 }

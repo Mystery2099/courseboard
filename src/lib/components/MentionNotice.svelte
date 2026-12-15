@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { ApiRequestError } from '#lib/client/ApiRequest.ts';
+	import { getReplyDeletions } from '#lib/client/content/ReplyDeletions.svelte.ts';
+	import { untrack } from 'svelte';
+	import { PostApiClient } from '#lib/client/content/PostApiClient.ts';
 	import { resolve } from '$app/paths';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import X from 'lucide-svelte/icons/x';
@@ -12,6 +16,7 @@
 
 	const realtimeConnection = getRealtimeConnectionAccessor();
 	const queryClient = useQueryClient();
+	const deletions = getReplyDeletions();
 	let latestMention = $state<MentionCreatedEvent | null>(null);
 
 	$effect(() =>
@@ -20,6 +25,20 @@
 			void queryClient.invalidateQueries({ queryKey: mentionQueryKeys.list() });
 		})
 	);
+	// The banner can outlive a disconnect even when the Mentions list has refreshed.
+	$effect(() => {
+		if (realtimeConnection()?.status !== 'connected') return;
+		const mention = untrack(() => latestMention);
+		if (!mention?.replyId) return;
+		void PostApiClient.getLinkedReply(mention.postId, mention.replyId)
+			.then(({ reply }) => {
+				if (reply.isDeleted && latestMention === mention) latestMention = null;
+			})
+			.catch((error: unknown) => {
+				if (error instanceof ApiRequestError && error.status === 404 && latestMention === mention)
+					latestMention = null;
+			});
+	});
 </script>
 
 <!--
@@ -31,7 +50,7 @@
 	role="status"
 	aria-live="polite"
 >
-	{#if latestMention}
+	{#if latestMention && (!latestMention.replyId || !deletions.ids.has(latestMention.replyId))}
 		<div
 			class="pointer-events-auto flex max-w-md items-center gap-2 rounded-full bg-inverse-surface py-1 ps-5 pe-1 text-inverse-on-surface shadow-floating"
 		>

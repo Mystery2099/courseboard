@@ -408,13 +408,16 @@ export class PostService {
 				'Only the person who asked can choose the accepted reply.'
 			);
 		}
-		if (replyId) {
-			const placement = await this.replies.findPlacement(replyId);
-			if (!placement?.postId.equals(post._id)) return { kind: 'reply-not-found' };
-		}
-		if (!(await this.posts.setAcceptedReply(post._id, post.authorId, replyId))) {
-			return { kind: 'post-not-found' };
-		}
+		const failure = await mongoClientProvider.runInTransaction(async (session) => {
+			if (replyId) {
+				const placement = await this.replies.findPlacement(replyId, session);
+				if (!placement?.postId.equals(post._id)) return 'reply-not-found' as const;
+			}
+			return (await this.posts.setAcceptedReply(post._id, post.authorId, replyId, session))
+				? null
+				: ('post-not-found' as const);
+		});
+		if (failure) return { kind: failure };
 		return {
 			kind: 'changed',
 			post: PostResponseMapper.toDetailResponse(

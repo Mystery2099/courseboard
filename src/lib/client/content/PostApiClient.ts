@@ -8,6 +8,7 @@ import {
 	type PostKind,
 	type PostListFilter,
 	type PostListResponse,
+	type LinkedReplyResponse,
 	type ReplyListResponse,
 	type ReplyResponse
 } from '#lib/contracts/PostContract.ts';
@@ -75,6 +76,14 @@ export class PostApiClient {
 			params: { postId },
 			query: { after: after ?? undefined }
 		});
+	}
+
+	static getLinkedReply(postId: string, replyId: string): Promise<LinkedReplyResponse> {
+		return ApiRequest.send(postEndpoints.getLinkedReply, { params: { postId, replyId } });
+	}
+
+	static deleteReply(postId: string, replyId: string): Promise<void> {
+		return ApiRequest.send(postEndpoints.deleteReply, { params: { postId, replyId } });
 	}
 
 	static createReply(postId: string, request: CreateReplyRequest): Promise<ReplyResponse> {

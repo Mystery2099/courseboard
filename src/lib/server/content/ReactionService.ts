@@ -73,6 +73,7 @@ export class ReactionService {
 			emoji: parsedEmoji,
 			createdAt: new Date()
 		});
+		if (wasAdded === null) return { kind: 'reply-not-found' };
 		if (wasAdded) this.announceChange(resolved);
 		return { kind: 'saved' };
 	}
