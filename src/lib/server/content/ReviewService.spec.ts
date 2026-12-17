@@ -228,7 +228,7 @@ describe('review service', () => {
 	});
 
 	it('edits only feedback and ratings without rechecking history or changing activity', async () => {
-		const { service, reviews, posts, histories } = createService();
+		const { service, reviews, posts, histories, events } = createService();
 		vi.spyOn(reviews, 'findEditable').mockResolvedValue({});
 		const updateOwned = vi.spyOn(reviews, 'updateOwned').mockResolvedValue(true);
 		const published: PostDetail = {
@@ -278,38 +278,45 @@ describe('review service', () => {
 			post: {
 				reviewData: published.reviewData,
 				lastActivityAt: published.lastActivityAt.toISOString(),
-				editedAt: published.editedAt?.toISOString()
+				editedAt: expect.any(String)
 			}
+		});
+		expect(events.publishPostEdited).toHaveBeenCalledWith({
+			courseId: courseId.toHexString(),
+			postId: postId.toHexString()
 		});
 	});
 
 	it('returns not found when an edit does not match a published, owned review', async () => {
-		const { service, reviews, posts } = createService();
-		vi.spyOn(reviews, 'findEditable').mockResolvedValue(null);
-		const updateOwned = vi.spyOn(reviews, 'updateOwned');
-		const findPost = vi.spyOn(posts, 'findById');
+		const { service, reviews, posts, events } = createService();
+		vi.spyOn(posts, 'findById').mockResolvedValue(null);
+		const findEditable = vi.spyOn(reviews, 'findEditable');
 
 		expect(
 			await service.updateReview(postId.toHexString(), updateReviewSchema.parse(request), author)
 		).toEqual({ kind: 'post-not-found' });
-		expect(updateOwned).not.toHaveBeenCalled();
-		expect(findPost).not.toHaveBeenCalled();
+		expect(findEditable).not.toHaveBeenCalled();
+		expect(events.publishPostEdited).not.toHaveBeenCalled();
 	});
 
 	it('publishes nothing when an attached image is no longer the author’s waiting upload', async () => {
-		const { service, posts, images, events } = createService();
+		const { service, posts, images, reviews, events } = createService();
 		vi.spyOn(images, 'attachImages').mockResolvedValue(null);
+		const withImage = createReviewSchema.parse({
+			...request,
+			images: [{ imageId: new ObjectId().toHexString(), altText: 'Syllabus page' }]
+		});
 
-		expect(
-			await service.createReview(
-				courseId.toHexString(),
-				createReviewSchema.parse({
-					...request,
-					images: [{ imageId: new ObjectId().toHexString(), altText: 'Syllabus page' }]
-				}),
-				author
-			)
-		).toEqual({ kind: 'image-unavailable' });
+		expect(await service.createReview(courseId.toHexString(), withImage, author)).toEqual({
+			kind: 'image-unavailable'
+		});
+		// A concurrent review by the same author claimed the image first.
+		vi.spyOn(reviews, 'findByAuthor')
+			.mockResolvedValueOnce(null)
+			.mockResolvedValueOnce({ _id: postId, state: 'published' });
+		expect(await service.createReview(courseId.toHexString(), withImage, author)).toEqual({
+			kind: 'review-exists'
+		});
 		expect(posts.insert).not.toHaveBeenCalled();
 		expect(events.publishPostCreated).not.toHaveBeenCalled();
 	});

@@ -188,6 +188,10 @@ export class ReviewService {
 		if (!parsedPostId.success) return { kind: 'post-not-found' };
 		const id = new ObjectId(parsedPostId.data);
 		const authorId = new ObjectId(author.id);
+		const before = await this.posts.findById(id);
+		if (!before?.authorId.equals(authorId) || before.kind !== 'review' || !before.reviewData) {
+			return { kind: 'post-not-found' };
+		}
 		await this.wordFilter.requireAllowed({
 			plainTextFields: {
 				title: changes.title,
@@ -195,11 +199,15 @@ export class ReviewService {
 			},
 			markdownFields: { bodyMarkdown: changes.bodyMarkdown }
 		});
-		let releasedImages: AttachedImage[] | null;
+		// Read before the write, so a saved edit always gets its response.
+		const authorCanModerate = await this.moderation.canModerate(author, before.courseId);
+
+		// The transaction checks the review again, so a removal or deletion since the read above wins.
+		let stored: { images: AttachedImage[]; releasedImages: AttachedImage[]; editedAt: Date };
 		try {
-			releasedImages = await mongoClientProvider.runInTransaction(async (session) => {
+			stored = await mongoClientProvider.runInTransaction(async (session) => {
 				const current = await this.reviews.findEditable(id, authorId, session);
-				if (!current) return null;
+				if (!current) throw new ReviewNotEditableError();
 				const replacement = await this.images.replaceImages(
 					current.images ?? [],
 					changes.images,
@@ -209,33 +217,48 @@ export class ReviewService {
 				);
 				// Throwing aborts the transaction, so no new image stays claimed without the edit.
 				if (!replacement) throw new ImageUnavailableError();
+				const editedAt = new Date();
 				const isUpdated = await this.reviews.updateOwned(
 					id,
 					authorId,
 					{ ...changes, images: replacement.images },
-					new Date(),
+					editedAt,
 					session
 				);
-				return isUpdated ? replacement.releasedImages : null;
+				if (!isUpdated) throw new ReviewNotEditableError();
+				return { ...replacement, editedAt };
 			});
 		} catch (cause) {
 			if (cause instanceof ImageUnavailableError) return { kind: 'image-unavailable' };
+			if (cause instanceof ReviewNotEditableError) return { kind: 'post-not-found' };
 			throw cause;
 		}
-		if (!releasedImages) return { kind: 'post-not-found' };
 		void this.images
-			.deleteReleasedImages(releasedImages)
+			.deleteReleasedImages(stored.releasedImages)
 			.catch((cause: unknown) =>
 				console.error("Couldn't delete an edited review's images:", cause)
 			);
-		const post = await this.posts.findById(id);
-		if (!post) return { kind: 'post-not-found' };
+		this.events.publishPostEdited({
+			courseId: before.courseId.toHexString(),
+			postId: parsedPostId.data
+		});
 		return {
 			kind: 'updated',
 			post: PostResponseMapper.toDetailResponse(
-				post,
+				{
+					...before,
+					title: changes.title,
+					bodyMarkdown: changes.bodyMarkdown,
+					reviewData: {
+						...before.reviewData,
+						workload: changes.workload,
+						wouldTakeAgain: changes.wouldTakeAgain
+					},
+					images: stored.images,
+					editedAt: stored.editedAt
+				},
 				author,
-				await this.moderation.canModerate(author, post.courseId)
+				authorCanModerate
 			)
 		};
 	}
@@ -263,6 +286,9 @@ export class ReviewService {
 		});
 	}
 }
+
+/** Aborts an edit's transaction when the review stopped being editable, so no image change commits. */
+class ReviewNotEditableError extends Error {}
 
 export const reviewService = new ReviewService(
 	reviewRepository,
