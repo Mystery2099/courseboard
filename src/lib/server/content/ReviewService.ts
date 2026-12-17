@@ -1,11 +1,12 @@
 import { ObjectId } from 'mongodb';
 import { courseIdSchema } from '#lib/contracts/CourseCatalogContract.ts';
-import { postIdSchema, type PostDetailResponse } from '#lib/contracts/PostContract.ts';
+import { postIdSchema, type PostUpdateResult } from '#lib/contracts/PostContract.ts';
+import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 import {
 	type CourseReviewContextResponse,
-	type CreateReviewRequest,
-	type ReviewCreationResult,
-	type UpdateReviewRequest
+	type ParsedCreateReviewRequest,
+	type ParsedUpdateReviewRequest,
+	type ReviewCreationResult
 } from '#lib/contracts/ReviewContract.ts';
 import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { courseRepository, type CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
@@ -14,7 +15,10 @@ import {
 	type AcademicHistoryRepository
 } from '#lib/server/history/AcademicHistoryRepository.ts';
 import type { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
+import { ImageUnavailableError, type AttachedImage } from '#lib/server/media/AttachedImage.ts';
+import { imageService, type ImageService } from '#lib/server/media/ImageService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
+import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
 import {
 	contentEventPublisher,
@@ -30,7 +34,7 @@ import type { PostDocument } from './Post.ts';
 import { postRepository, type PostRepository } from './PostRepository.ts';
 import { PostResponseMapper } from './PostResponseMapper.ts';
 import { reviewRepository, type ReviewRepository } from './ReviewRepository.ts';
-import { profanityFilter, type ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
+import { profanityFilter, ProfanityFilter } from '#lib/server/profanity/ProfanityFilter.ts';
 
 /**
  * Reviews deliberately disclose a participation snapshot copied from history when publishing.
@@ -44,6 +48,7 @@ export class ReviewService {
 		private readonly courses: CourseRepository,
 		private readonly events: ContentEventPublisher,
 		private readonly moderation: CourseModerationAccess,
+		private readonly images: ImageService,
 		/** Shared with PostService, so reviews count toward the author's post limit. */
 		private readonly postsByAuthor: FixedWindowRateLimiter,
 		private readonly wordFilter: ProfanityFilter
@@ -79,7 +84,7 @@ export class ReviewService {
 
 	async createReview(
 		courseId: string,
-		request: CreateReviewRequest,
+		request: ParsedCreateReviewRequest,
 		actor: ApplicationUser | null
 	): Promise<ReviewCreationResult> {
 		const author = AccessPolicy.requireOnboardedUser(actor);
@@ -103,7 +108,10 @@ export class ReviewService {
 			return { kind: 'history-required' };
 		}
 		await this.wordFilter.requireAllowed({
-			plainTextFields: { title: request.title },
+			plainTextFields: {
+				title: request.title,
+				...ProfanityFilter.imageDescriptionFields(request.images)
+			},
 			markdownFields: { bodyMarkdown: request.bodyMarkdown }
 		});
 		this.postsByAuthor.acquireOrThrow(author.id, 'too-many-posts');
@@ -133,8 +141,14 @@ export class ReviewService {
 		};
 		await DatabaseIndexInitializer.ensureIndexes();
 		try {
-			await this.posts.insert(post);
+			await this.insertReview(post, request.images);
 		} catch (cause) {
+			// A concurrent review by the same author may have claimed the images first.
+			if (cause instanceof ImageUnavailableError) {
+				return (await this.reviews.findByAuthor(id, authorId))
+					? { kind: 'review-exists' }
+					: { kind: 'image-unavailable' };
+			}
 			if (!MongoErrorClassifier.isDuplicateKeyError(cause)) {
 				throw cause;
 			}
@@ -160,30 +174,93 @@ export class ReviewService {
 		};
 	}
 
-	/** An unknown review, another author's review, and removed content all answer not found. */
+	/**
+	 * Replaces the author's own review, keeping its participation snapshot. Images left out are
+	 * deleted. An unknown review, another author's review, and removed content all answer not found.
+	 */
 	async updateReview(
 		postId: string,
-		changes: UpdateReviewRequest,
+		changes: ParsedUpdateReviewRequest,
 		actor: ApplicationUser | null
-	): Promise<PostDetailResponse | null> {
+	): Promise<PostUpdateResult> {
 		const author = AccessPolicy.requireOnboardedUser(actor);
 		const parsedPostId = postIdSchema.safeParse(postId);
-		if (!parsedPostId.success) return null;
+		if (!parsedPostId.success) return { kind: 'post-not-found' };
 		const id = new ObjectId(parsedPostId.data);
+		const authorId = new ObjectId(author.id);
 		await this.wordFilter.requireAllowed({
-			plainTextFields: { title: changes.title },
+			plainTextFields: {
+				title: changes.title,
+				...ProfanityFilter.imageDescriptionFields(changes.images)
+			},
 			markdownFields: { bodyMarkdown: changes.bodyMarkdown }
 		});
-		if (!(await this.reviews.updateOwned(id, new ObjectId(author.id), changes, new Date()))) {
-			return null;
+		let releasedImages: AttachedImage[] | null;
+		try {
+			releasedImages = await mongoClientProvider.runInTransaction(async (session) => {
+				const current = await this.reviews.findEditable(id, authorId, session);
+				if (!current) return null;
+				const replacement = await this.images.replaceImages(
+					current.images ?? [],
+					changes.images,
+					authorId,
+					{ postId: id, replyId: null },
+					session
+				);
+				// Throwing aborts the transaction, so no new image stays claimed without the edit.
+				if (!replacement) throw new ImageUnavailableError();
+				const isUpdated = await this.reviews.updateOwned(
+					id,
+					authorId,
+					{ ...changes, images: replacement.images },
+					new Date(),
+					session
+				);
+				return isUpdated ? replacement.releasedImages : null;
+			});
+		} catch (cause) {
+			if (cause instanceof ImageUnavailableError) return { kind: 'image-unavailable' };
+			throw cause;
 		}
+		if (!releasedImages) return { kind: 'post-not-found' };
+		void this.images
+			.deleteReleasedImages(releasedImages)
+			.catch((cause: unknown) =>
+				console.error("Couldn't delete an edited review's images:", cause)
+			);
 		const post = await this.posts.findById(id);
-		if (!post) return null;
-		return PostResponseMapper.toDetailResponse(
-			post,
-			author,
-			await this.moderation.canModerate(author, post.courseId)
-		);
+		if (!post) return { kind: 'post-not-found' };
+		return {
+			kind: 'updated',
+			post: PostResponseMapper.toDetailResponse(
+				post,
+				author,
+				await this.moderation.canModerate(author, post.courseId)
+			)
+		};
+	}
+
+	/** Claims the images and inserts the review together, or does neither. */
+	private async insertReview(
+		post: PostDocument,
+		attachments: readonly ImageAttachment[]
+	): Promise<void> {
+		if (attachments.length === 0) {
+			await this.posts.insert(post);
+			return;
+		}
+		await mongoClientProvider.runInTransaction(async (session) => {
+			const images = await this.images.attachImages(
+				attachments,
+				post.authorId,
+				{ postId: post._id, replyId: null },
+				session
+			);
+			// Throwing aborts the transaction, so no image stays claimed without its review.
+			if (!images) throw new ImageUnavailableError();
+			post.images = images;
+			await this.posts.insert(post, session);
+		});
 	}
 }
 
@@ -194,6 +271,7 @@ export const reviewService = new ReviewService(
 	courseRepository,
 	contentEventPublisher,
 	courseModerationAccess,
+	imageService,
 	postCreationRateLimiter,
 	profanityFilter
 );

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { Binary, MongoClient, ObjectId } from 'mongodb';
 import { createReplySchema, postListQuerySchema } from '#lib/contracts/PostContract.ts';
-import { createReviewSchema } from '#lib/contracts/ReviewContract.ts';
+import { createReviewSchema, updateReviewSchema } from '#lib/contracts/ReviewContract.ts';
 import { privateNoteEncryptionContext } from '#lib/server/history/AcademicHistoryEntry.ts';
 import { academicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
@@ -157,6 +157,21 @@ it.skipIf(!testMongoDbUri)(
 			).toBe('Never disclose this note');
 			expect(await database.collection('memberships').countDocuments()).toBe(0);
 
+			// Waiting uploads, as if each had been sent to POST /api/images.
+			const [firstImageId, secondImageId] = [new ObjectId(), new ObjectId()];
+			await database.collection('images').insertMany(
+				[firstImageId, secondImageId].map((_id) => ({
+					_id,
+					uploaderId: new ObjectId(secondUser.id),
+					postId: null,
+					state: 'pending',
+					objectKey: `images/${_id.toHexString()}.webp`,
+					byteSize: 100,
+					width: 40,
+					height: 20,
+					createdAt: new Date()
+				}))
+			);
 			const secondResult = await reviewService.createReview(
 				courseId.toHexString(),
 				createReviewSchema.parse({
@@ -164,11 +179,56 @@ it.skipIf(!testMongoDbUri)(
 					historyEntryId: secondEntryId.toHexString(),
 					acknowledgedStatus: 'took',
 					workload: 2,
-					wouldTakeAgain: true
+					wouldTakeAgain: true,
+					images: [{ imageId: firstImageId.toHexString(), altText: 'Syllabus page' }]
 				}),
 				secondUser
 			);
-			expect(secondResult.kind).toBe('created');
+			if (secondResult.kind !== 'created') throw new Error(`Review failed: ${secondResult.kind}`);
+			expect(secondResult.post.images).toEqual([
+				{ id: firstImageId.toHexString(), altText: 'Syllabus page', width: 40, height: 20 }
+			]);
+			expect(await database.collection('images').findOne({ _id: firstImageId })).toMatchObject({
+				state: 'attached',
+				postId: new ObjectId(secondResult.post.id)
+			});
+			// Replacing the image keeps the snapshot, claims the new upload, and releases the old one.
+			const replaced = await reviewService.updateReview(
+				secondResult.post.id,
+				updateReviewSchema.parse({
+					title: request.title,
+					bodyMarkdown: request.bodyMarkdown,
+					workload: 2,
+					wouldTakeAgain: true,
+					images: [{ imageId: secondImageId.toHexString(), altText: 'Grading rubric' }]
+				}),
+				secondUser
+			);
+			if (replaced.kind !== 'updated') throw new Error(`Edit failed: ${replaced.kind}`);
+			expect(replaced.post.images).toEqual([
+				{ id: secondImageId.toHexString(), altText: 'Grading rubric', width: 40, height: 20 }
+			]);
+			expect(replaced.post.reviewData).toEqual(secondResult.post.reviewData);
+			expect(await database.collection('images').findOne({ _id: firstImageId })).toMatchObject({
+				state: 'deleting'
+			});
+			// A released image can't be attached again, and the failed edit leaves the review unchanged.
+			expect(
+				await reviewService.updateReview(
+					secondResult.post.id,
+					updateReviewSchema.parse({
+						title: request.title,
+						bodyMarkdown: request.bodyMarkdown,
+						workload: 2,
+						wouldTakeAgain: true,
+						images: [{ imageId: firstImageId.toHexString(), altText: 'Syllabus page' }]
+					}),
+					secondUser
+				)
+			).toEqual({ kind: 'image-unavailable' });
+			expect(
+				(await postService.getPost(secondResult.post.id, firstUser))?.images.map(({ id }) => id)
+			).toEqual([secondImageId.toHexString()]);
 			const hiddenReviews = ['removed', 'deleted'].map((state) => ({
 				_id: new ObjectId(),
 				courseId,
@@ -208,21 +268,26 @@ it.skipIf(!testMongoDbUri)(
 			expect(JSON.stringify(overview)).not.toMatch(/privateField|privateNote|visibility/);
 
 			await academicHistoryRepository.deleteOwned(firstEntryId, new ObjectId(firstUser.id));
-			const changes = {
+			const changes = updateReviewSchema.parse({
 				title: 'Updated experience',
 				bodyMarkdown: 'The project was worthwhile.',
 				workload: 3,
 				wouldTakeAgain: true,
 				reviewData: { status: 'took', term: { season: 'spring', year: 2000 } }
-			};
-			expect(await reviewService.updateReview(firstReview.id, changes, secondUser)).toBeNull();
+			});
+			const notFound = { kind: 'post-not-found' };
+			expect(await reviewService.updateReview(firstReview.id, changes, secondUser)).toEqual(
+				notFound
+			);
 			expect(
 				await reviewService.updateReview(firstReview.id, changes, {
 					...secondUser,
 					role: 'administrator'
 				})
-			).toBeNull();
-			const edited = await reviewService.updateReview(firstReview.id, changes, firstUser);
+			).toEqual(notFound);
+			const editResult = await reviewService.updateReview(firstReview.id, changes, firstUser);
+			if (editResult.kind !== 'updated') throw new Error(`Edit failed: ${editResult.kind}`);
+			const edited = editResult.post;
 			expect(edited).toMatchObject({
 				reviewData: {
 					status: 'taking',
@@ -233,7 +298,7 @@ it.skipIf(!testMongoDbUri)(
 				lastActivityAt: firstReview.lastActivityAt,
 				viewerPermissions: { canEditReview: true, canChooseAcceptedReply: false }
 			});
-			expect(edited?.editedAt).toBeDefined();
+			expect(edited.editedAt).toBeDefined();
 			expect(
 				(await reviewService.getCourseContext(courseId.toHexString(), firstUser))?.statistics
 			).toEqual({

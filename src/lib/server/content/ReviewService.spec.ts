@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MongoServerError, ObjectId } from 'mongodb';
+import { MongoServerError, ObjectId, type ClientSession } from 'mongodb';
 import { createReviewSchema, updateReviewSchema } from '#lib/contracts/ReviewContract.ts';
 import { CourseRepository } from '#lib/server/catalog/CourseRepository.ts';
 import { AcademicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
 import { FixedWindowRateLimiter } from '#lib/server/limits/FixedWindowRateLimiter.ts';
+import { ImageRepository } from '#lib/server/media/ImageRepository.ts';
+import { ImageService } from '#lib/server/media/ImageService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
+import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { CourseModerationAccess } from '#lib/server/moderation/CourseModerationAccess.ts';
 import { ModeratorAssignmentRepository } from '#lib/server/moderation/ModeratorAssignmentRepository.ts';
@@ -79,7 +82,11 @@ function createService() {
 	vi.spyOn(reviews, 'findByAuthor').mockResolvedValue(null);
 	vi.spyOn(histories, 'findReviewAttempt').mockResolvedValue(attempt);
 	vi.spyOn(posts, 'insert').mockResolvedValue();
+	vi.spyOn(mongoClientProvider, 'runInTransaction').mockImplementation((work) =>
+		work({} as ClientSession)
+	);
 	const events = createEventPublisher();
+	const images = new ImageService(new ImageRepository(), null, new FixedWindowRateLimiter(1, 1));
 	return {
 		events,
 		service: new ReviewService(
@@ -89,13 +96,15 @@ function createService() {
 			courses,
 			events,
 			new CourseModerationAccess(assignments),
+			images,
 			new FixedWindowRateLimiter(100, 60_000),
 			createProfanityFilterWithoutTerms()
 		),
 		reviews,
 		posts,
 		histories,
-		courses
+		courses,
+		images
 	};
 }
 
@@ -220,6 +229,7 @@ describe('review service', () => {
 
 	it('edits only feedback and ratings without rechecking history or changing activity', async () => {
 		const { service, reviews, posts, histories } = createService();
+		vi.spyOn(reviews, 'findEditable').mockResolvedValue({});
 		const updateOwned = vi.spyOn(reviews, 'updateOwned').mockResolvedValue(true);
 		const published: PostDetail = {
 			_id: postId,
@@ -258,24 +268,50 @@ describe('review service', () => {
 		expect(updateOwned).toHaveBeenCalledWith(
 			postId,
 			new ObjectId(author.id),
-			changes,
-			expect.any(Date)
+			{ ...changes, images: [] },
+			expect.any(Date),
+			expect.anything()
 		);
 		expect(histories.findReviewAttempt).not.toHaveBeenCalled();
 		expect(result).toMatchObject({
-			reviewData: published.reviewData,
-			lastActivityAt: published.lastActivityAt.toISOString(),
-			editedAt: published.editedAt?.toISOString()
+			kind: 'updated',
+			post: {
+				reviewData: published.reviewData,
+				lastActivityAt: published.lastActivityAt.toISOString(),
+				editedAt: published.editedAt?.toISOString()
+			}
 		});
 	});
 
 	it('returns not found when an edit does not match a published, owned review', async () => {
 		const { service, reviews, posts } = createService();
-		vi.spyOn(reviews, 'updateOwned').mockResolvedValue(false);
+		vi.spyOn(reviews, 'findEditable').mockResolvedValue(null);
+		const updateOwned = vi.spyOn(reviews, 'updateOwned');
 		const findPost = vi.spyOn(posts, 'findById');
 
-		expect(await service.updateReview(postId.toHexString(), request, author)).toBeNull();
+		expect(
+			await service.updateReview(postId.toHexString(), updateReviewSchema.parse(request), author)
+		).toEqual({ kind: 'post-not-found' });
+		expect(updateOwned).not.toHaveBeenCalled();
 		expect(findPost).not.toHaveBeenCalled();
+	});
+
+	it('publishes nothing when an attached image is no longer the author’s waiting upload', async () => {
+		const { service, posts, images, events } = createService();
+		vi.spyOn(images, 'attachImages').mockResolvedValue(null);
+
+		expect(
+			await service.createReview(
+				courseId.toHexString(),
+				createReviewSchema.parse({
+					...request,
+					images: [{ imageId: new ObjectId().toHexString(), altText: 'Syllabus page' }]
+				}),
+				author
+			)
+		).toEqual({ kind: 'image-unavailable' });
+		expect(posts.insert).not.toHaveBeenCalled();
+		expect(events.publishPostCreated).not.toHaveBeenCalled();
 	});
 
 	it('exposes only the caller’s attempt fields and statistics in the review context', async () => {
