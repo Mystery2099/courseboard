@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
+	import { AccountLocalData, setAccountLocalData } from '#lib/client/AccountLocalData.ts';
 	import ReviewForm from '#lib/components/content/ReviewForm.svelte';
 	import ReviewChannelView from '#lib/components/content/ReviewChannelView.svelte';
 	import type { PostDetailResponse } from '#lib/contracts/PostContract.ts';
@@ -24,6 +25,12 @@
 	} = $props();
 
 	setCourseActivityNotices(new CourseActivityNotices());
+	setAccountLocalData(
+		new AccountLocalData(
+			() => 'test-account',
+			() => true
+		)
+	);
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false, staleTime: 60_000 }, mutations: { retry: false } }
 	});

@@ -179,6 +179,7 @@
 				<ReviewForm
 					courseId={course.id}
 					attempts={context.attempts}
+					isOpen={isComposerOpen}
 					onSaved={async (post) => {
 						savedReviewId = post.id;
 						isComposerOpen = false;
