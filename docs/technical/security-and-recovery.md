@@ -181,5 +181,5 @@ The app recreates its indexes on startup.
 | Atlas pauses the idle free cluster | Resume it from the Atlas dashboard |
 | A secret leaks | Rotate the Clerk keys, MongoDB password, or R2 token, update Render and `.env`, and redeploy. A leaked field encryption key also needs its data re-encrypted ([field encryption](#field-encryption)) |
 | An account deletion stops partway | Clerk's identity is deleted last, so a Clerk failure leaves everything in place for the member to retry. If Clerk deleted the identity but MongoDB didn't finish, a sweep that runs at startup and every hour finishes it |
-| A free-tier limit is reached | Uploads fail clearly at the image quota while existing content keeps working; check usage before grading |
+| A free-tier limit is reached | Uploads fail clearly at the image quota while existing content keeps working; check usage under **Admin → Images** before grading |
 | Hosting ends after grading | Take a final backup, then delete the Render service, Atlas cluster, R2 bucket, and Clerk application |
