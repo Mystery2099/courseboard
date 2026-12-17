@@ -103,9 +103,16 @@ export class ImageAdministrationService {
 			return state === 'uploading' ? 'still-uploading' : 'changed';
 		}
 
-		// A released image keeps its post id, but its post no longer shows it.
+		// A released image keeps its post id, but its post no longer shows it. A failed
+		// announcement only leaves open threads stale, so the file is still deleted.
 		if (claimed.state === 'attached' && claimed.postId) {
-			await this.announceDetached(claimed.postId, claimed.replyId ?? null);
+			const postId = claimed.postId;
+			await this.announceDetached(postId, claimed.replyId ?? null).catch((cause: unknown) =>
+				console.error(
+					`Couldn't announce the image removed from post ${postId.toHexString()}:`,
+					cause
+				)
+			);
 		}
 		await this.imageDeletion.deleteReleasedImages([{ imageId: imageObjectId }]);
 		return (await this.images.findState(imageObjectId)) === null ? 'deleted' : 'deletion-failed';

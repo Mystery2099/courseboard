@@ -423,7 +423,7 @@
 	"moderation_log_older": "Acciones anteriores",
 	"course_moderation_log_title": "Registro de moderación de tus cursos",
 	"course_moderation_log_explanation": "Eliminaciones, restauraciones y cierres en los cursos que moderas, de la más reciente a la más antigua. Solo moderación y administración ven las notas.",
-	"admin_images_explanation": "Cada imagen guardada cuenta para el límite, incluidas las subidas que esperan su publicación. Las subidas sin adjuntar se borran solas después de un día; las imágenes publicadas nunca se borran automáticamente.",
+	"admin_images_explanation": "Cada imagen guardada cuenta para el límite, incluidas las subidas que esperan su publicación. Las subidas sin adjuntar se borran solas, normalmente un día después de subirse; las imágenes publicadas nunca se borran automáticamente.",
 	"admin_images_usage_label": "Almacenamiento de imágenes usado",
 	"admin_images_usage": "{used} de {limit} usados ({percent})",
 	"admin_images_filter_all": "Todas las imágenes",
