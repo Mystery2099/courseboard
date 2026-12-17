@@ -53,7 +53,7 @@ export interface PostDocument {
 	editedAt?: Date;
 	/** Questions and discussions only. Absent on older posts and when nobody is mentioned. */
 	mentions?: MentionedUser[];
-	/** Questions and discussions only. Absent when the post has no images. */
+	/** Absent when the post has no images. */
 	images?: AttachedImage[];
 }
 

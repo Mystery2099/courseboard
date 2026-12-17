@@ -81,22 +81,33 @@
 		if (!isOpen) imageUploads.cancelWaiting();
 	});
 	$effect(() => () => imageUploads.cancelWaiting());
-	// The next account starts without the images chosen before.
-	onAccountChange(getAccountLocalData(), () => imageUploads.clear());
+	// The next account starts without the images chosen before, and a save the previous account
+	// sent leaves the form alone when it finishes.
+	let accountSession = $state(0);
+	onAccountChange(getAccountLocalData(), () => {
+		accountSession++;
+		imageUploads.clear();
+	});
 	let isAltTextValid = true;
 
 	const saveMutation = createMutation(() => ({
-		mutationFn: (submission: ReviewSubmission) =>
+		mutationFn: ({ submission }: { submission: ReviewSubmission; accountSession: number }) =>
 			submission.kind === 'create'
 				? reviewMutations.createReview(courseId, submission.request)
 				: reviewMutations.updateReview(courseId, submission.postId, submission.request),
-		onSuccess: (post) => {
+		onSuccess: (post, { accountSession: sentInSession }) => {
+			if (sentInSession !== accountSession) return;
 			imageUploads.clear();
 			onSaved(post);
 		},
 		// The images unlock for another try.
-		onError: () => imageUploads.cancelWaiting()
+		onError: (_error, { accountSession: sentInSession }) => {
+			if (sentInSession === accountSession) imageUploads.cancelWaiting();
+		}
 	}));
+	const saveError = $derived(
+		saveMutation.variables?.accountSession === accountSession ? saveMutation.error : null
+	);
 	const isSaving = $derived(saveMutation.isPending || imageUploads.isSending);
 
 	const form = createForm(() => ({
@@ -128,7 +139,9 @@
 			// Saving waits for uploads still running; failed ones must be retried or removed first.
 			const images = await imageUploads.waitForAttachments();
 			if (!images) return;
-			await saveMutation.mutateAsync(withImages(parsed.submission, images)).catch(() => undefined);
+			await saveMutation
+				.mutateAsync({ submission: withImages(parsed.submission, images), accountSession })
+				.catch(() => undefined);
 		},
 		onSubmitInvalid: () => void focusFirstInvalidField(formElement)
 	}));
@@ -186,7 +199,7 @@
 	}
 
 	function withImages(submission: ReviewSubmission, images: ImageAttachment[]): ReviewSubmission {
-		// Each branch keeps its own request type.
+		// Spreading the union would mix the two request types, so each kind is rebuilt on its own.
 		return submission.kind === 'create'
 			? { ...submission, request: { ...submission.request, images } }
 			: { ...submission, request: { ...submission.request, images } };
@@ -377,9 +390,9 @@
 				</form.Field>
 			</fieldset>
 		{/if}
-		{#if saveMutation.error}
+		{#if saveError}
 			<p class="text-sm text-error" role="alert">
-				{describeRequestFailure(saveMutation.error, m.review_form_save_failed)}
+				{describeRequestFailure(saveError, m.review_form_save_failed)}
 			</p>
 		{/if}
 		<div class="flex flex-wrap gap-2">

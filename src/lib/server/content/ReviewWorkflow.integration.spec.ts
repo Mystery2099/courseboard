@@ -5,6 +5,7 @@ import { createReplySchema, postListQuerySchema } from '#lib/contracts/PostContr
 import { createReviewSchema, updateReviewSchema } from '#lib/contracts/ReviewContract.ts';
 import { privateNoteEncryptionContext } from '#lib/server/history/AcademicHistoryEntry.ts';
 import { academicHistoryRepository } from '#lib/server/history/AcademicHistoryRepository.ts';
+import { imageService } from '#lib/server/media/ImageService.ts';
 import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexInitializer.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { FieldCipher } from '#lib/server/security/FieldCipher.ts';
@@ -157,6 +158,8 @@ it.skipIf(!testMongoDbUri)(
 			).toBe('Never disclose this note');
 			expect(await database.collection('memberships').countDocuments()).toBe(0);
 
+			// Released images stay claimed for deletion here; deleting them would reach R2.
+			vi.spyOn(imageService, 'deleteReleasedImages').mockResolvedValue();
 			// Waiting uploads, as if each had been sent to POST /api/images.
 			const [firstImageId, secondImageId] = [new ObjectId(), new ObjectId()];
 			await database.collection('images').insertMany(

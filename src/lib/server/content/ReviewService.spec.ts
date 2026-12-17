@@ -299,6 +299,38 @@ describe('review service', () => {
 		expect(events.publishPostEdited).not.toHaveBeenCalled();
 	});
 
+	it('rolls the edit back when the review stops being editable inside the transaction', async () => {
+		const { service, reviews, posts, images, events } = createService();
+		vi.spyOn(posts, 'findById').mockResolvedValue({
+			_id: postId,
+			courseId,
+			kind: 'review',
+			authorId: new ObjectId(author.id),
+			author: { username: 'alex_m', displayName: 'Alex M' },
+			title: 'A review',
+			bodyMarkdown: 'Feedback.',
+			reviewData: { status: 'taking', term: attempt.term, workload: 2, wouldTakeAgain: true },
+			replyCount: 0,
+			acceptedReplyId: null,
+			lockedAt: null,
+			createdAt: new Date('2026-11-01'),
+			lastActivityAt: new Date('2026-11-01')
+		});
+		vi.spyOn(reviews, 'findEditable').mockResolvedValue({});
+		vi.spyOn(reviews, 'updateOwned').mockResolvedValue(false);
+		const deleteReleased = vi.spyOn(images, 'deleteReleasedImages');
+
+		await expect(
+			service.updateReview(postId.toHexString(), updateReviewSchema.parse(request), author)
+		).resolves.toEqual({ kind: 'post-not-found' });
+		// The transaction's callback threw, so the image changes it made don't commit.
+		await expect(
+			vi.mocked(mongoClientProvider.runInTransaction).mock.results[0].value
+		).rejects.toThrow();
+		expect(deleteReleased).not.toHaveBeenCalled();
+		expect(events.publishPostEdited).not.toHaveBeenCalled();
+	});
+
 	it('publishes nothing when an attached image is no longer the author’s waiting upload', async () => {
 		const { service, posts, images, reviews, events } = createService();
 		vi.spyOn(images, 'attachImages').mockResolvedValue(null);
