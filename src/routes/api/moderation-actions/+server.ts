@@ -5,5 +5,5 @@ import { moderationLogService } from '#lib/server/moderation/ModerationLogServic
 export const { GET } = ApiRoute.serve(
 	moderationEndpoints.listModerationActions,
 	'signed-in',
-	({ actor }) => moderationLogService.listActions(actor)
+	({ actor, query }) => moderationLogService.listActions(query, actor)
 );

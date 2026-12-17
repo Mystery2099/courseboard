@@ -33,6 +33,8 @@
 		isMentionsCurrent,
 		isProfileCurrent,
 		isAdministrator,
+		isCourseModerator,
+		isModerationCurrent,
 		profile
 	}: {
 		followedCourses: FollowedCourseResponse[];
@@ -43,6 +45,8 @@
 		isMentionsCurrent: boolean;
 		isProfileCurrent: boolean;
 		isAdministrator: boolean;
+		isCourseModerator: boolean;
+		isModerationCurrent: boolean;
 		profile: { username: string; displayName: string; imageUrl: string | null };
 	} = $props();
 
@@ -175,6 +179,14 @@
 					{#if isAdministrator}
 						<Button href={resolve('/(app)/admin/invitations')} variant="text" size="compact"
 							>{m.navigation_admin()}</Button
+						>
+					{:else if isCourseModerator}
+						<Button
+							href={resolve('/(app)/moderation')}
+							variant="text"
+							size="compact"
+							aria-current={isModerationCurrent ? 'page' : undefined}
+							>{m.navigation_moderation()}</Button
 						>
 					{/if}
 				</div>

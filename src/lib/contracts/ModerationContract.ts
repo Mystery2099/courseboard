@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MULTILINE_TEXT_PATTERN } from './ApiContract.ts';
+import { MULTILINE_TEXT_PATTERN, timestampIdCursorSchema } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
 import type { PostKind } from './PostContract.ts';
 import { ApiEndpoint } from './ApiEndpoint.ts';
@@ -68,12 +68,27 @@ export interface ModerationActionResponse {
 	/** Set on removals only. */
 	reason: RemovalReason | null;
 	note: string | null;
+	/** True on the newest removal of a post that is still removed. */
+	canRestore: boolean;
 	createdAt: string;
 }
 
+/** `still-removed` lists only the newest removal of each post that is still removed. */
+export const MODERATION_LOG_FILTERS = ['all', 'still-removed'] as const;
+export type ModerationLogFilter = (typeof MODERATION_LOG_FILTERS)[number];
+
+export const moderationActionListQuerySchema = z.object({
+	filter: z.enum(MODERATION_LOG_FILTERS).default('all'),
+	/** The `nextCursor` of the previous page: a timestamp and an action id. */
+	after: timestampIdCursorSchema.optional()
+});
+export type ModerationActionListQuery = z.output<typeof moderationActionListQuerySchema>;
+
 export interface ModerationActionListResponse {
+	/** Newest first. */
 	actions: ModerationActionResponse[];
-	hasMoreActions: boolean;
+	/** Pass as `after` to load the next page; null on the last page. */
+	nextCursor: string | null;
 }
 
 export const moderationEndpoints = {
@@ -81,7 +96,12 @@ export const moderationEndpoints = {
 	removePost: ApiEndpoint.put('/api/posts/[postId]/removal').withJsonBody(removePostSchema),
 	/** Restores a removed post. The course's moderators and administrators only. */
 	restorePost: ApiEndpoint.delete('/api/posts/[postId]/removal'),
-	/** The newest moderation actions. Administrators only. */
-	listModerationActions:
-		ApiEndpoint.get('/api/moderation-actions').returning<ModerationActionListResponse>()
+	/** One page of every course's and member's moderation actions. Administrators only. */
+	listModerationActions: ApiEndpoint.get('/api/moderation-actions')
+		.withQuery(moderationActionListQuerySchema)
+		.returning<ModerationActionListResponse>(),
+	/** One page of the actions in the caller's assigned courses. Course moderators only. */
+	listAssignedCourseModerationActions: ApiEndpoint.get('/api/moderation-actions/assigned-courses')
+		.withQuery(moderationActionListQuerySchema)
+		.returning<ModerationActionListResponse>()
 };

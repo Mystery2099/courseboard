@@ -47,6 +47,7 @@
 			: page.params.postId !== undefined && page.data.post?.isLocked === false
 	);
 	const isAdministrator = $derived(data.currentUser?.role === 'administrator');
+	const isModerationCurrent = $derived(page.route.id === '/(app)/moderation');
 
 	// The layout's data isn't reloaded on navigation, so once the page is interactive, times shown
 	// later start in the browser's time zone instead of the one the server first rendered.
@@ -131,6 +132,8 @@
 					{isMentionsCurrent}
 					{isProfileCurrent}
 					{isAdministrator}
+					isCourseModerator={data.isCourseModerator}
+					{isModerationCurrent}
 					{profile}
 				/>
 			</div>
@@ -156,6 +159,8 @@
 					{isMentionsCurrent}
 					{isProfileCurrent}
 					{isAdministrator}
+					isCourseModerator={data.isCourseModerator}
+					{isModerationCurrent}
 					{profile}
 				/>
 			</div>
