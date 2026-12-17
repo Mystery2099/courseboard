@@ -412,7 +412,7 @@
 	"error_removal_outdated": "Esta publicación se restauró o se volvió a quitar desde que se cargó el registro. Revisa la eliminación más reciente y vuelve a intentarlo.",
 	"error_image_still_uploading": "Esta imagen todavía se está subiendo. Vuelve a intentarlo en un minuto.",
 	"error_image_changed": "Esta imagen se adjuntó o cambió desde que se cargó la lista. Revisa dónde está ahora y vuelve a intentarlo.",
-	"error_image_deletion_pending": "La imagen ya no se muestra en ningún sitio, pero su archivo aún no se borró. Su espacio se libera cuando la limpieza lo reintenta, en menos de un día.",
+	"error_image_deletion_pending": "La imagen ya no está en ninguna publicación, pero su archivo aún no se borró. Sigue en la lista como en proceso de borrado hasta que la limpieza lo reintente.",
 	"moderation_log_filter_label": "Mostrar",
 	"moderation_log_filter_all": "Todas las acciones",
 	"moderation_log_filter_still_removed": "Aún quitadas",

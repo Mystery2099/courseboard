@@ -412,7 +412,7 @@
 	"error_removal_outdated": "This post was restored or removed again since the log loaded. Check the newest removal, then try again.",
 	"error_image_still_uploading": "This image is still uploading. Try again in a minute.",
 	"error_image_changed": "This image was attached or moved since the list loaded. Check where it is now, then try again.",
-	"error_image_deletion_pending": "The image no longer shows anywhere, but its file wasn’t deleted yet. Its storage is freed when cleanup retries, within a day.",
+	"error_image_deletion_pending": "The image is no longer in any post, but its file wasn’t deleted yet. It stays listed as being deleted until cleanup retries.",
 	"moderation_log_filter_label": "Show",
 	"moderation_log_filter_all": "All actions",
 	"moderation_log_filter_still_removed": "Still removed",
