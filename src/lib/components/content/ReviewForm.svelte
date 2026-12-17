@@ -76,10 +76,6 @@
 	untrack(() => {
 		if (editedReview) imageUploads.startFrom(editedReview.images);
 	});
-	// Collapsing or closing the form cancels a save still waiting for its uploads.
-	$effect(() => {
-		if (!isOpen) imageUploads.cancelWaiting();
-	});
 	$effect(() => () => imageUploads.cancelWaiting());
 	// The next account starts without the images chosen before, and a save the previous account
 	// sent leaves the form alone when it finishes.
@@ -108,6 +104,11 @@
 	const saveError = $derived(
 		saveMutation.variables?.accountSession === accountSession ? saveMutation.error : null
 	);
+	// Collapsing or closing the form cancels a save still waiting for its uploads. A save already
+	// sent keeps its images locked until it succeeds or fails.
+	$effect(() => {
+		if (!isOpen && !saveMutation.isPending) imageUploads.cancelWaiting();
+	});
 	const isSaving = $derived(saveMutation.isPending || imageUploads.isSending);
 
 	const form = createForm(() => ({

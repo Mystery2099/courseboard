@@ -299,7 +299,7 @@ describe('review service', () => {
 		expect(events.publishPostEdited).not.toHaveBeenCalled();
 	});
 
-	it('rolls the edit back when the review stops being editable inside the transaction', async () => {
+	it('aborts the edit transaction when the review stops being editable inside it', async () => {
 		const { service, reviews, posts, images, events } = createService();
 		vi.spyOn(posts, 'findById').mockResolvedValue({
 			_id: postId,
