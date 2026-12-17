@@ -270,8 +270,10 @@ it.skipIf(!testMongoDbUri)(
 			expect(listed.images[1].attachedTo).toMatchObject({
 				postId: created.post.id,
 				postState: 'removed',
-				replyId: repliedWithImage.reply.id
+				replyId: repliedWithImage.reply.id,
+				altText: 'Another bar'
 			});
+			expect(listed.images[2].attachedTo?.altText).toBe('A blue bar');
 			const unattached = await administration.listStoredImages(
 				{ filter: 'unattached' },
 				administrator

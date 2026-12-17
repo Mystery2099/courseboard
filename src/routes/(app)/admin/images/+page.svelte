@@ -166,6 +166,11 @@
 									· {m.admin_images_post_removed()}
 								{/if}
 							</span>
+							{#if attachedTo.altText}
+								<span class="block text-on-surface-variant">
+									{m.admin_images_alt_text({ altText: attachedTo.altText })}
+								</span>
+							{/if}
 						{:else if image.state !== 'attached'}
 							{UNATTACHED_STATE_LABELS[image.state]()}
 						{/if}
@@ -174,7 +179,13 @@
 						{#if image.state !== 'uploading'}
 							<StoredImageDeletion
 								imageId={image.id}
-								accessibleLabel={m.admin_images_delete_label({ size, date: uploadedAt })}
+								accessibleLabel={image.attachedTo?.altText
+									? m.admin_images_delete_described_label({
+											altText: image.attachedTo.altText,
+											size,
+											date: uploadedAt
+										})
+									: m.admin_images_delete_label({ size, date: uploadedAt })}
 								attachedPostTitle={image.attachedTo ? postTitle(image.attachedTo) : null}
 								onSettled={announceDeletionOutcome}
 							/>
@@ -184,9 +195,13 @@
 			{:else}
 				<tr>
 					<td colspan="5" class="px-4 py-3 text-on-surface-variant">
-						{data.query.filter === 'unattached'
-							? m.admin_images_unattached_empty()
-							: m.admin_images_empty()}
+						{#if data.query.after}
+							{m.list_page_empty()}
+						{:else if data.query.filter === 'unattached'}
+							{m.admin_images_unattached_empty()}
+						{:else}
+							{m.admin_images_empty()}
+						{/if}
 					</td>
 				</tr>
 			{/each}

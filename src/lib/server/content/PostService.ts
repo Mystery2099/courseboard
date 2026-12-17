@@ -383,8 +383,15 @@ export class PostService {
 		return isRemoved;
 	}
 
-	/** Publishes a removed post again. Returns false when no removed post has that id. */
-	async restorePost(postId: string, actor: ApplicationUser | null): Promise<boolean> {
+	/**
+	 * Publishes a removed post again. Returns false when no removed post has that id, or, given
+	 * `removedAt`, when the post was removed again since, so a stale request can't undo a later removal.
+	 */
+	async restorePost(
+		postId: string,
+		actor: ApplicationUser | null,
+		removedAt?: Date
+	): Promise<boolean> {
 		const moderator = AccessPolicy.requireAdmittedUser(actor);
 		const parsedPostId = postIdSchema.safeParse(postId);
 		if (!parsedPostId.success) return false;
@@ -393,7 +400,7 @@ export class PostService {
 		if (!post) return false;
 		await this.moderation.requireModerator(moderator, post.courseId);
 		return mongoClientProvider.runInTransaction(async (session) => {
-			if (!(await this.posts.markRestored(postObjectId, session))) return false;
+			if (!(await this.posts.markRestored(postObjectId, session, removedAt))) return false;
 			await this.moderationActions.insert(
 				PostService.postAction('post-restored', moderator, {
 					_id: postObjectId,

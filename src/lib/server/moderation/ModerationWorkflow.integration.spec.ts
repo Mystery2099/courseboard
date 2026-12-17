@@ -210,14 +210,20 @@ it.skipIf(!testMongoDbUri)(
 				otherPostId,
 				moderatedPostId
 			]);
-			// Only the newest removal counts as current, so an older row can't undo a later removal.
-			const [newestRemoval, , olderRemoval] = courseLog.actions;
-			expect(await moderationLogService.isCurrentRemoval(newestRemoval.id, reRemovedPostId)).toBe(
-				true
+			// Restoring by an older removal's time can't undo the newer removal.
+			const reRemovals = courseLog.actions.filter(
+				(action) => action.kind === 'post-removed' && action.post?.id === reRemovedPostId
 			);
-			expect(await moderationLogService.isCurrentRemoval(olderRemoval.id, reRemovedPostId)).toBe(
-				false
-			);
+			const olderRemoval = reRemovals.find((action) => !action.canRestore);
+			if (!olderRemoval) throw new Error('The older removal should be listed.');
+			expect(
+				await postService.restorePost(
+					reRemovedPostId,
+					moderator,
+					(await moderationLogService.findRemovalTime(olderRemoval.id, reRemovedPostId)) ??
+						undefined
+				)
+			).toBe(false);
 			expect(await postService.restorePost(moderatedPostId, moderator)).toBe(true);
 			const courseStillRemoved = await moderationLogService.listAssignedCourseActions(
 				{ filter: 'still-removed' },
@@ -238,7 +244,8 @@ it.skipIf(!testMongoDbUri)(
 					memberId: null,
 					reason: null,
 					note: null,
-					createdAt: new Date(longAgo - Math.floor(index / 2) * 1000)
+					// Pairs share a timestamp, offset by one so the first page ends inside a pair.
+					createdAt: new Date(longAgo - Math.floor((index + 1) / 2) * 1000)
 				}))
 			);
 			const totalActions = await database.collection('moderationActions').countDocuments();

@@ -95,6 +95,8 @@ export interface StoredImageResponse {
 		postState: 'published' | 'removed' | 'deleted';
 		/** Null when the image belongs to the post itself. */
 		replyId: string | null;
+		/** How the post or reply describes the image, which tells apart images attached together. */
+		altText: string;
 	} | null;
 	createdAt: string;
 }

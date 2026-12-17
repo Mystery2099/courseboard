@@ -196,9 +196,13 @@
 			{:else}
 				<tr>
 					<td colspan="6" class="px-4 py-3 text-on-surface-variant">
-						{isStillRemovedList
-							? m.moderation_log_still_removed_empty()
-							: m.admin_moderation_log_empty()}
+						{#if query.after}
+							{m.list_page_empty()}
+						{:else if isStillRemovedList}
+							{m.moderation_log_still_removed_empty()}
+						{:else}
+							{m.admin_moderation_log_empty()}
+						{/if}
 					</td>
 				</tr>
 			{/each}

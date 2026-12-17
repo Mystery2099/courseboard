@@ -54,8 +54,11 @@ export interface StoredImageSummary extends Pick<
 > {
 	/** Null when the account was deleted. */
 	uploader: { username: string; displayName: string } | null;
-	/** Null unless attached. */
+	/** Null unless attached. `altText` is how its post or reply describes it. */
 	post:
-		| (Pick<PostDocument, '_id' | 'courseId' | 'kind' | 'title' | 'state'> & { courseCode: string })
+		| (Pick<PostDocument, '_id' | 'courseId' | 'kind' | 'title' | 'state'> & {
+				courseCode: string;
+				altText: string;
+		  })
 		| null;
 }

@@ -50,9 +50,9 @@ export class ModerationLogService {
 		return this.findPage(query, courseIds);
 	}
 
-	/** Called before a Restore from the log, which shows a particular removal. */
-	async isCurrentRemoval(removalActionId: string, postId: string): Promise<boolean> {
-		return this.actions.isCurrentRemoval(new ObjectId(removalActionId), new ObjectId(postId));
+	/** The time of the removal a log row shows, which a Restore from that row must still match. */
+	async findRemovalTime(removalActionId: string, postId: string): Promise<Date | null> {
+		return this.actions.findRemovalTime(new ObjectId(removalActionId), new ObjectId(postId));
 	}
 
 	private async findPage(

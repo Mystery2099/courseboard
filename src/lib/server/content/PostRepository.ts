@@ -257,9 +257,9 @@ export class PostRepository {
 	}
 
 	/** Publishes a removed post again. Returns false when no removed post matched. */
-	async markRestored(postId: ObjectId, session: ClientSession): Promise<boolean> {
+	async markRestored(postId: ObjectId, session: ClientSession, removedAt?: Date): Promise<boolean> {
 		const result = await this.collection().updateOne(
-			{ _id: postId, state: 'removed' },
+			{ _id: postId, state: 'removed', ...(removedAt && { removedAt }) },
 			{ $set: { state: 'published' }, $unset: { removedAt: '', removedById: '' } },
 			{ session }
 		);

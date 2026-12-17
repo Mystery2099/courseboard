@@ -103,7 +103,10 @@ export class ImageAdministrationService {
 			return state === 'uploading' ? 'still-uploading' : 'changed';
 		}
 
-		if (claimed.postId) await this.announceDetached(claimed.postId, claimed.replyId ?? null);
+		// A released image keeps its post id, but its post no longer shows it.
+		if (claimed.state === 'attached' && claimed.postId) {
+			await this.announceDetached(claimed.postId, claimed.replyId ?? null);
+		}
 		await this.imageDeletion.deleteReleasedImages([{ imageId: imageObjectId }]);
 		return (await this.images.findState(imageObjectId)) === null ? 'deleted' : 'deletion-failed';
 	}
@@ -137,7 +140,8 @@ export class ImageAdministrationService {
 						postKind: post.kind,
 						postTitle: post.title,
 						postState: post.state ?? 'published',
-						replyId: summary.replyId?.toHexString() ?? null
+						replyId: summary.replyId?.toHexString() ?? null,
+						altText: post.altText
 					}
 				: null,
 			createdAt: summary.createdAt.toISOString()

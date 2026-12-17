@@ -25,8 +25,8 @@ export class ModerationLogPage {
 
 	/**
 	 * Restores through the post service, which checks the moderator's course, only while the removal
-	 * the row showed is still the post's newest. Otherwise a page left open could undo a removal made
-	 * since, for another reason.
+	 * the row showed is still the post's current one. The restore's own update matches that removal's
+	 * time, so a page left open can't undo a removal made since, for another reason.
 	 */
 	static async restore(
 		request: Request,
@@ -38,12 +38,11 @@ export class ModerationLogPage {
 		if (!parsed.success) return fail(400, { restoreError: 'invalid-input' });
 
 		const { postId, removalActionId } = parsed.data;
-		if (!(await moderationLogService.isCurrentRemoval(removalActionId, postId))) {
-			return fail(409, { restoreError: 'removal-outdated' });
-		}
+		const removedAt = await moderationLogService.findRemovalTime(removalActionId, postId);
+		if (!removedAt) return fail(404, { restoreError: 'post-not-found' });
 		try {
-			if (!(await postService.restorePost(postId, moderator))) {
-				return fail(404, { restoreError: 'post-not-found' });
+			if (!(await postService.restorePost(postId, moderator, removedAt))) {
+				return fail(409, { restoreError: 'removal-outdated' });
 			}
 		} catch (cause) {
 			if (cause instanceof AccessDeniedError) return fail(403, { restoreError: cause.code });

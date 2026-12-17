@@ -1,5 +1,6 @@
 import type { ClientSession, Collection, Document, ObjectId } from 'mongodb';
 import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
+import { REPLIES_COLLECTION_NAME } from '#lib/server/content/Reply.ts';
 import {
 	POSTS_COLLECTION_NAME,
 	READABLE_POST_FILTER,
@@ -26,7 +27,10 @@ export interface StoredImagePageRequest {
 
 /** Image records and the counter of bytes they hold in R2. */
 export class ImageRepository {
-	/** Joins public names, and an attached image's post title, kind, state, and course code. */
+	/**
+	 * Joins public names, and an attached image's post title, kind, state, and course code, with the
+	 * alt text its post or reply gives it.
+	 */
 	private static readonly SUMMARY_STAGES: readonly Document[] = [
 		{
 			$lookup: {
@@ -62,10 +66,43 @@ export class ImageRepository {
 							title: 1,
 							state: 1,
 							courseId: 1,
+							images: 1,
 							courseCode: { $first: '$course.code' }
 						}
 					}
 				]
+			}
+		},
+		{
+			$lookup: {
+				from: REPLIES_COLLECTION_NAME,
+				localField: 'replyId',
+				foreignField: '_id',
+				as: 'reply',
+				pipeline: [{ $project: { images: 1 } }]
+			}
+		},
+		{
+			$set: {
+				post: { $first: '$post' },
+				altText: {
+					$first: {
+						$map: {
+							input: {
+								$filter: {
+									input: {
+										$ifNull: [
+											{ $first: '$reply.images' },
+											{ $ifNull: [{ $first: '$post.images' }, []] }
+										]
+									},
+									cond: { $eq: ['$$this.imageId', '$_id'] }
+								}
+							},
+							in: '$$this.altText'
+						}
+					}
+				}
 			}
 		},
 		{
@@ -78,7 +115,19 @@ export class ImageRepository {
 				createdAt: 1,
 				uploader: { $ifNull: [{ $first: '$uploader' }, null] },
 				post: {
-					$cond: [{ $eq: ['$state', 'attached'] }, { $ifNull: [{ $first: '$post' }, null] }, null]
+					$cond: [
+						{ $and: [{ $eq: ['$state', 'attached'] }, { $eq: [{ $type: '$post' }, 'object'] }] },
+						{
+							_id: '$post._id',
+							courseId: '$post.courseId',
+							kind: '$post.kind',
+							title: '$post.title',
+							state: '$post.state',
+							courseCode: '$post.courseCode',
+							altText: { $ifNull: ['$altText', ''] }
+						},
+						null
+					]
 				}
 			}
 		}
