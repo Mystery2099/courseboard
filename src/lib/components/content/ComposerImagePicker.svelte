@@ -48,7 +48,7 @@
 />
 {#if !compact || uploads.images.length > 0}
 	<fieldset
-		class={['flex flex-col', compact ? 'gap-2' : 'gap-3']}
+		class={['flex min-w-0 flex-col', compact ? 'gap-2' : 'gap-3']}
 		aria-describedby="{pickerId}-help"
 	>
 		<legend class={compact ? 'sr-only' : 'text-sm font-semibold'}>{m.composer_images()}</legend>

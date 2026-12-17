@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.js';
+	import ComposerImagePicker from './ComposerImagePicker.svelte';
+	import { ComposerImageUploads } from '#lib/client/content/ComposerImageUploads.svelte.ts';
+	import { acceptPastedAndDroppedImages } from '#lib/client/content/ComposerImageTransfer.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { createForm, revalidateLogic } from '@tanstack/svelte-form';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { untrack } from 'svelte';
 	import type { ZodError } from 'zod';
+	import type { ImageAttachment } from '#lib/contracts/ImageContract.ts';
 	import {
 		describeFieldIssues,
 		describeRequestFailure,
@@ -62,14 +66,28 @@
 
 	const reviewMutations = new ReviewMutations(useQueryClient());
 	let formElement: HTMLFormElement;
+	// Uploaded images stay with this form. An edit starts from the review's own.
+	const imageUploads = new ComposerImageUploads();
+	untrack(() => {
+		if (editedReview) imageUploads.startFrom(editedReview.images);
+	});
+	// Closing the form cancels a save still waiting for its uploads.
+	$effect(() => () => imageUploads.cancelWaiting());
+	let isAltTextValid = true;
 
 	const saveMutation = createMutation(() => ({
 		mutationFn: (submission: ReviewSubmission) =>
 			submission.kind === 'create'
 				? reviewMutations.createReview(courseId, submission.request)
 				: reviewMutations.updateReview(courseId, submission.postId, submission.request),
-		onSuccess: (post) => onSaved(post)
+		onSuccess: (post) => {
+			imageUploads.clear();
+			onSaved(post);
+		},
+		// The images unlock for another try.
+		onError: () => imageUploads.cancelWaiting()
 	}));
+	const isSaving = $derived(saveMutation.isPending || imageUploads.isSending);
 
 	const form = createForm(() => ({
 		defaultValues: untrack((): ReviewFormValues => ({
@@ -92,7 +110,15 @@
 		// Waiting keeps the form submitting until the save ends; saveMutation.error shows a failure.
 		onSubmit: async ({ value }) => {
 			const parsed = parseSubmission(value);
-			if (parsed.success) await saveMutation.mutateAsync(parsed.submission).catch(() => undefined);
+			if (!parsed.success) return;
+			if (!isAltTextValid) {
+				void focusFirstInvalidField(formElement);
+				return;
+			}
+			// Saving waits for uploads still running; failed ones must be retried or removed first.
+			const images = await imageUploads.waitForAttachments();
+			if (!images) return;
+			await saveMutation.mutateAsync(withImages(parsed.submission, images)).catch(() => undefined);
 		},
 		onSubmitInvalid: () => void focusFirstInvalidField(formElement)
 	}));
@@ -149,14 +175,28 @@
 			: parsed;
 	}
 
+	function withImages(submission: ReviewSubmission, images: ImageAttachment[]): ReviewSubmission {
+		return submission.kind === 'create'
+			? { ...submission, request: { ...submission.request, images } }
+			: { ...submission, request: { ...submission.request, images } };
+	}
+
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		if (form.state.isSubmitting) return;
+		if (form.state.isSubmitting || imageUploads.isSending) return;
+		isAltTextValid = imageUploads.checkAltText();
 		void form.handleSubmit();
 	}
 </script>
 
-<form bind:this={formElement} onsubmit={submit} novalidate {@attach submitFormOnShortcut}>
+<form
+	bind:this={formElement}
+	class="rounded-card outline-offset-8 data-dragging-files:outline-2 data-dragging-files:outline-primary data-dragging-files:outline-dashed"
+	onsubmit={submit}
+	novalidate
+	{@attach submitFormOnShortcut}
+	{@attach acceptPastedAndDroppedImages(imageUploads)}
+>
 	<fieldset class="flex min-w-0 flex-col gap-5" disabled={saveMutation.isPending}>
 		<legend class="mb-4 text-lg font-semibold">
 			{editedReview ? m.review_form_edit_legend() : m.review_form_create_legend()}
@@ -288,6 +328,7 @@
 				</label>
 			{/snippet}
 		</form.Field>
+		<ComposerImagePicker uploads={imageUploads} />
 		{#if !editedReview && selectedAttempt}
 			<form.Field name="disclosureAcknowledged">
 				{#snippet children(field)}
@@ -326,15 +367,21 @@
 			</p>
 		{/if}
 		<div class="flex flex-wrap gap-2">
-			<Button variant="filled" type="submit" disabled={saveMutation.isPending}
-				>{saveMutation.isPending
+			<Button variant="filled" type="submit" disabled={isSaving}
+				>{isSaving
 					? m.common_saving()
 					: editedReview
 						? m.common_save_changes()
 						: m.review_form_publish()}</Button
 			>
-			<Button variant="outlined" disabled={saveMutation.isPending} onclick={onCancel}
-				>{m.common_cancel()}</Button
+			<Button
+				variant="outlined"
+				disabled={saveMutation.isPending}
+				onclick={() => {
+					// A closed composer stays on the page, so a save still waiting for uploads stops here.
+					imageUploads.cancelWaiting();
+					onCancel();
+				}}>{m.common_cancel()}</Button
 			>
 		</div>
 	</fieldset>
