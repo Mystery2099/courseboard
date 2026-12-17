@@ -34,6 +34,8 @@ export const REQUEST_ERROR_CODES = [
 	'image-not-found',
 	'image-unavailable',
 	'image-still-uploading',
+	'image-changed',
+	'image-deletion-pending',
 	'image-uploads-disabled',
 	'image-uploads-busy',
 	'image-type-unsupported',

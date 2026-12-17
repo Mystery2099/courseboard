@@ -13,24 +13,33 @@
 		imageId,
 		accessibleLabel,
 		attachedPostTitle,
-		onDeleted
+		onSettled
 	}: {
 		imageId: string;
 		accessibleLabel: string;
 		/** Null when no post or reply holds the image. */
 		attachedPostTitle: string | null;
-		onDeleted: () => void;
+		/**
+		 * Runs once the page has reloaded, with null after a deletion or the refusal's message
+		 * otherwise. The reload can drop this row, so the page shows the outcome.
+		 */
+		onSettled: (failureMessage: string | null) => void;
 	} = $props();
 
 	let isConfirming = $state(false);
 	let cancelButton = $state<HTMLButtonElement | null>(null);
 
 	const deletionMutation = createMutation(() => ({
-		mutationFn: () => ImageAdministrationApiClient.deleteStoredImage(imageId),
-		// Usage and the list come from the server, so the page reloads once the image is gone.
-		onSuccess: async () => {
+		mutationFn: () =>
+			ImageAdministrationApiClient.deleteStoredImage(
+				imageId,
+				attachedPostTitle === null ? 'unattached' : 'attached'
+			),
+		// Usage and the list come from the server. A refusal may follow a partial deletion or a
+		// change elsewhere, so the page reloads either way.
+		onSettled: async (_result, error) => {
 			await invalidateAll();
-			onDeleted();
+			onSettled(error ? describeRequestFailure(error, m.admin_images_delete_failed) : null);
 		}
 	}));
 </script>
@@ -68,8 +77,3 @@
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
-{#if deletionMutation.error}
-	<p class="mt-1 text-sm text-error" role="alert">
-		{describeRequestFailure(deletionMutation.error, m.admin_images_delete_failed)}
-	</p>
-{/if}

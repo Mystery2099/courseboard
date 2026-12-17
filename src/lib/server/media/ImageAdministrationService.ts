@@ -1,6 +1,7 @@
 import { ObjectId } from 'mongodb';
 import {
 	imageIdSchema,
+	type StoredImageDeletionQuery,
 	type StoredImageListQuery,
 	type StoredImageListResponse,
 	type StoredImageResponse
@@ -9,6 +10,10 @@ import { AccessPolicy } from '#lib/server/access/AccessPolicy.ts';
 import { postRepository, type PostRepository } from '#lib/server/content/PostRepository.ts';
 import { replyRepository, type ReplyRepository } from '#lib/server/content/ReplyRepository.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import {
+	contentEventPublisher,
+	type ContentEventPublisher
+} from '#lib/server/realtime/ContentEventPublisher.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
 import { imageRepository, type ImageRepository } from './ImageRepository.ts';
 import { IMAGE_STORAGE_LIMIT_BYTES, imageService, type ImageService } from './ImageService.ts';
@@ -18,6 +23,8 @@ export type StoredImageDeletionResult =
 	| 'deleted'
 	| 'not-found'
 	| 'still-uploading'
+	/** Attached, or no longer attached, since the administrator saw it. */
+	| 'changed'
 	| 'storage-unavailable'
 	/** Claimed and taken out of its post, but the bytes stayed; the hourly sweep retries. */
 	| 'deletion-failed';
@@ -33,7 +40,8 @@ export class ImageAdministrationService {
 		private readonly images: ImageRepository,
 		private readonly imageDeletion: ImageService,
 		private readonly posts: PostRepository,
-		private readonly replies: ReplyRepository
+		private readonly replies: ReplyRepository,
+		private readonly events: ContentEventPublisher
 	) {}
 
 	async listStoredImages(
@@ -62,10 +70,12 @@ export class ImageAdministrationService {
 
 	/**
 	 * Takes the image out of its post or reply and claims it in one transaction, so it stops loading at
-	 * once, then deletes its bytes and record, which frees its quota.
+	 * once, then deletes its bytes and record, which frees its quota. Open threads refresh the post
+	 * or reply it left.
 	 */
 	async deleteStoredImage(
 		imageId: string,
+		{ seenAs }: StoredImageDeletionQuery,
 		actor: ApplicationUser | null
 	): Promise<StoredImageDeletionResult> {
 		AccessPolicy.requireAdministrator(actor);
@@ -74,24 +84,40 @@ export class ImageAdministrationService {
 		if (!this.imageDeletion.isStorageConfigured) return 'storage-unavailable';
 		const imageObjectId = new ObjectId(parsedImageId.data);
 
-		const isClaimed = await mongoClientProvider.runInTransaction(async (session) => {
-			const claimed = await this.images.claimStoredForDeletion(imageObjectId, session);
-			if (!claimed) return false;
-			if (claimed.state === 'attached' && claimed.postId) {
-				await (claimed.replyId
-					? this.replies.removeImage(claimed.replyId, imageObjectId, session)
-					: this.posts.removeImage(claimed.postId, imageObjectId, session));
+		const claimed = await mongoClientProvider.runInTransaction(async (session) => {
+			const image = await this.images.claimStoredForDeletion(
+				imageObjectId,
+				seenAs === 'attached',
+				session
+			);
+			if (image?.state === 'attached' && image.postId) {
+				await (image.replyId
+					? this.replies.removeImage(image.replyId, imageObjectId, session)
+					: this.posts.removeImage(image.postId, imageObjectId, session));
 			}
-			return true;
+			return image;
 		});
-		if (!isClaimed) {
-			return (await this.images.findState(imageObjectId)) === 'uploading'
-				? 'still-uploading'
-				: 'not-found';
+		if (!claimed) {
+			const state = await this.images.findState(imageObjectId);
+			if (state === null) return 'not-found';
+			return state === 'uploading' ? 'still-uploading' : 'changed';
 		}
 
+		if (claimed.postId) await this.announceDetached(claimed.postId, claimed.replyId ?? null);
 		await this.imageDeletion.deleteReleasedImages([{ imageId: imageObjectId }]);
 		return (await this.images.findState(imageObjectId)) === null ? 'deleted' : 'deletion-failed';
+	}
+
+	/** Only a visible post's readers can have it open; a removed one is hidden from them. */
+	private async announceDetached(postId: ObjectId, replyId: ObjectId | null): Promise<void> {
+		const post = await this.posts.findKindAndCourse(postId);
+		if (!post) return;
+		const event = { courseId: post.courseId.toHexString(), postId: postId.toHexString() };
+		if (replyId) {
+			this.events.publishReplyEdited({ ...event, replyId: replyId.toHexString() });
+		} else {
+			this.events.publishPostEdited(event);
+		}
 	}
 
 	private static toResponse(summary: StoredImageSummary): StoredImageResponse {
@@ -123,5 +149,6 @@ export const imageAdministrationService = new ImageAdministrationService(
 	imageRepository,
 	imageService,
 	postRepository,
-	replyRepository
+	replyRepository,
+	contentEventPublisher
 );

@@ -410,6 +410,8 @@
 	"navigation_moderation": "Moderación",
 	"admin_section_images": "Imágenes",
 	"error_image_still_uploading": "Esta imagen todavía se está subiendo. Vuelve a intentarlo en un minuto.",
+	"error_image_changed": "Esta imagen se adjuntó o cambió desde que se cargó la lista. Revisa dónde está ahora y vuelve a intentarlo.",
+	"error_image_deletion_pending": "La imagen se quitó de su publicación, pero su archivo aún no se borró. Su espacio se libera cuando la limpieza lo reintenta, en menos de un día.",
 	"moderation_log_filter_label": "Mostrar",
 	"moderation_log_filter_all": "Todas las acciones",
 	"moderation_log_filter_still_removed": "Aún quitadas",

@@ -410,6 +410,8 @@
 	"navigation_moderation": "Moderation",
 	"admin_section_images": "Images",
 	"error_image_still_uploading": "This image is still uploading. Try again in a minute.",
+	"error_image_changed": "This image was attached or moved since the list loaded. Check where it is now, then try again.",
+	"error_image_deletion_pending": "The image was taken out of its post, but its file wasn’t deleted yet. Its storage is freed when cleanup retries, within a day.",
 	"moderation_log_filter_label": "Show",
 	"moderation_log_filter_all": "All actions",
 	"moderation_log_filter_still_removed": "Still removed",

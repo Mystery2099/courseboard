@@ -247,7 +247,8 @@ it.skipIf(!testMongoDbUri)(
 				imageRepository,
 				images,
 				postRepository,
-				replyRepository
+				replyRepository,
+				contentEventPublisher
 			);
 			const administrator: ApplicationUser = {
 				...createUser('platform_admin'),
@@ -278,14 +279,30 @@ it.skipIf(!testMongoDbUri)(
 			expect(unattached.images.map((image) => image.id)).toEqual([third.image.id]);
 
 			await expect(
-				administration.deleteStoredImage(replyUpload.image.id, reader)
+				administration.deleteStoredImage(replyUpload.image.id, { seenAs: 'attached' }, reader)
 			).rejects.toThrow();
-			expect(await administration.deleteStoredImage(replyUpload.image.id, administrator)).toBe(
-				'deleted'
-			);
-			expect(await administration.deleteStoredImage(replyUpload.image.id, administrator)).toBe(
-				'not-found'
-			);
+			// An image attached since the administrator saw it unattached is left in its reply.
+			expect(
+				await administration.deleteStoredImage(
+					replyUpload.image.id,
+					{ seenAs: 'unattached' },
+					administrator
+				)
+			).toBe('changed');
+			expect(
+				await administration.deleteStoredImage(
+					replyUpload.image.id,
+					{ seenAs: 'attached' },
+					administrator
+				)
+			).toBe('deleted');
+			expect(
+				await administration.deleteStoredImage(
+					replyUpload.image.id,
+					{ seenAs: 'attached' },
+					administrator
+				)
+			).toBe('not-found');
 			expect(
 				await database
 					.collection('replies')
@@ -298,9 +315,13 @@ it.skipIf(!testMongoDbUri)(
 			await database
 				.collection('images')
 				.updateOne(thirdImageFilter, { $set: { state: 'uploading' } });
-			expect(await administration.deleteStoredImage(third.image.id, administrator)).toBe(
-				'still-uploading'
-			);
+			expect(
+				await administration.deleteStoredImage(
+					third.image.id,
+					{ seenAs: 'unattached' },
+					administrator
+				)
+			).toBe('still-uploading');
 			await database
 				.collection('images')
 				.updateOne(thirdImageFilter, { $set: { state: 'pending' } });

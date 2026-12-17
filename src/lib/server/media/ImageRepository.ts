@@ -269,16 +269,18 @@ export class ImageRepository {
 	}
 
 	/**
-	 * Claims a stored image for an administrator's deletion, attached or not, inside the transaction
-	 * that takes it out of its post or reply. Returns the image as it was, or null when it doesn't
-	 * exist or is still uploading, since its bytes could land after the record is gone.
+	 * Claims a stored image for an administrator's deletion inside the transaction that takes it out
+	 * of its post or reply, only while it is still attached or unattached as the administrator saw
+	 * it. Returns the image as it was, or null otherwise. One still uploading is never claimed, since
+	 * its bytes could land after the record is gone.
 	 */
 	async claimStoredForDeletion(
 		imageId: ObjectId,
+		isAttached: boolean,
 		session: ClientSession
 	): Promise<Pick<ImageDocument, 'state' | 'postId' | 'replyId'> | null> {
 		return this.images().findOneAndUpdate(
-			{ _id: imageId, state: { $in: ['pending', 'attached', 'deleting'] } },
+			{ _id: imageId, state: { $in: isAttached ? ['attached'] : ['pending', 'deleting'] } },
 			{ $set: { state: 'deleting' } },
 			{
 				projection: { _id: 0, state: 1, postId: 1, replyId: 1 },

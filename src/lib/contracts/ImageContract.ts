@@ -67,6 +67,15 @@ export const storedImageListQuerySchema = z.object({
 });
 export type StoredImageListQuery = z.output<typeof storedImageListQuerySchema>;
 
+/**
+ * Where the administrator saw the image when confirming. A deletion is refused when that changed,
+ * such as an upload published while the confirmation was open.
+ */
+export const storedImageDeletionQuerySchema = z.object({
+	seenAs: z.enum(['attached', 'unattached'])
+});
+export type StoredImageDeletionQuery = z.output<typeof storedImageDeletionQuerySchema>;
+
 /** One stored image as administrators see it; never its bytes. */
 export interface StoredImageResponse {
 	id: string;
@@ -111,7 +120,10 @@ export const imageEndpoints = {
 		.returning<StoredImageListResponse>(),
 	/**
 	 * Deletes a stored image and frees its quota, taking it out of its post or reply. Refused while
-	 * the image is still uploading. Administrators only.
+	 * the image is still uploading, or when it was attached or published since `seenAs`.
+	 * Administrators only.
 	 */
-	deleteStoredImage: ApiEndpoint.delete('/api/admin/images/[imageId]')
+	deleteStoredImage: ApiEndpoint.delete('/api/admin/images/[imageId]').withQuery(
+		storedImageDeletionQuerySchema
+	)
 };

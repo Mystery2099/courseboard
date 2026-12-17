@@ -4,6 +4,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { tick } from 'svelte';
 	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
 	import { describeErrorCode } from '#lib/client/ErrorPresentation.ts';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
@@ -37,7 +38,17 @@
 		form: { restoreError?: ErrorCode; restoredPostId?: string } | null;
 	} = $props();
 
-	const restoreSubmission = new FormActionSubmission({ updateOptions: { reset: true } });
+	let restoredStatus = $state<HTMLParagraphElement | null>(null);
+
+	// A restored post's row can leave the list, taking the focused button with it.
+	const restoreSubmission = new FormActionSubmission({
+		updateOptions: { reset: true },
+		afterResult: async (result) => {
+			if (result.type !== 'success') return;
+			await tick();
+			restoredStatus?.focus();
+		}
+	});
 
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), {
 		dateStyle: 'medium',
@@ -100,7 +111,9 @@
 	<p class="mt-4 text-sm text-error" role="alert">{describeErrorCode(form.restoreError)}</p>
 {/if}
 {#if restoreSubmission.canShowResult && form?.restoredPostId}
-	<p class="mt-4 text-sm" role="status">{m.admin_moderation_log_restored()}</p>
+	<p bind:this={restoredStatus} tabindex="-1" class="mt-4 text-sm" role="status">
+		{m.admin_moderation_log_restored()}
+	</p>
 {/if}
 
 <div class="mt-4 overflow-x-auto rounded-card border bg-surface">

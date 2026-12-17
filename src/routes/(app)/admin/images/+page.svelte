@@ -4,6 +4,7 @@
 	import StoredImageDeletion from '#lib/components/admin/StoredImageDeletion.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolve } from '$app/paths';
+	import { tick } from 'svelte';
 	import { THREAD_ROUTE_IDS } from '#lib/client/navigation/CourseChannel.ts';
 	import { ByteSizeFormatter } from '#lib/client/media/ByteSizeFormatter.ts';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -33,7 +34,15 @@
 		deleting: m.admin_images_state_deleting
 	} as const satisfies Record<Exclude<StoredImageState, 'attached'>, () => string>;
 
-	let hasDeletedImage = $state(false);
+	let deletionOutcome = $state<{ failureMessage: string | null } | null>(null);
+	let deletionOutcomeMessage = $state<HTMLParagraphElement | null>(null);
+
+	/** The reload can drop the row and its focused button, so focus moves to the outcome. */
+	async function announceDeletionOutcome(failureMessage: string | null): Promise<void> {
+		deletionOutcome = { failureMessage };
+		await tick();
+		deletionOutcomeMessage?.focus();
+	}
 
 	const usedFraction = $derived(Math.min(data.usedBytes / data.limitBytes, 1));
 	const usageText = $derived(
@@ -99,8 +108,14 @@
 	]}
 />
 
-{#if hasDeletedImage}
-	<p class="mt-4 text-sm" role="status">{m.admin_images_deleted()}</p>
+{#if deletionOutcome?.failureMessage}
+	<p bind:this={deletionOutcomeMessage} tabindex="-1" class="mt-4 text-sm text-error" role="alert">
+		{deletionOutcome.failureMessage}
+	</p>
+{:else if deletionOutcome}
+	<p bind:this={deletionOutcomeMessage} tabindex="-1" class="mt-4 text-sm" role="status">
+		{m.admin_images_deleted()}
+	</p>
 {/if}
 
 <div class="mt-4 overflow-x-auto rounded-card border bg-surface">
@@ -160,7 +175,7 @@
 								imageId={image.id}
 								accessibleLabel={m.admin_images_delete_label({ size, date: uploadedAt })}
 								attachedPostTitle={image.attachedTo ? postTitle(image.attachedTo) : null}
-								onDeleted={() => (hasDeletedImage = true)}
+								onSettled={announceDeletionOutcome}
 							/>
 						{/if}
 					</td>
