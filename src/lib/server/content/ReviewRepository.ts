@@ -1,9 +1,10 @@
-import type { Collection, Filter, ObjectId } from 'mongodb';
+import type { ClientSession, Collection, Filter, ObjectId } from 'mongodb';
 import { REVIEW_WORKLOADS } from '#lib/contracts/PostContract.ts';
 import type {
-	ReviewStatisticsResponse,
-	UpdateReviewRequest
+	ParsedUpdateReviewRequest,
+	ReviewStatisticsResponse
 } from '#lib/contracts/ReviewContract.ts';
+import type { AttachedImage } from '#lib/server/media/AttachedImage.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
 import { TimestampIdCursor } from '#lib/server/persistence/TimestampIdCursor.ts';
@@ -149,13 +150,27 @@ export class ReviewRepository {
 		return statistics ?? { reviewCount: 0, averageWorkload: null, wouldTakeAgainPercentage: null };
 	}
 
+	/** The author's own published review, read inside an edit's transaction. */
+	async findEditable(
+		postId: ObjectId,
+		authorId: ObjectId,
+		session: ClientSession
+	): Promise<Pick<PostDocument, 'images'> | null> {
+		return this.collection().findOne(
+			{ _id: postId, authorId, kind: 'review', state: 'published' },
+			{ projection: { _id: 0, images: 1 }, session }
+		);
+	}
+
 	/** Dotted updates preserve the original participation snapshot and never advance activity. */
 	async updateOwned(
 		postId: ObjectId,
 		authorId: ObjectId,
-		changes: UpdateReviewRequest,
-		editedAt: Date
+		changes: Omit<ParsedUpdateReviewRequest, 'images'> & { images: AttachedImage[] },
+		editedAt: Date,
+		session: ClientSession
 	): Promise<boolean> {
+		const { images } = changes;
 		const result = await this.collection().updateOne(
 			{ _id: postId, authorId, kind: 'review', state: 'published' },
 			{
@@ -164,9 +179,12 @@ export class ReviewRepository {
 					bodyMarkdown: changes.bodyMarkdown,
 					'reviewData.workload': changes.workload,
 					'reviewData.wouldTakeAgain': changes.wouldTakeAgain,
-					editedAt
-				}
-			}
+					editedAt,
+					...(images.length > 0 && { images })
+				},
+				...(images.length === 0 && { $unset: { images: '' } })
+			},
+			{ session }
 		);
 		return result.matchedCount === 1;
 	}

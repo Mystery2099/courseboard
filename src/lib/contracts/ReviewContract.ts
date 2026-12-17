@@ -15,8 +15,12 @@ export interface ReviewData {
 	wouldTakeAgain: boolean;
 }
 
+/**
+ * The whole edited review. `images` works as in `updatePostSchema`: images left out are deleted. The
+ * participation snapshot can't be edited.
+ */
 export const updateReviewSchema = createPostSchema
-	.pick({ title: true, bodyMarkdown: true })
+	.pick({ title: true, bodyMarkdown: true, images: true })
 	.extend({
 		workload: z.number().int().min(1).max(5),
 		wouldTakeAgain: z.boolean()
@@ -30,8 +34,10 @@ export const createReviewSchema = updateReviewSchema.extend({
 	disclosureAcknowledged: z.literal(true)
 });
 
-export type CreateReviewRequest = z.infer<typeof createReviewSchema>;
-export type UpdateReviewRequest = z.infer<typeof updateReviewSchema>;
+export type CreateReviewRequest = z.input<typeof createReviewSchema>;
+export type ParsedCreateReviewRequest = z.output<typeof createReviewSchema>;
+export type UpdateReviewRequest = z.input<typeof updateReviewSchema>;
+export type ParsedUpdateReviewRequest = z.output<typeof updateReviewSchema>;
 
 export interface ReviewAttemptResponse {
 	id: string;
@@ -65,7 +71,8 @@ export type ReviewCreationResult =
 	| { kind: 'created'; post: PostDetailResponse }
 	| { kind: 'course-not-found' }
 	| { kind: 'history-required' }
-	| { kind: 'review-exists' };
+	| { kind: 'review-exists' }
+	| { kind: 'image-unavailable' };
 
 export const reviewEndpoints = {
 	getCourseContext: ApiEndpoint.get(

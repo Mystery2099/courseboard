@@ -108,26 +108,47 @@ it('expands the composer, requires disclosure, retains a failed review, and refr
 		title: review.title,
 		bodyMarkdown: review.bodyMarkdown,
 		workload: 4,
-		wouldTakeAgain: false
+		wouldTakeAgain: false,
+		images: []
 	});
 });
 
 it('edits feedback and ratings without offering changes to the participation snapshot', async () => {
 	await page.viewport(728, 900);
 	const updateReview = vi.spyOn(ReviewApiClient, 'updateReview').mockResolvedValue(review);
-	const screen = await render(ReviewFormTestHarness, { editedReview: review, onSaved: vi.fn() });
+	const attachedImages = [
+		{ id: '000000000000000000000006', altText: 'Syllabus page', width: 40, height: 20 },
+		{ id: '000000000000000000000007', altText: 'Grading rubric', width: 40, height: 20 }
+	];
+	const screen = await render(ReviewFormTestHarness, {
+		editedReview: { ...review, images: attachedImages },
+		onSaved: vi.fn()
+	});
 	await expect.element(screen.getByText(/term stay fixed/)).toBeVisible();
 	expect(screen.getByRole('combobox', { name: 'Reviewing this attempt' }).elements()).toHaveLength(
 		0
 	);
+	await expect
+		.element(screen.getByRole('textbox', { name: 'Description of image 2' }))
+		.toHaveValue('Grading rubric');
 	await screen.getByRole('textbox', { name: 'Your review' }).fill('Updated feedback.');
+	// The kept image's description changes, and the removed one is left out.
+	await screen.getByRole('button', { name: 'Remove image 1' }).click();
+	await screen.getByRole('textbox', { name: 'Description of image 1' }).fill('');
+	await screen.getByRole('button', { name: 'Save changes' }).click();
+	await expect
+		.element(screen.getByRole('textbox', { name: 'Description of image 1' }))
+		.toHaveFocus();
+	expect(updateReview).not.toHaveBeenCalled();
+	await screen.getByRole('textbox', { name: 'Description of image 1' }).fill('Rubric');
 	await screen.getByRole('button', { name: 'Save changes' }).click();
 	await expect.poll(() => updateReview.mock.calls.length).toBe(1);
 	expect(updateReview).toHaveBeenCalledWith(review.id, {
 		title: review.title,
 		bodyMarkdown: 'Updated feedback.',
 		workload: 4,
-		wouldTakeAgain: false
+		wouldTakeAgain: false,
+		images: [{ imageId: '000000000000000000000007', altText: 'Rubric' }]
 	});
 });
 

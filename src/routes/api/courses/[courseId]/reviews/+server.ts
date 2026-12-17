@@ -33,6 +33,8 @@ export const { POST } = ApiRoute.serve(
 					result.kind,
 					'You already have a review for this course. Edit it instead.'
 				);
+			case 'image-unavailable':
+				return apiError(409, 'image-unavailable', 'An attached image is no longer available.');
 		}
 	}
 );

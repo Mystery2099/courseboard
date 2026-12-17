@@ -67,7 +67,7 @@ Free hosting makes abuse a practical problem, not just a security one: a flood o
 | --- | --- | --- |
 | JSON request or form body | 512 KB | Enforced server-side |
 | Markdown text lengths | Title 150 chars, post body 10,000 chars, reply body 5,000 chars | Validated by contract schemas (`PostContract.ts`) |
-| Uploaded image input | 8 MB, 24 megapixels | Checked before decoding; up to two images per question, discussion, or reply (reviews take none) |
+| Uploaded image input | 8 MB, 24 megapixels | Checked before decoding; up to two images per question, discussion, review, or reply |
 | Stored WebP image | 2 MB max, 2048 px max edge | Re-encoded by Sharp with metadata stripped; 9.5 GB app-wide quota |
 | Upload concurrency and timeouts | At most four in progress across the server; 60 s body timeout; 30 s R2 timeout | Decoded one at a time so large images can't exhaust memory; abandoned uploads swept hourly and after each upload once a day old |
 | Socket.IO message | 8 KB | Oversized messages close the connection |

@@ -4,7 +4,7 @@ import type { ValidationErrorCode } from './ErrorContract.ts';
 import type { PostKind } from './PostContract.ts';
 import { ApiEndpoint } from './ApiEndpoint.ts';
 
-/** Questions, discussions, and replies each take up to this many images; reviews take none. */
+/** Questions, discussions, reviews, and replies each take up to this many images. */
 export const IMAGE_ATTACHMENT_LIMIT = 2;
 /** The largest file the browser may send. The server re-encodes it to something much smaller. */
 export const IMAGE_UPLOAD_MAX_BYTES = 8 * 1024 * 1024;
