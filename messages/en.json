@@ -450,6 +450,7 @@
 	"admin_images_delete_failed": "The image couldn’t be deleted.",
 	"admin_images_empty": "No images are stored.",
 	"admin_images_unattached_empty": "No unattached images.",
+	"common_actions": "Actions",
 	"list_page_empty": "Nothing is left on this page. Go back to the newest entries.",
 	"admin_images_pages": "Image list pages",
 	"admin_images_newest": "Newest images",

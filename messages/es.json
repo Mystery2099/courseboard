@@ -450,6 +450,7 @@
 	"admin_images_delete_failed": "No se pudo borrar la imagen.",
 	"admin_images_empty": "No hay imágenes guardadas.",
 	"admin_images_unattached_empty": "No hay imágenes sin adjuntar.",
+	"common_actions": "Acciones",
 	"list_page_empty": "Ya no queda nada en esta página. Vuelve a las entradas más recientes.",
 	"admin_images_pages": "Páginas de la lista de imágenes",
 	"admin_images_newest": "Imágenes más recientes",

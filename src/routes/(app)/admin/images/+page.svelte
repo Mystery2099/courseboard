@@ -134,7 +134,7 @@
 				<th scope="col" class="px-4">{m.admin_images_size()}</th>
 				<th scope="col" class="px-4">{m.admin_images_uploader()}</th>
 				<th scope="col" class="px-4">{m.admin_images_location()}</th>
-				<th scope="col" class="px-4"></th>
+				<th scope="col" class="px-4"><span class="sr-only">{m.common_actions()}</span></th>
 			</tr>
 		</thead>
 		<tbody>

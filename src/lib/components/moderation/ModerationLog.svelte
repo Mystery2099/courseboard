@@ -135,7 +135,7 @@
 				<th scope="col" class="px-4">{m.admin_moderation_log_target()}</th>
 				<th scope="col" class="px-4">{m.admin_moderation_log_reason()}</th>
 				<th scope="col" class="px-4">{m.admin_moderation_log_by()}</th>
-				<th scope="col" class="px-4"></th>
+				<th scope="col" class="px-4"><span class="sr-only">{m.common_actions()}</span></th>
 			</tr>
 		</thead>
 		<tbody>
