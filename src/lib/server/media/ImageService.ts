@@ -195,7 +195,7 @@ export class ImageService {
 	 * Deletes released images once the deletion or edit that released them has committed. A failure leaves them claimed,
 	 * and the hourly sweep deletes them once they are a day old.
 	 */
-	async deleteReleasedImages(images: readonly AttachedImage[]): Promise<void> {
+	async deleteReleasedImages(images: readonly Pick<AttachedImage, 'imageId'>[]): Promise<void> {
 		const objectStore = this.objectStore;
 		if (!objectStore || images.length === 0) return;
 		const released = await this.images.findDeleting(images.map((image) => image.imageId));
@@ -204,6 +204,11 @@ export class ImageService {
 				console.error(`Couldn't delete image ${image._id.toHexString()}:`, cause)
 			);
 		}
+	}
+
+	/** False when image storage isn't configured, so stored images can't be deleted either. */
+	get isStorageConfigured(): boolean {
+		return this.objectStore !== null;
 	}
 
 	/** Claims a deleted account's unpublished uploads, inside the account deletion's transaction. */

@@ -1,4 +1,4 @@
-import type { ObjectId } from 'mongodb';
+import type { Document, ObjectId } from 'mongodb';
 import type { AttachedImageResponse } from '#lib/contracts/ImageContract.ts';
 
 /**
@@ -21,6 +21,26 @@ export class AttachedImageMapper {
 			height: image.height
 		}));
 	}
+}
+
+/**
+ * An update pipeline that takes one image out of a post's or reply's `images`, dropping the field
+ * once it's empty, as on content saved without images.
+ */
+export function withoutAttachedImage(imageId: ObjectId): Document[] {
+	return [
+		{
+			$set: {
+				images: {
+					$filter: {
+						input: { $ifNull: ['$images', []] },
+						cond: { $ne: ['$$this.imageId', imageId] }
+					}
+				}
+			}
+		},
+		{ $set: { images: { $cond: [{ $eq: [{ $size: '$images' }, 0] }, '$$REMOVE', '$images'] } } }
+	];
 }
 
 /** Thrown inside a transaction to abort it when an image can't be claimed. */

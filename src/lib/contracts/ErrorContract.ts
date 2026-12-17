@@ -33,6 +33,7 @@ export const REQUEST_ERROR_CODES = [
 	'moderator-assignment-not-found',
 	'image-not-found',
 	'image-unavailable',
+	'image-still-uploading',
 	'image-uploads-disabled',
 	'image-uploads-busy',
 	'image-type-unsupported',

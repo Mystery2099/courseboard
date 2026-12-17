@@ -1,6 +1,7 @@
 import type { ClientSession, Collection, Filter, ObjectId } from 'mongodb';
 import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
+import { withoutAttachedImage } from '#lib/server/media/AttachedImage.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { ContentAuthorLookup } from './ContentAuthorLookup.ts';
 import {
@@ -350,6 +351,11 @@ export class PostRepository {
 			{ $set: { lockedAt } },
 			{ projection: { _id: 0, lockedAt: 1 }, returnDocument: 'before', session }
 		);
+	}
+
+	/** Takes an image an administrator deleted out of the post, in any state. */
+	async removeImage(postId: ObjectId, imageId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().updateOne({ _id: postId }, withoutAttachedImage(imageId), { session });
 	}
 }
 

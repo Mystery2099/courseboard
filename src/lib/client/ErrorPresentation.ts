@@ -37,6 +37,7 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'moderator-assignment-not-found': m.error_moderator_assignment_not_found,
 	'image-not-found': m.error_image_not_found,
 	'image-unavailable': m.error_image_unavailable,
+	'image-still-uploading': m.error_image_still_uploading,
 	'image-uploads-disabled': m.error_image_uploads_disabled,
 	'image-uploads-busy': m.error_image_uploads_busy,
 	'image-type-unsupported': m.error_image_type_unsupported,

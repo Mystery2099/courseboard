@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MULTILINE_TEXT_PATTERN, objectIdSchema } from './ApiContract.ts';
 import type { ValidationErrorCode } from './ErrorContract.ts';
+import type { PostKind } from './PostContract.ts';
 import { ApiEndpoint } from './ApiEndpoint.ts';
 
 /** Questions, discussions, and replies each take up to this many images; reviews take none. */
@@ -49,9 +50,68 @@ export interface AttachedImageResponse {
 	height: number;
 }
 
+/**
+ * `uploading`: the bytes may not have reached storage yet. `pending`: stored and waiting for its post
+ * or reply. `attached`: part of a post or reply. `deleting`: claimed for deletion.
+ */
+export type StoredImageState = 'uploading' | 'pending' | 'attached' | 'deleting';
+
+/** `unattached` lists only images that no post or reply holds. */
+export const STORED_IMAGE_FILTERS = ['all', 'unattached'] as const;
+export type StoredImageFilter = (typeof STORED_IMAGE_FILTERS)[number];
+
+export const storedImageListQuerySchema = z.object({
+	filter: z.enum(STORED_IMAGE_FILTERS).default('all'),
+	/** The `nextCursor` of the previous page: the last image's id. */
+	after: imageIdSchema.optional()
+});
+export type StoredImageListQuery = z.output<typeof storedImageListQuerySchema>;
+
+/** One stored image as administrators see it; never its bytes. */
+export interface StoredImageResponse {
+	id: string;
+	state: StoredImageState;
+	byteSize: number;
+	width: number;
+	height: number;
+	/** Null when the account was deleted. */
+	uploader: { username: string; displayName: string } | null;
+	/** Null unless attached. A deleted post's title is empty. */
+	attachedTo: {
+		courseId: string;
+		courseCode: string;
+		postId: string;
+		postKind: PostKind;
+		postTitle: string;
+		postState: 'published' | 'removed' | 'deleted';
+		/** Null when the image belongs to the post itself. */
+		replyId: string | null;
+	} | null;
+	createdAt: string;
+}
+
+export interface StoredImageListResponse {
+	/** Bytes counted toward the app-wide quota, including images still uploading. */
+	usedBytes: number;
+	limitBytes: number;
+	/** Newest first. */
+	images: StoredImageResponse[];
+	/** Pass as `after` to load the next page; null on the last page. */
+	nextCursor: string | null;
+}
+
 export const imageEndpoints = {
 	/** One image, sent as the raw request body, for a post or reply not yet published. */
 	uploadImage: ApiEndpoint.post('/api/images').withFileBody().creating<ImageUploadResponse>(),
 	/** The image's WebP bytes. Access is checked on every request; browsers may keep a copy but must revalidate it. */
-	getImage: ApiEndpoint.get('/api/images/[imageId]').returningFile()
+	getImage: ApiEndpoint.get('/api/images/[imageId]').returningFile(),
+	/** Storage usage and one page of stored images. Administrators only. */
+	listStoredImages: ApiEndpoint.get('/api/admin/images')
+		.withQuery(storedImageListQuerySchema)
+		.returning<StoredImageListResponse>(),
+	/**
+	 * Deletes a stored image and frees its quota, taking it out of its post or reply. Refused while
+	 * the image is still uploading. Administrators only.
+	 */
+	deleteStoredImage: ApiEndpoint.delete('/api/admin/images/[imageId]')
 };

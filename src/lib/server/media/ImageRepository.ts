@@ -1,21 +1,89 @@
-import type { ClientSession, Collection, ObjectId } from 'mongodb';
+import type { ClientSession, Collection, Document, ObjectId } from 'mongodb';
+import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import {
 	POSTS_COLLECTION_NAME,
 	READABLE_POST_FILTER,
 	VISIBLE_POST_FILTER
 } from '#lib/server/content/Post.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
+import { USERS_COLLECTION_NAME } from '#lib/server/users/ApplicationUser.ts';
 import {
 	IMAGES_COLLECTION_NAME,
 	IMAGE_STORAGE_USAGE_COLLECTION_NAME,
 	IMAGE_STORAGE_USAGE_ID,
 	type ImageDocument,
 	type ImagePlacement,
-	type ImageStorageUsageDocument
+	type ImageStorageUsageDocument,
+	type StoredImageSummary
 } from './StoredImage.ts';
+
+export interface StoredImagePageRequest {
+	isUnattachedOnly: boolean;
+	/** The last image of the previous page. */
+	afterId: ObjectId | null;
+	limit: number;
+}
 
 /** Image records and the counter of bytes they hold in R2. */
 export class ImageRepository {
+	/** Joins public names, and an attached image's post title, kind, state, and course code. */
+	private static readonly SUMMARY_STAGES: readonly Document[] = [
+		{
+			$lookup: {
+				from: USERS_COLLECTION_NAME,
+				localField: 'uploaderId',
+				foreignField: '_id',
+				as: 'uploader',
+				pipeline: [
+					{ $match: { username: { $type: 'string' } } },
+					{ $project: { _id: 0, username: 1, displayName: 1 } }
+				]
+			}
+		},
+		{
+			$lookup: {
+				from: POSTS_COLLECTION_NAME,
+				localField: 'postId',
+				foreignField: '_id',
+				as: 'post',
+				pipeline: [
+					{
+						$lookup: {
+							from: COURSES_COLLECTION_NAME,
+							localField: 'courseId',
+							foreignField: '_id',
+							as: 'course',
+							pipeline: [{ $project: { code: 1 } }]
+						}
+					},
+					{
+						$project: {
+							kind: 1,
+							title: 1,
+							state: 1,
+							courseId: 1,
+							courseCode: { $first: '$course.code' }
+						}
+					}
+				]
+			}
+		},
+		{
+			$project: {
+				state: 1,
+				byteSize: 1,
+				width: 1,
+				height: 1,
+				replyId: 1,
+				createdAt: 1,
+				uploader: { $ifNull: [{ $first: '$uploader' }, null] },
+				post: {
+					$cond: [{ $eq: ['$state', 'attached'] }, { $ifNull: [{ $first: '$post' }, null] }, null]
+				}
+			}
+		}
+	];
+
 	private images(): Collection<ImageDocument> {
 		return mongoClientProvider.getDatabase().collection<ImageDocument>(IMAGES_COLLECTION_NAME);
 	}
@@ -172,6 +240,57 @@ export class ImageRepository {
 			])
 			.toArray();
 		return row?.objectKey ?? null;
+	}
+
+	async findUsedBytes(): Promise<number> {
+		const usage = await this.usage().findOne({ _id: IMAGE_STORAGE_USAGE_ID });
+		return usage?.usedBytes ?? 0;
+	}
+
+	/** Newest first, with the uploader's public names and an attached image's post and course. */
+	async findStoredPage({
+		isUnattachedOnly,
+		afterId,
+		limit
+	}: StoredImagePageRequest): Promise<StoredImageSummary[]> {
+		return this.images()
+			.aggregate<StoredImageSummary>([
+				{
+					$match: {
+						...(isUnattachedOnly && { state: { $ne: 'attached' } }),
+						...(afterId && { _id: { $lt: afterId } })
+					}
+				},
+				{ $sort: { _id: -1 } },
+				{ $limit: limit },
+				...ImageRepository.SUMMARY_STAGES
+			])
+			.toArray();
+	}
+
+	/**
+	 * Claims a stored image for an administrator's deletion, attached or not, inside the transaction
+	 * that takes it out of its post or reply. Returns the image as it was, or null when it doesn't
+	 * exist or is still uploading, since its bytes could land after the record is gone.
+	 */
+	async claimStoredForDeletion(
+		imageId: ObjectId,
+		session: ClientSession
+	): Promise<Pick<ImageDocument, 'state' | 'postId' | 'replyId'> | null> {
+		return this.images().findOneAndUpdate(
+			{ _id: imageId, state: { $in: ['pending', 'attached', 'deleting'] } },
+			{ $set: { state: 'deleting' } },
+			{
+				projection: { _id: 0, state: 1, postId: 1, replyId: 1 },
+				returnDocument: 'before',
+				session
+			}
+		);
+	}
+
+	async findState(imageId: ObjectId): Promise<ImageDocument['state'] | null> {
+		const image = await this.images().findOne({ _id: imageId }, { projection: { state: 1 } });
+		return image?.state ?? null;
 	}
 
 	/** Images that never reached a post, oldest first. */
