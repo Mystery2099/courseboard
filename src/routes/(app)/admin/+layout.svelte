@@ -28,6 +28,11 @@
 			href: resolve('/(app)/admin/moderation-log')
 		},
 		{
+			label: m.admin_section_images,
+			routeId: '/(app)/admin/images',
+			href: resolve('/(app)/admin/images')
+		},
+		{
 			label: m.admin_section_word_filter,
 			routeId: '/(app)/admin/word-filter',
 			href: resolve('/(app)/admin/word-filter')

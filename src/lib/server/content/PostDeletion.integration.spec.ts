@@ -314,7 +314,8 @@ it.skipIf(!testMongoDbUri)(
 			});
 			await expect(insertReview(database, course, reader)).rejects.toMatchObject({ code: 11000 });
 
-			const [removal] = (await moderationLogService.listActions(administrator)).actions;
+			const [removal] = (await moderationLogService.listActions({ filter: 'all' }, administrator))
+				.actions;
 			expect(removal).toMatchObject({
 				kind: 'post-removed',
 				reason: 'spam',

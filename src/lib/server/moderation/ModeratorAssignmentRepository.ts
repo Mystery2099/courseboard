@@ -94,6 +94,15 @@ export class ModeratorAssignmentRepository {
 		return (await this.collection().countDocuments({ courseId, userId }, { limit: 1 })) === 1;
 	}
 
+	async findCourseIdsOf(userId: ObjectId): Promise<ObjectId[]> {
+		return this.collection().distinct('courseId', { userId });
+	}
+
+	/** Whether the user moderates any course, for showing their log in the navigation. */
+	async hasAnyAssignment(userId: ObjectId): Promise<boolean> {
+		return (await this.collection().countDocuments({ userId }, { limit: 1 })) === 1;
+	}
+
 	/** Newest first. */
 	async findSummaries(limit: number): Promise<ModeratorAssignmentSummary[]> {
 		return this.collection()

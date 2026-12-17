@@ -1,4 +1,5 @@
 import type { ObjectId } from 'mongodb';
+import type { PostDocument } from '#lib/server/content/Post.ts';
 
 export const IMAGES_COLLECTION_NAME = 'images';
 export const IMAGE_STORAGE_USAGE_COLLECTION_NAME = 'imageStorageUsage';
@@ -44,4 +45,20 @@ export interface ImagePlacement {
 export interface ImageStorageUsageDocument {
 	_id: typeof IMAGE_STORAGE_USAGE_ID;
 	usedBytes: number;
+}
+
+/** An image joined with its uploader's public names and, when attached, its post and course. */
+export interface StoredImageSummary extends Pick<
+	ImageDocument,
+	'_id' | 'state' | 'byteSize' | 'width' | 'height' | 'replyId' | 'createdAt'
+> {
+	/** Null when the account was deleted. */
+	uploader: { username: string; displayName: string } | null;
+	/** Null unless attached. `altText` is how its post or reply describes it. */
+	post:
+		| (Pick<PostDocument, '_id' | 'courseId' | 'kind' | 'title' | 'state'> & {
+				courseCode: string;
+				altText: string;
+		  })
+		| null;
 }

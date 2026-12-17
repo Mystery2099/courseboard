@@ -1,6 +1,7 @@
 import type { ClientSession, Collection, Filter, ObjectId } from 'mongodb';
 import { COURSES_COLLECTION_NAME } from '#lib/server/catalog/Course.ts';
 import { MongoErrorClassifier } from '#lib/server/persistence/MongoErrorClassifier.ts';
+import { withoutAttachedImage } from '#lib/server/media/AttachedImage.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { ContentAuthorLookup } from './ContentAuthorLookup.ts';
 import {
@@ -172,6 +173,14 @@ export class PostRepository {
 		);
 	}
 
+	/** The course of a visible post or a deleted one's placeholder, whose replies stay readable. */
+	async findReadableCourse(postId: ObjectId): Promise<Pick<PostDocument, 'courseId'> | null> {
+		return this.collection().findOne(
+			{ _id: postId, ...READABLE_POST_FILTER },
+			{ projection: { _id: 0, courseId: 1 } }
+		);
+	}
+
 	/** True for a visible post and for the placeholder of a deleted one. */
 	async isReadable(postId: ObjectId, session?: ClientSession): Promise<boolean> {
 		return this.matchesOne({ _id: postId, ...READABLE_POST_FILTER }, session);
@@ -248,9 +257,9 @@ export class PostRepository {
 	}
 
 	/** Publishes a removed post again. Returns false when no removed post matched. */
-	async markRestored(postId: ObjectId, session: ClientSession): Promise<boolean> {
+	async markRestored(postId: ObjectId, session: ClientSession, removedAt?: Date): Promise<boolean> {
 		const result = await this.collection().updateOne(
-			{ _id: postId, state: 'removed' },
+			{ _id: postId, state: 'removed', ...(removedAt && { removedAt }) },
 			{ $set: { state: 'published' }, $unset: { removedAt: '', removedById: '' } },
 			{ session }
 		);
@@ -350,6 +359,11 @@ export class PostRepository {
 			{ $set: { lockedAt } },
 			{ projection: { _id: 0, lockedAt: 1 }, returnDocument: 'before', session }
 		);
+	}
+
+	/** Takes an image an administrator deleted out of the post, in any state. */
+	async removeImage(postId: ObjectId, imageId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().updateOne({ _id: postId }, withoutAttachedImage(imageId), { session });
 	}
 }
 

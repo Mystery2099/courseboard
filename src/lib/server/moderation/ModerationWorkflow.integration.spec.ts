@@ -92,8 +92,8 @@ it.skipIf(!testMongoDbUri)(
 			expect(await accountSuspensionService.setSuspended('sam_r', true, administrator)).toBe(true);
 			expect(await accountSuspensionService.setSuspended('sam_r', true, administrator)).toBe(true);
 
-			const log = await moderationLogService.listActions(administrator);
-			expect(log.hasMoreActions).toBe(false);
+			const log = await moderationLogService.listActions({ filter: 'all' }, administrator);
+			expect(log.nextCursor).toBeNull();
 			expect(log.actions.map((action) => action.kind)).toEqual([
 				'member-suspended',
 				'post-restored',
@@ -112,7 +112,160 @@ it.skipIf(!testMongoDbUri)(
 				course: null,
 				post: null
 			});
-			await expect(moderationLogService.listActions(member)).rejects.toThrow();
+			await expect(moderationLogService.listActions({ filter: 'all' }, member)).rejects.toThrow();
+		} finally {
+			await database.dropDatabase();
+			await client.close();
+			vi.restoreAllMocks();
+		}
+	},
+	30_000
+);
+
+it.skipIf(!testMongoDbUri)(
+	"pages the log, lists posts still removed, and limits a course moderator's log to their courses",
+	async () => {
+		if (!testMongoDbUri || !/^mongodb:\/\/127\.0\.0\.1:\d+\//.test(testMongoDbUri)) {
+			throw new Error('TEST_MONGODB_URI must point to a local 127.0.0.1 port.');
+		}
+		const client = new MongoClient(testMongoDbUri);
+		const database = client.db(`moderation_log_verification_${new ObjectId().toHexString()}`);
+		vi.spyOn(mongoClientProvider, 'getDatabase').mockReturnValue(database);
+		vi.spyOn(mongoClientProvider, 'startSession').mockImplementation(() => client.startSession());
+		try {
+			await client.connect();
+			await DatabaseIndexInitializer.ensureIndexes();
+			const administrator = createUser('platform_admin', 'administrator');
+			const moderator = createUser('course_mod', 'member');
+			const member = createUser('sam_r', 'member');
+			const moderatedCourseId = new ObjectId();
+			const otherCourseId = new ObjectId();
+			await database.collection('courses').insertMany([
+				{ _id: moderatedCourseId, code: 'CISY 8503', institutionId: new ObjectId() },
+				{ _id: otherCourseId, code: 'MATH 1013', institutionId: new ObjectId() }
+			]);
+			await database.collection('users').insertMany(
+				[administrator, moderator, member].map((user) => ({
+					_id: new ObjectId(user.id),
+					clerkUserId: user.clerkUserId,
+					role: user.role,
+					status: 'active',
+					username: user.profile?.username,
+					displayName: user.profile?.displayName
+				}))
+			);
+			await database.collection('moderatorAssignments').insertOne({
+				courseId: moderatedCourseId,
+				userId: new ObjectId(moderator.id),
+				assignedBy: new ObjectId(administrator.id),
+				assignedAt: new Date()
+			});
+			const createQuestion = async (courseId: ObjectId, title: string) => {
+				const created = await postService.createPost(
+					courseId.toHexString(),
+					createPostSchema.parse({ kind: 'question', title, bodyMarkdown: 'Body.' }),
+					member
+				);
+				if (created.kind !== 'created') throw new Error('The post was not created.');
+				return created.post.id;
+			};
+			const spam = removePostSchema.parse({ reason: 'spam' });
+			const moderatedPostId = await createQuestion(moderatedCourseId, 'Moderated');
+			const reRemovedPostId = await createQuestion(moderatedCourseId, 'Removed twice');
+			const otherPostId = await createQuestion(otherCourseId, 'Elsewhere');
+
+			expect(await postService.removePost(moderatedPostId, spam, moderator)).toBe(true);
+			await expect(postService.removePost(otherPostId, spam, moderator)).rejects.toThrow();
+			expect(await postService.removePost(otherPostId, spam, administrator)).toBe(true);
+			expect(await postService.removePost(reRemovedPostId, spam, administrator)).toBe(true);
+			expect(await postService.restorePost(reRemovedPostId, moderator)).toBe(true);
+			expect(await postService.removePost(reRemovedPostId, spam, moderator)).toBe(true);
+
+			// The moderator sees only their course, with Restore on the newest removal of each post.
+			const courseLog = await moderationLogService.listAssignedCourseActions(
+				{ filter: 'all' },
+				moderator
+			);
+			expect(
+				courseLog.actions.map((action) => [action.kind, action.post?.id, action.canRestore])
+			).toEqual([
+				['post-removed', reRemovedPostId, true],
+				['post-restored', reRemovedPostId, false],
+				['post-removed', reRemovedPostId, false],
+				['post-removed', moderatedPostId, true]
+			]);
+			await expect(
+				moderationLogService.listActions({ filter: 'all' }, moderator)
+			).rejects.toThrow();
+			await expect(
+				moderationLogService.listAssignedCourseActions({ filter: 'all' }, member)
+			).rejects.toThrow();
+
+			const stillRemoved = await moderationLogService.listActions(
+				{ filter: 'still-removed' },
+				administrator
+			);
+			expect(stillRemoved.actions.map((action) => action.post?.id)).toEqual([
+				reRemovedPostId,
+				otherPostId,
+				moderatedPostId
+			]);
+			// Restoring by an older removal's time can't undo the newer removal.
+			const reRemovals = courseLog.actions.filter(
+				(action) => action.kind === 'post-removed' && action.post?.id === reRemovedPostId
+			);
+			const olderRemoval = reRemovals.find((action) => !action.canRestore);
+			if (!olderRemoval) throw new Error('The older removal should be listed.');
+			expect(
+				await postService.restorePost(
+					reRemovedPostId,
+					moderator,
+					(await moderationLogService.findRemovalTime(
+						olderRemoval.id,
+						reRemovedPostId,
+						moderator
+					)) ?? undefined
+				)
+			).toBe(false);
+			expect(
+				await moderationLogService.findRemovalTime(olderRemoval.id, reRemovedPostId, member)
+			).toBeNull();
+			expect(await postService.restorePost(moderatedPostId, moderator)).toBe(true);
+			const courseStillRemoved = await moderationLogService.listAssignedCourseActions(
+				{ filter: 'still-removed' },
+				moderator
+			);
+			expect(courseStillRemoved.actions.map((action) => action.post?.id)).toEqual([
+				reRemovedPostId
+			]);
+
+			// Older actions page back through the whole log without repeats.
+			const longAgo = Date.now() - 24 * 60 * 60 * 1000;
+			await database.collection('moderationActions').insertMany(
+				Array.from({ length: 60 }, (_, index) => ({
+					kind: 'post-locked',
+					actorId: new ObjectId(administrator.id),
+					courseId: otherCourseId,
+					postId: new ObjectId(otherPostId),
+					memberId: null,
+					reason: null,
+					note: null,
+					// Pairs share a timestamp, offset by one so the first page ends inside a pair.
+					createdAt: new Date(longAgo - Math.floor((index + 1) / 2) * 1000)
+				}))
+			);
+			const totalActions = await database.collection('moderationActions').countDocuments();
+			const firstPage = await moderationLogService.listActions({ filter: 'all' }, administrator);
+			expect(firstPage.actions).toHaveLength(50);
+			if (!firstPage.nextCursor) throw new Error('The log should have a second page.');
+			const secondPage = await moderationLogService.listActions(
+				{ filter: 'all', after: firstPage.nextCursor },
+				administrator
+			);
+			expect(secondPage.nextCursor).toBeNull();
+			const pagedIds = [...firstPage.actions, ...secondPage.actions].map((action) => action.id);
+			expect(pagedIds).toHaveLength(totalActions);
+			expect(new Set(pagedIds).size).toBe(totalActions);
 		} finally {
 			await database.dropDatabase();
 			await client.close();

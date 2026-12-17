@@ -60,8 +60,8 @@ Don't expose the number of hidden history entries, hint at private courses anywh
 | Write a review | Requires a Taking/Took entry | Same | Same |
 | Delete own posts and replies, edit own posts, replies, and reviews | Yes, except editing moderator-removed content | Same | Same |
 | Remove content, lock discussions | No | Only assigned courses | Across the platform |
-| See removed content | No | No | Title, reason, and actor in the moderation log |
-| Restore removed content | No | Only assigned courses, through the API | Yes, from the moderation log |
+| See removed content | No | Title, reason, and actor in their courses' moderation log | Title, reason, and actor in the moderation log |
+| Restore removed content | No | Only assigned courses, from their moderation log | Yes, from the moderation log |
 | Assign moderators, manage invitations | No | No | Yes |
 | Manage the course catalog and profanity list | No | No | Yes |
 | Suspend users | No | No | Yes |
@@ -91,7 +91,7 @@ Allow two images per question, discussion, or reply; reviews may get them later.
 
 Keep image records in MongoDB and the bytes in a private Cloudflare R2 bucket. Serve them through authenticated, authorized endpoints. Require alt text and show upload failures clearly. Show attached images like image link previews; selecting one opens a post's or reply's images in a lightbox over the thread, with zoom and a download button. Media attached to removed content must not remain accessible through direct URLs. Uploads that no post or reply claims within a day are deleted.
 
-At the quota, existing content keeps working and new uploads fail clearly. An admin view of usage, with authorized deletion controls, isn't built yet. Don't automatically delete published images.
+At the quota, existing content keeps working and new uploads fail clearly. **Admin → Images** shows usage against the quota and lists stored images with their uploader, size, and post or reply, and an administrator can delete one to free its space; deleting a published image also takes it out of its post or reply. Don't automatically delete published images.
 
 ## Search and realtime
 
@@ -109,7 +109,7 @@ Course moderators can lock discussions, preventing new replies, and remove posts
 
 Admins manage a short profanity list and exception list. Block submissions with clear validation feedback and preserve drafts. Match whole words case-insensitively in titles, prose, image descriptions, usernames, and display names. Exempt email addresses everywhere, and fenced/inline code and bare web addresses in Markdown bodies; titles and names are checked as plain text. Private notes and passwords aren't checked. Changes apply to future submissions and edits, without rewriting existing content.
 
-Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for review and restoration. Admins see removals in the moderation log, which shows the newest 200 actions, and can restore them there; an admin or an assigned-course moderator can also restore one by its id through the API. Nobody can open a removed thread, and permanent deletion of removed content is deferred. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
+Show edited timestamps but defer post-version history. Log moderation actor, target, reason, and time. Moderator removal hides content from ordinary readers, search, statistics, and image delivery while retaining it for review and restoration. Admins see removals in the moderation log, which pages back through every action and lists the posts still removed, and can restore them there; assigned-course moderators get the same log and Restore for their own courses. Nobody can open a removed thread, and permanent deletion of removed content is deferred. Authors cannot edit removed content but can delete its body and attachments; preserve the action record without the deleted text.
 
 Limit how fast one person can create things, so a stolen session or a script can't flood the platform: 10 posts an hour (questions, discussions, and reviews together), 60 replies an hour, 30 image uploads an hour, and 10 invitation redemption attempts an hour per account, failed ones included. The limits are well above what a student in a small invitation-only class needs. Edits aren't limited. A refused submission keeps its text and says to try again later. Reports will need a limit if they're built.
 

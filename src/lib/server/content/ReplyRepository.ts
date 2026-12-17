@@ -1,5 +1,6 @@
 import type { ClientSession, Collection, Filter, ObjectId } from 'mongodb';
 import type { ContentEdit } from './Post.ts';
+import { withoutAttachedImage } from '#lib/server/media/AttachedImage.ts';
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { ContentAuthorLookup } from './ContentAuthorLookup.ts';
 import {
@@ -144,6 +145,11 @@ export class ReplyRepository {
 				{ $project: ReplyRepository.REPLY_FIELDS }
 			])
 			.toArray();
+	}
+
+	/** Takes an image an administrator deleted out of the reply, in any state. */
+	async removeImage(replyId: ObjectId, imageId: ObjectId, session: ClientSession): Promise<void> {
+		await this.collection().updateOne({ _id: replyId }, withoutAttachedImage(imageId), { session });
 	}
 }
 

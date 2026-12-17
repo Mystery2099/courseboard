@@ -17,6 +17,7 @@ import { DatabaseIndexInitializer } from '#lib/server/persistence/DatabaseIndexI
 import { mongoClientProvider } from '#lib/server/persistence/MongoClientProvider.ts';
 import { contentEventPublisher } from '#lib/server/realtime/ContentEventPublisher.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
+import { ImageAdministrationService } from './ImageAdministrationService.ts';
 import { imageRepository } from './ImageRepository.ts';
 import { IMAGE_STORAGE_LIMIT_BYTES, ImageService } from './ImageService.ts';
 import type { ImageObjectStore } from './R2ImageObjectStore.ts';
@@ -239,19 +240,108 @@ it.skipIf(!testMongoDbUri)(
 			expect(objectStore.objects.size).toBe(3);
 			expect(await usedBytes()).toBe(await storedBytes());
 
+			// Administrators see usage and every image, and deleting one takes it out of its reply and
+			// frees its quota.
+			if (third.kind !== 'uploaded') throw new Error('Third upload failed.');
+			const administration = new ImageAdministrationService(
+				imageRepository,
+				images,
+				postRepository,
+				replyRepository,
+				contentEventPublisher
+			);
+			const administrator: ApplicationUser = {
+				...createUser('platform_admin'),
+				role: 'administrator'
+			};
+			await expect(administration.listStoredImages({ filter: 'all' }, reader)).rejects.toThrow();
+			const listed = await administration.listStoredImages({ filter: 'all' }, administrator);
+			expect(listed.usedBytes).toBe(await storedBytes());
+			expect(listed.images.map((image) => image.id)).toEqual([
+				third.image.id,
+				replyUpload.image.id,
+				upload.image.id
+			]);
+			expect(listed.images[0]).toMatchObject({
+				state: 'pending',
+				uploader: { username: 'author' },
+				attachedTo: null
+			});
+			expect(listed.images[1].attachedTo).toMatchObject({
+				postId: created.post.id,
+				postState: 'removed',
+				replyId: repliedWithImage.reply.id,
+				altText: 'Another bar'
+			});
+			expect(listed.images[2].attachedTo?.altText).toBe('A blue bar');
+			const unattached = await administration.listStoredImages(
+				{ filter: 'unattached' },
+				administrator
+			);
+			expect(unattached.images.map((image) => image.id)).toEqual([third.image.id]);
+
+			await expect(
+				administration.deleteStoredImage(replyUpload.image.id, { seenAs: 'attached' }, reader)
+			).rejects.toThrow();
+			// An image attached since the administrator saw it unattached is left in its reply.
+			expect(
+				await administration.deleteStoredImage(
+					replyUpload.image.id,
+					{ seenAs: 'unattached' },
+					administrator
+				)
+			).toBe('changed');
+			expect(
+				await administration.deleteStoredImage(
+					replyUpload.image.id,
+					{ seenAs: 'attached' },
+					administrator
+				)
+			).toBe('deleted');
+			expect(
+				await administration.deleteStoredImage(
+					replyUpload.image.id,
+					{ seenAs: 'attached' },
+					administrator
+				)
+			).toBe('not-found');
+			expect(
+				await database
+					.collection('replies')
+					.findOne({ _id: new ObjectId(repliedWithImage.reply.id) })
+			).not.toHaveProperty('images');
+			expect(objectStore.objects.size).toBe(2);
+			expect(await usedBytes()).toBe(await storedBytes());
+			// An upload still in flight could land after its record is gone, so it's left alone.
+			const thirdImageFilter = { _id: new ObjectId(third.image.id) };
+			await database
+				.collection('images')
+				.updateOne(thirdImageFilter, { $set: { state: 'uploading' } });
+			expect(
+				await administration.deleteStoredImage(
+					third.image.id,
+					{ seenAs: 'unattached' },
+					administrator
+				)
+			).toBe('still-uploading');
+			await database
+				.collection('images')
+				.updateOne(thirdImageFilter, { $set: { state: 'pending' } });
+
 			// At the limit, nothing more is stored and nothing already stored changes.
 			const bytesBeforeLimit = await usedBytes();
 			await database
 				.collection('imageStorageUsage')
 				.updateOne({ _id: 'r2' as never }, { $set: { usedBytes: IMAGE_STORAGE_LIMIT_BYTES - 10 } });
 			expect((await images.uploadImage(async () => photo, author)).kind).toBe('storage-full');
-			expect(objectStore.objects.size).toBe(3);
-			expect(await database.collection('images').countDocuments()).toBe(3);
+			expect(objectStore.objects.size).toBe(2);
+			expect(await database.collection('images').countDocuments()).toBe(2);
 			expect(bytesBeforeLimit).toBe(await storedBytes());
 		} finally {
 			await database.dropDatabase().catch(() => undefined);
 			await client.close();
 			vi.restoreAllMocks();
 		}
-	}
+	},
+	30_000
 );

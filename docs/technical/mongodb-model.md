@@ -63,9 +63,9 @@ After Sharp processes an upload, the record is inserted as `uploading` with `pos
 - **Mentions (built):** `(mentions.userId, createdAt, _id)` on both `posts` and `replies`, so the Mentions list reads each side as an index range, newest first; the local verification used `IXSCAN` on the replies side.
 - **Moderator assignments (built):** unique `(courseId, userId)`, so a user is assigned to a course once, and the permission check behind locking and `canLock` reads only that index; the local verification used `IXSCAN`. `userId` serves removing a deleted account's assignments. The admin list sorts the whole small collection by `assignedAt` and joins courses, schools, and usernames with `$lookup`.
 - **Profanity terms (built):** unique `(kind, text)`, so a word is listed once as blocked and once at most as allowed.
-- **Moderation actions (built):** `(createdAt, _id)` descending for the log, newest first.
+- **Moderation actions (built):** `(createdAt, _id)` descending for the log, newest first, paged with a date-and-id cursor. `(courseId, createdAt, _id)` for a course moderator's log, which merges the sorted runs of their courses (`SORT_MERGE` over `IXSCAN` locally), and `(kind, createdAt, _id)` for the still-removed list, which reads only removals and joins each post's state before the limit.
 - **Invitations (built):** unique `tokenHash`, which redemption looks up, `createdAt` descending for the admin list, and `emailHash` for redemption and account deletion. The startup field encryption migration drops the old plaintext `email` index.
-- **Images (built):** `(state, createdAt)` for the sweep of abandoned uploads, and `(uploaderId, state)` for account deletion.
+- **Images (built):** `(state, createdAt)` for the sweep of abandoned uploads, and `(uploaderId, state)` for account deletion. The admin image list pages on `_id`, newest first, which is creation order while the app runs as a single instance.
 - **Search (built):** the text indexes `course_text` on courses (`title`, `code`, `description`) and `post_text` on posts (`title`, `bodyMarkdown`), a `normalizedCode` index for code lookup across schools, and the history indexes above for people filtering. Atlas Search stays deferred.
 
 I don't want every imaginable index created 'just in case.' Seed believable fictional data, look at the actual query shapes and plans, and add indexes that solve real problems.
@@ -79,7 +79,7 @@ I don't want every imaginable index created 'just in case.' Seed believable fict
 5. **People search:** filter using visible history, never privately recorded courses or hidden-entry counts.
 6. **Review eligibility:** check whether the author has a qualifying Taking/Took entry, regardless of membership.
 7. **Course statistics:** aggregate published reviews, not grades or history records.
-8. **Moderation:** check the moderator's assignment for the post's course before a lock, removal, or restore. (Report queues are delegated.)
+8. **Moderation:** check the moderator's assignment for the post's course before a lock, removal, or restore, and list the log for every course or a moderator's own. (Report queues are delegated.)
 9. **Search:** filter posts and courses by context without including private information in matches or snippets.
 10. **My activity:** my own posts, replies, and reviews across courses, newest first, with Load more. Only the owner can ask for this list.
 11. **Filtered reviews:** a course's reviews with one workload or one would-take-again answer, ordered by activity, date, or workload.

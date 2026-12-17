@@ -18,6 +18,11 @@ export class CourseModerationAccess {
 		return this.assignments.isAssigned(new ObjectId(user.id), courseId);
 	}
 
+	/** Whether the user moderates any course, which administrators do through their own log. */
+	async isCourseModerator(user: ApplicationUser): Promise<boolean> {
+		return this.assignments.hasAnyAssignment(new ObjectId(user.id));
+	}
+
 	async requireModerator(user: ApplicationUser, courseId: ObjectId): Promise<void> {
 		if (!(await this.canModerate(user, courseId))) {
 			throw new AccessDeniedError(

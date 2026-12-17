@@ -286,7 +286,8 @@ it.skipIf(!testMongoDbUri)(
 				bodyMarkdown: 'Join us, @sam_r.',
 				mentionedUsernames: []
 			});
-			const log = (await moderationLogService.listActions(administrator)).actions;
+			const log = (await moderationLogService.listActions({ filter: 'all' }, administrator))
+				.actions;
 			expect(log.map((action) => action.member)).toEqual([null, null]);
 
 			// The sweep clears a request whose identity still exists and finishes one whose identity is gone.

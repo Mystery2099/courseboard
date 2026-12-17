@@ -31,7 +31,7 @@ export interface ModerationActionSummary extends Pick<
 	/** Null when the account was deleted. */
 	actor: { username: string; displayName: string } | null;
 	course: { _id: ObjectId; code: string } | null;
-	post: Pick<PostDocument, '_id' | 'kind' | 'title' | 'state'> | null;
+	post: Pick<PostDocument, '_id' | 'kind' | 'title' | 'state' | 'removedAt'> | null;
 	/** Null for post actions, and when the member's account was deleted. */
 	member: { username: string; displayName: string } | null;
 }
