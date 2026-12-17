@@ -119,7 +119,14 @@
 	</p>
 {/if}
 
-<div class="mt-4 overflow-x-auto rounded-card border bg-surface">
+<!-- Focusable so the keyboard can scroll the table sideways on narrow screens. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+	role="region"
+	aria-label={title}
+	tabindex="0"
+	class="mt-4 overflow-x-auto rounded-card border bg-surface"
+>
 	<table class="w-full text-left text-sm">
 		<thead class="text-sm font-semibold text-on-surface-variant">
 			<tr>

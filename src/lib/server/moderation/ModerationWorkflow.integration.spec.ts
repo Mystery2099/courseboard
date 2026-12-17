@@ -258,6 +258,7 @@ it.skipIf(!testMongoDbUri)(
 			);
 			expect(secondPage.nextCursor).toBeNull();
 			const pagedIds = [...firstPage.actions, ...secondPage.actions].map((action) => action.id);
+			expect(pagedIds).toHaveLength(totalActions);
 			expect(new Set(pagedIds).size).toBe(totalActions);
 		} finally {
 			await database.dropDatabase();
