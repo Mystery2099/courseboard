@@ -120,6 +120,20 @@ export class ModerationActionRepository {
 		await this.collection().insertOne(action, { session });
 	}
 
+	/** Whether the removal is still its post's newest, so restoring it can't undo a later one. */
+	async isCurrentRemoval(actionId: ObjectId, postId: ObjectId): Promise<boolean> {
+		const { POST_LOOKUP_STAGE, STILL_REMOVED_STAGE } = ModerationActionRepository;
+		const matches = await this.collection()
+			.aggregate([
+				{ $match: { _id: actionId, kind: 'post-removed', postId } },
+				POST_LOOKUP_STAGE,
+				STILL_REMOVED_STAGE,
+				{ $project: { _id: 1 } }
+			])
+			.toArray();
+		return matches.length === 1;
+	}
+
 	/** Newest first. The still-removed list joins posts before the limit, so it can filter on them. */
 	async findSummaries({
 		courseIds,

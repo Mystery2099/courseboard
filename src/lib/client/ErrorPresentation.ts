@@ -35,6 +35,7 @@ const ERROR_MESSAGES: Record<ErrorCode, () => string> = {
 	'invitation-unavailable': m.error_invitation_unavailable,
 	'invitation-link-invalid': m.error_invitation_link_invalid,
 	'moderator-assignment-not-found': m.error_moderator_assignment_not_found,
+	'removal-outdated': m.error_removal_outdated,
 	'image-not-found': m.error_image_not_found,
 	'image-unavailable': m.error_image_unavailable,
 	'image-still-uploading': m.error_image_still_uploading,

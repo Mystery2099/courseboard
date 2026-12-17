@@ -210,6 +210,14 @@ it.skipIf(!testMongoDbUri)(
 				otherPostId,
 				moderatedPostId
 			]);
+			// Only the newest removal counts as current, so an older row can't undo a later removal.
+			const [newestRemoval, , olderRemoval] = courseLog.actions;
+			expect(await moderationLogService.isCurrentRemoval(newestRemoval.id, reRemovedPostId)).toBe(
+				true
+			);
+			expect(await moderationLogService.isCurrentRemoval(olderRemoval.id, reRemovedPostId)).toBe(
+				false
+			);
 			expect(await postService.restorePost(moderatedPostId, moderator)).toBe(true);
 			const courseStillRemoved = await moderationLogService.listAssignedCourseActions(
 				{ filter: 'still-removed' },

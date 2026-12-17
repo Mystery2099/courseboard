@@ -173,6 +173,14 @@ export class PostRepository {
 		);
 	}
 
+	/** The course of a visible post or a deleted one's placeholder, whose replies stay readable. */
+	async findReadableCourse(postId: ObjectId): Promise<Pick<PostDocument, 'courseId'> | null> {
+		return this.collection().findOne(
+			{ _id: postId, ...READABLE_POST_FILTER },
+			{ projection: { _id: 0, courseId: 1 } }
+		);
+	}
+
 	/** True for a visible post and for the placeholder of a deleted one. */
 	async isReadable(postId: ObjectId, session?: ClientSession): Promise<boolean> {
 		return this.matchesOne({ _id: postId, ...READABLE_POST_FILTER }, session);

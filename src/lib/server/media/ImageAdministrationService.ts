@@ -108,9 +108,9 @@ export class ImageAdministrationService {
 		return (await this.images.findState(imageObjectId)) === null ? 'deleted' : 'deletion-failed';
 	}
 
-	/** Only a visible post's readers can have it open; a removed one is hidden from them. */
+	/** Only a readable thread can be open; a removed one is hidden from its readers. */
 	private async announceDetached(postId: ObjectId, replyId: ObjectId | null): Promise<void> {
-		const post = await this.posts.findKindAndCourse(postId);
+		const post = await this.posts.findReadableCourse(postId);
 		if (!post) return;
 		const event = { courseId: post.courseId.toHexString(), postId: postId.toHexString() };
 		if (replyId) {

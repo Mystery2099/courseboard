@@ -19,9 +19,10 @@
 
 	const pageHref = resolve('/(app)/admin/images');
 	const byteSizeFormatter = new ByteSizeFormatter(getLocale());
+	// Seconds tell apart images uploaded together for one post.
 	const dateFormatter = new Intl.DateTimeFormat(getLocale(), {
 		dateStyle: 'medium',
-		timeStyle: 'short'
+		timeStyle: 'medium'
 	});
 	const percentFormatter = new Intl.NumberFormat(getLocale(), {
 		style: 'percent',

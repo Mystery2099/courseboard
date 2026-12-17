@@ -26,7 +26,7 @@ export const { DELETE } = ApiRoute.serve(
 				return apiError(
 					503,
 					'image-deletion-pending',
-					'The image was taken out of its post, but its file could not be deleted yet.'
+					'The image no longer shows anywhere, but its file could not be deleted yet.'
 				);
 		}
 	}

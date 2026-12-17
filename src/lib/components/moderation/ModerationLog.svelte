@@ -3,6 +3,7 @@
 	import ListFilterLinks from '#lib/components/admin/ListFilterLinks.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
 	import { FormActionSubmission } from '#lib/client/FormActionSubmission.svelte.ts';
@@ -44,6 +45,8 @@
 	const restoreSubmission = new FormActionSubmission({
 		updateOptions: { reset: true },
 		afterResult: async (result) => {
+			// A refused restore may mean the row is out of date, so the list reloads to show why.
+			if (result.type === 'failure') await invalidateAll();
 			if (result.type !== 'success') return;
 			await tick();
 			restoredStatus?.focus();
@@ -176,6 +179,7 @@
 						{#if action.post && action.canRestore}
 							<form method="POST" action={restoreAction} use:enhance={restoreSubmission.submit}>
 								<input type="hidden" name="postId" value={action.post.id} />
+								<input type="hidden" name="removalActionId" value={action.id} />
 								<Button
 									type="submit"
 									disabled={restoreSubmission.isPending}

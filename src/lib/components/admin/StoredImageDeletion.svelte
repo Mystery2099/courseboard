@@ -28,12 +28,17 @@
 
 	let isConfirming = $state(false);
 	let cancelButton = $state<HTMLButtonElement | null>(null);
+	/**
+	 * The post title as the dialog opened with it. The list can reload while the dialog is open, and
+	 * the confirmation must stand for what the administrator read.
+	 */
+	let confirmedPostTitle = $state<string | null>(null);
 
 	const deletionMutation = createMutation(() => ({
-		mutationFn: () =>
+		mutationFn: (seenPostTitle: string | null) =>
 			ImageAdministrationApiClient.deleteStoredImage(
 				imageId,
-				attachedPostTitle === null ? 'unattached' : 'attached'
+				seenPostTitle === null ? 'unattached' : 'attached'
 			),
 		// Usage and the list come from the server. A refusal may follow a partial deletion or a
 		// change elsewhere, so the page reloads either way.
@@ -46,7 +51,13 @@
 
 <!-- The trigger stays focusable while a deletion runs, so the keyboard can't reopen it then. -->
 <AlertDialog.Root
-	bind:open={() => isConfirming, (open) => (isConfirming = open && !deletionMutation.isPending)}
+	bind:open={
+		() => isConfirming,
+		(open) => {
+			if (open && !isConfirming) confirmedPostTitle = attachedPostTitle;
+			isConfirming = open && !deletionMutation.isPending;
+		}
+	}
 >
 	<AlertDialog.Trigger
 		type="button"
@@ -58,9 +69,9 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.admin_images_delete_confirm()}</AlertDialog.Title>
 			<AlertDialog.Description>
-				{attachedPostTitle === null
+				{confirmedPostTitle === null
 					? m.admin_images_delete_unattached_explanation()
-					: m.admin_images_delete_attached_explanation({ title: attachedPostTitle })}
+					: m.admin_images_delete_attached_explanation({ title: confirmedPostTitle })}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
@@ -71,7 +82,7 @@
 				onclick={() => {
 					// Action doesn't close the dialog, and a refusal must show on the page.
 					isConfirming = false;
-					deletionMutation.mutate();
+					deletionMutation.mutate(confirmedPostTitle);
 				}}>{m.admin_images_delete()}</AlertDialog.Action
 			>
 		</AlertDialog.Footer>

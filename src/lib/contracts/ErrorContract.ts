@@ -31,6 +31,7 @@ export const REQUEST_ERROR_CODES = [
 	'invitation-unavailable',
 	'invitation-link-invalid',
 	'moderator-assignment-not-found',
+	'removal-outdated',
 	'image-not-found',
 	'image-unavailable',
 	'image-still-uploading',

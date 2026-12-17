@@ -5,13 +5,15 @@ import {
 	moderationActionListQuerySchema,
 	type ModerationActionListQuery
 } from '#lib/contracts/ModerationContract.ts';
+import { objectIdSchema } from '#lib/contracts/ApiContract.ts';
 import { postIdSchema } from '#lib/contracts/PostContract.ts';
 import { AccessDeniedError } from '#lib/server/access/AccessPolicy.ts';
 import { postService } from '#lib/server/content/PostService.ts';
 import { FormActionBody } from '#lib/server/http/FormActionBody.ts';
 import type { ApplicationUser } from '#lib/server/users/ApplicationUser.ts';
+import { moderationLogService } from './ModerationLogService.ts';
 
-const restorePostSchema = z.object({ postId: postIdSchema });
+const restorePostSchema = z.object({ postId: postIdSchema, removalActionId: objectIdSchema });
 
 /** What the administrator's and the course moderator's log pages share. */
 export class ModerationLogPage {
@@ -21,7 +23,11 @@ export class ModerationLogPage {
 		return parsed.success ? parsed.data : { filter: 'all' };
 	}
 
-	/** Restores through the post service, which checks the moderator's course. */
+	/**
+	 * Restores through the post service, which checks the moderator's course, only while the removal
+	 * the row showed is still the post's newest. Otherwise a page left open could undo a removal made
+	 * since, for another reason.
+	 */
 	static async restore(
 		request: Request,
 		moderator: ApplicationUser
@@ -31,14 +37,18 @@ export class ModerationLogPage {
 		);
 		if (!parsed.success) return fail(400, { restoreError: 'invalid-input' });
 
+		const { postId, removalActionId } = parsed.data;
+		if (!(await moderationLogService.isCurrentRemoval(removalActionId, postId))) {
+			return fail(409, { restoreError: 'removal-outdated' });
+		}
 		try {
-			if (!(await postService.restorePost(parsed.data.postId, moderator))) {
+			if (!(await postService.restorePost(postId, moderator))) {
 				return fail(404, { restoreError: 'post-not-found' });
 			}
 		} catch (cause) {
 			if (cause instanceof AccessDeniedError) return fail(403, { restoreError: cause.code });
 			throw cause;
 		}
-		return { restoredPostId: parsed.data.postId };
+		return { restoredPostId: postId };
 	}
 }

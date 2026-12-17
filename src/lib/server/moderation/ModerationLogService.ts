@@ -50,6 +50,11 @@ export class ModerationLogService {
 		return this.findPage(query, courseIds);
 	}
 
+	/** Called before a Restore from the log, which shows a particular removal. */
+	async isCurrentRemoval(removalActionId: string, postId: string): Promise<boolean> {
+		return this.actions.isCurrentRemoval(new ObjectId(removalActionId), new ObjectId(postId));
+	}
+
 	private async findPage(
 		{ filter, after }: ModerationActionListQuery,
 		courseIds: readonly ObjectId[] | null
