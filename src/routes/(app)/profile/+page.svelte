@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import MapIcon from 'lucide-svelte/icons/map';
 	import { m } from '#lib/paraglide/messages.js';
 	import { useClerkContext } from 'svelte-clerk';
 	import ProfileHeader from '#lib/components/profile/ProfileHeader.svelte';
@@ -45,4 +47,11 @@
 			primaryInstitutionId={data.profile.primaryInstitution.id}
 		/>
 	</div>
+	<footer class="mt-6 flex justify-center border-t pt-3">
+		<a
+			href={resolve('/(app)/sitemap')}
+			class="inline-flex min-h-11 items-center gap-2 px-3 font-semibold text-primary underline underline-offset-4"
+			><MapIcon size={18} aria-hidden="true" />{m.navigation_site_map()}</a
+		>
+	</footer>
 </main>
