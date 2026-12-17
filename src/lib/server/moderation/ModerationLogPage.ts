@@ -38,7 +38,11 @@ export class ModerationLogPage {
 		if (!parsed.success) return fail(400, { restoreError: 'invalid-input' });
 
 		const { postId, removalActionId } = parsed.data;
-		const removedAt = await moderationLogService.findRemovalTime(removalActionId, postId);
+		const removedAt = await moderationLogService.findRemovalTime(
+			removalActionId,
+			postId,
+			moderator
+		);
 		if (!removedAt) return fail(404, { restoreError: 'post-not-found' });
 		try {
 			if (!(await postService.restorePost(postId, moderator, removedAt))) {

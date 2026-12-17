@@ -121,9 +121,19 @@ export class ModerationActionRepository {
 	}
 
 	/** When the removal happened, which is the post's `removedAt` for as long as it is current. */
-	async findRemovalTime(actionId: ObjectId, postId: ObjectId): Promise<Date | null> {
+	/** With course ids, a removal in another course is not found. */
+	async findRemovalTime(
+		actionId: ObjectId,
+		postId: ObjectId,
+		courseIds: readonly ObjectId[] | null
+	): Promise<Date | null> {
 		const removal = await this.collection().findOne(
-			{ _id: actionId, kind: 'post-removed', postId },
+			{
+				_id: actionId,
+				kind: 'post-removed',
+				postId,
+				...(courseIds && { courseId: { $in: [...courseIds] } })
+			},
 			{ projection: { _id: 0, createdAt: 1 } }
 		);
 		return removal?.createdAt ?? null;

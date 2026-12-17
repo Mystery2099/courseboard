@@ -50,9 +50,24 @@ export class ModerationLogService {
 		return this.findPage(query, courseIds);
 	}
 
-	/** The time of the removal a log row shows, which a Restore from that row must still match. */
-	async findRemovalTime(removalActionId: string, postId: string): Promise<Date | null> {
-		return this.actions.findRemovalTime(new ObjectId(removalActionId), new ObjectId(postId));
+	/**
+	 * The time of the removal a log row shows, which a Restore from that row must still match. Only
+	 * removals in the actor's own log are found, so a refusal reveals nothing about other courses.
+	 */
+	async findRemovalTime(
+		removalActionId: string,
+		postId: string,
+		actor: ApplicationUser
+	): Promise<Date | null> {
+		const courseIds =
+			actor.role === 'administrator'
+				? null
+				: await this.assignments.findCourseIdsOf(new ObjectId(actor.id));
+		return this.actions.findRemovalTime(
+			new ObjectId(removalActionId),
+			new ObjectId(postId),
+			courseIds
+		);
 	}
 
 	private async findPage(

@@ -220,10 +220,16 @@ it.skipIf(!testMongoDbUri)(
 				await postService.restorePost(
 					reRemovedPostId,
 					moderator,
-					(await moderationLogService.findRemovalTime(olderRemoval.id, reRemovedPostId)) ??
-						undefined
+					(await moderationLogService.findRemovalTime(
+						olderRemoval.id,
+						reRemovedPostId,
+						moderator
+					)) ?? undefined
 				)
 			).toBe(false);
+			expect(
+				await moderationLogService.findRemovalTime(olderRemoval.id, reRemovedPostId, member)
+			).toBeNull();
 			expect(await postService.restorePost(moderatedPostId, moderator)).toBe(true);
 			const courseStillRemoved = await moderationLogService.listAssignedCourseActions(
 				{ filter: 'still-removed' },
