@@ -23,6 +23,7 @@ Every course belongs to an institution and gets one discussion space with Overvi
 - Safe Markdown rendering, link previews, and local draft recovery.
 - Up to two images on each question, discussion, and reply: picked, pasted, or dropped, with a required description. They're stored as WebP in a private Cloudflare R2 bucket and served only through the app.
 - Authors can edit their own questions, discussions, and replies, images included, and an edited timestamp shows. Authors can delete their own posts and reviews. A **Deleted post** placeholder keeps the replies, and the post leaves feeds, search, and review statistics. A removed review that its author deletes still counts as their one review.
+- A member list beside each course, as in Discord: administrators, the course's moderators, and students who show the course as Taking or Took on their profile. Private entries and following never put anyone on it, and there's no online status.
 - Platform administrators assign course moderators, who can lock and unlock threads and remove posts, with a reason, in their assigned courses. Administrators can also suspend and reinstate members, and see every moderation action in a log where removed posts can be restored.
 - An administrator-managed word filter refuses titles, posts, replies, reviews, image descriptions, usernames, and display names that use a blocked word, naming the word; code and addresses are exempt.
 - WebSocket updates for new posts, reviews, and replies, plus live reactions, mention notices, thread locking, and removals. New activity waits behind a notice while someone is reading earlier content, and the app refreshes after reconnecting.
@@ -79,7 +80,7 @@ The [setup and access guide](docs/implementation/setup-and-access.md) covers how
 - **Production:** run `pnpm build` and `pnpm start`; [`render.yaml`](render.yaml) describes the Render service. The live app runs at https://courseboard.mathewtech.us, and `GET /api/health` reports whether MongoDB is reachable and field encryption is ready.
 - **Local checks:** run `pnpm check`, `pnpm lint`, `pnpm exec vitest run`, and `pnpm build`. Component tests run in Chromium, which needs a one-time `pnpm exec playwright install chromium`.
 - **CI:** GitHub Actions runs `pnpm audit --prod --audit-level high`, `pnpm lint`, `pnpm check`, `pnpm i18n:check`, server tests (`pnpm exec vitest run --project server`), and `pnpm build` on every pull request and push to `master`. Render deploys `master` only after those checks pass.
-- **MongoDB integration tests:** the eleven workflow specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a throwaway replica set on `127.0.0.1` (for example `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`). Each uses a random test database, drops it afterward, and never touches the app's configured database. They were last run against MongoDB 8.0.
+- **MongoDB integration tests:** the integration specs (`src/lib/server/**/*.integration.spec.ts`) are skipped unless `TEST_MONGODB_URI` points at a throwaway replica set on `127.0.0.1` (for example `mongodb://127.0.0.1:27017/?replicaSet=review-test&directConnection=true`). Each uses a random test database, drops it afterward, and never touches the app's configured database. They were last run against MongoDB 8.0.
 
 ## Documentation
 
