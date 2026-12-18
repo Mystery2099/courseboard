@@ -16,7 +16,7 @@ Courseboard is invitation-only. A Clerk account alone can't see anything; the ap
 
 He starts as a member, like any other student. Render's free plan sleeps after about 15 minutes without traffic, so the first page can take up to a minute to load.
 
-Clerk runs a development instance, so its pages show a "Development mode" badge. That's expected for now ([D21](../planning/decision-register.md)).
+Clerk runs a development instance, so its pages show a "Development mode" badge. That's expected for this lab submission ([decision register](../planning/decision-register.md)).
 
 ## Accounts on the site
 

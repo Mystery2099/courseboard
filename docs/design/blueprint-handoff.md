@@ -8,14 +8,14 @@ This is the detailed reference for the Blueprint designs I worked through with C
 
 **Pioneer replaced this look on November 26, 2026.** The [Pioneer style](pioneer-style.md) now sets colors, type, radii, and decorative shapes, so the color roles, typography, and expressive shapes below are historical. The components, layout, interactions, and accessibility rules here still apply.
 
-**This file is the visual reference, not the scope.** It was written before the November 5 scope decisions, so some screens and components here (Home, communities, Experience posts, presence and “Here now”, Focus, split panes, the command bar, the member list) are deferred. The [product spec](../product/product-spec.md) decides behavior and scope, including privacy and permissions; use this file for tokens, components, layout, and interaction details that haven't been superseded.
+**This file is the visual reference, not the scope.** It was written before the November 5 scope decisions. Treat Home, communities, Experience posts, presence, member lists, and any Focus / split-pane / command-bar artboards as historical studies only: they are not in the product and are not planned work. The [product spec](../product/product-spec.md) decides behavior and scope; use this file for tokens, components, layout, and interaction details that match what was built.
 
 **Where the designs actually live** (in Claude Design):
 
 | Canvas page | What it holds | Status |
 | --- | --- | --- |
 | Screens v1 | Sign-in, onboarding, home, explore, sheets and dialogs, long review, profiles, settings, moderation and admin, tablet | Canonical |
-| Blueprint · Mobile & Desktop | Course space, thread, editor, combined desktop overview, split-pane discussion, Focus, command bar, Search tab | Canonical artboards listed on its orange note. Others there are superseded studies |
+| Blueprint · Mobile & Desktop | Course space, thread, editor, combined desktop overview, Search tab | Canonical artboards listed on its orange note. Older Focus / split-pane / command-bar studies are ignored |
 | Exploration | Early sketches, channel models, palette lab | Reference only |
 
 The 62 PNGs in `docs/design/` are exports from Screens v1. They don't include every canonical artboard from the Mobile & Desktop page, so I still need to export those. They're static snapshots: they don't show every state or responsive variation, and they don't prove a feature is implemented. When a screenshot and this file disagree, check whether the screenshot was superseded.
@@ -118,7 +118,7 @@ So far `src/lib/components/ui/` has only the shadcn-svelte alert dialog, badge, 
 | Textarea | `Textarea` | plain · Markdown body | autosize on desktop, fills the remaining height in the mobile editor |
 | Filter chip | `ToggleGroup` (single) | 8px radius | selected = secondary-container with no checkmark icon. Height 32–36 |
 | Segmented control | `ToggleGroup` | 2–5 segments, outlined | Year, Status, Notifications, Write/Preview |
-| Status chip | `Badge` | course status (Taking / Took / Planning) · post type (Question / Discussion / Experience / Review) · role (Mod / Owner) · self-reported | full radius. Self-reported is outline-only, never filled or checked |
+| Status chip | `Badge` | course status (Taking / Took / Planning) · post type (Question / Discussion / Review) · role (Mod / Owner) · self-reported | full radius. Self-reported is outline-only, never filled or checked |
 | Switch | `Switch` | — | 52 × 32. The whole row toggles it |
 | Radio list | `RadioGroup` | card rows | selected = 2px primary border + secondary-container fill |
 | Select | `Select` | — | term, school filter, sort |
@@ -168,7 +168,7 @@ I'm treating 360px as the starting point, not as a tiny edge case to fix after d
 | Desktop | ≥ 1280 | Rail + channel list (200–270) | Feed + right panel (280): About + Members, each collapsible | Split pane with resizable list. People panel is a toggle | Overview panel open by default. People closed by default |
 | Wide (optional) | ≥ 1920 | same | same | Adds the thread map beside the text column (220–260) | People open by default from 2560 |
 
-**As built:** `layout.css` defines these as the `tablet` (600px), `desktop` (900px), and `wide` (1280px) breakpoints. From 900px the rail (72px) and a 256px course sidebar replace the dock, with no channel picker step at 1100 and no split pane. From 1280px the About panel sits beside the posts, as the [Pioneer style](pioneer-style.md) describes. There's no 1920px tier.
+**As built:** `layout.css` defines these as the `tablet` (600px), `desktop` (900px), and `wide` (1280px) breakpoints. From 900px the rail (72px) and a 256px course sidebar replace the dock, with no channel picker step at 1100. From 1280px the About panel sits beside the posts, as the [Pioneer style](pioneer-style.md) describes. There's no 1920px tier.
 
 **Rules that hold at every size:**
 
@@ -180,7 +180,7 @@ I'm treating 360px as the starting point, not as a tiny edge case to fix after d
 
 ## Screens and flows
 
-The app is organized into 18 screen groups. Home is the main jumping-off point, while the mobile dock or desktop rail/command bar should make the rest of the app easy to reach without burying everything in menus.
+The app is organized into screen groups. Explore and the last course are the jumping-off points after sign-in; the mobile dock or desktop rail should make the rest of the app easy to reach without burying everything in menus.
 
 Most sheets and dialogs are overlays rather than separate routes; the mobile editor is the exception because it needs the whole screen.
 
@@ -188,12 +188,10 @@ Most sheets and dialogs are overlays rather than separate routes; the mobile edi
 | --- | --- | --- | --- |
 | Sign in / Create account | MAuth, DAuth | App start, sign out | default, error banner, field errors |
 | Onboarding (school, profile, courses, spaces) | MOnboard (+Profile/Courses/Spaces), DAuthOnboard | After sign-up | per step, skip from step 2 |
-| Home | MHome, DHome | Dock Home, rail Home | feed, loading, empty, offline, new posts |
-| Explore / community preview | MExplore, DExplore | Switcher, empty Home | browse, preview (not joined), no results |
-| Search | MSearch, DCommand, DExplore | Dock Search, Ctrl/Cmd+K | results, no results |
-| Space overview | MOverview, DComboOverview | Switcher, rail, search | joined, not joined, panel open/closed, member preview |
+| Explore | MExplore, DExplore | Switcher | browse, no results |
+| Search | MSearch, DExplore | Dock Search, Ctrl/Cmd+K | results, no results |
+| Space overview | MOverview, DComboOverview | Switcher, rail, search | joined, not joined, panel open/closed |
 | Channel list + thread | MThread, DComboDiscussion, DReviews | Overview, channel nav | reading, new replies, one-level nesting |
-| Focus | DFocus | Thread header | reading, inline reply |
 | Long review | MReviewRead, DReviews | Reviews channel | full Markdown, edited |
 | Editor | MCompose (+Review/Small) | Create button, Reply | discussion, review, uploads, errors, preview |
 | Sheets | MSheet (8 kinds) | Chip, member, post menu, report, gate | switcher, members, space menu, post menu, report, delete, review gate, toasts |
@@ -203,18 +201,16 @@ Most sheets and dialogs are overlays rather than separate routes; the mobile edi
 | Settings | MSettings (+Appearance/Privacy), DSettings | Profile | main, appearance, privacy |
 | Moderator reports | MModQueue | Space menu (moderators only) | queue, empty |
 | Admin | DAdmin (reports, spaces, users, courses, denied) | Profile menu (admins only) | each tab, no permission |
-| Tablet | TPortrait, TLandscape | — | portrait overview with draft banner, landscape split pane |
+| Tablet | TPortrait | — | portrait overview with draft banner |
 
 ## Key interactions
 
 ### Floating dock (phone and tablet)
 
-- **Layout:** one row, 60px tall: Home · space chip · Search · You · create (tilted −6°). Icon-only on phones, with `aria-label` on each. Labeled on tablets.
-- **As built:** Explore · space chip · Search · Mentions · Profile, with no Home or create button. Posts start from Ask a question, Start a discussion, or Write a review in a channel. Below 400px Mentions moves into the switcher sheet, and tablets widen the dock to 680px.
+- **As built:** Explore · space chip · Search · Mentions · Profile. Posts start from Ask a question, Start a discussion, or Write a review in a channel. Below 400px Mentions moves into the switcher sheet, and tablets widen the dock to 680px.
 - **Inside a space:** the chip shows the mono code and the current channel, and counts as the Spaces tab (`aria-current`). Outside a space it reads “Spaces”.
 - **Reading a thread:** the dock becomes the reading bar: compact chip · “Reply…” · new-replies button. Content never scrolls behind it without bottom padding.
 - **Writing:** the dock is hidden whenever the editor or the keyboard is open.
-- **Create button:** its target depends on context. In a channel it creates that channel’s post type. On Home it asks which space first.
 
 ### Space and channel switching
 
@@ -222,10 +218,9 @@ Most sheets and dialogs are overlays rather than separate routes; the mobile edi
 - **Swipe:** swiping left or right on the chip moves to the next or previous channel. It’s a shortcut only: every swipe target is also reachable by tapping.
 - **Desktop:** the rail and channel list do the same job, and Ctrl/Cmd+K reaches everything.
 
-### Command bar and Search
+### Search
 
-- **Desktop:** the header search field *is* the command bar trigger (“Search or jump to… Ctrl K”). It opens a centered dialog with three groups: Jump to (spaces and channels), Posts, Actions (create here, Focus, toggle panel). The school filter defaults to the primary school. No command syntax or prefixes. With an empty query it lists recent spaces and threads.
-- **Phone:** the Search tab offers the same groups, with the input pinned above the keyboard and filter chips (Everything / Courses / Posts / School).
+- **As built:** Ctrl/Cmd+K and the Search tab open Search (Everything / Courses / Posts / People), not a separate command palette.
 
 ### Post editor
 
@@ -235,11 +230,6 @@ Most sheets and dialogs are overlays rather than separate routes; the mobile edi
 - **Images:** a local preview appears immediately, then the progress ring, then done or failed (Retry). Posting waits on uploads that are still running, and failed ones must be retried or removed. ALT text is offered on every image.
 - **Drafts:** saved per target (new post per channel, reply per thread) after typing stops and when leaving the screen. Coming back offers “You have an unsent reply · Resume / Discard.” A failed send keeps the text as a draft and shows an error toast with Retry.
 - **Edit and delete:** editing reuses the editor and adds “edited” to the meta line. Deleting asks for confirmation. Replies stay under “original post deleted.”
-
-### Split-pane discussions and Focus
-
-- **Split pane:** the list pane (filters Active / New / Unanswered) and the reader sit side by side. Selecting a post updates the URL, so the thread can be shared.
-- **Focus:** a full-page reading view with a progress line, Reply in the header and inline at the end, and Esc to exit. Entering and leaving Focus keeps the scroll position: store it per thread, along with “you left off here”.
 
 ### Real-time (WebSocket)
 
@@ -254,7 +244,7 @@ The accessibility target is WCAG 2.1 AA. The palette was checked during design, 
 
 - **Contrast:** text at least 4.5:1, borders and UI parts at least 3:1, in both themes. Don’t put `on-surface-variant` on `secondary-container` below 13px. Course status and presence are never shown by color alone: each always has a word (“Taking”, “Here now”).
 - **Focus:** a visible 2px `primary` ring with a 2px offset on every interactive element, using `:focus-visible`. Dialogs, sheets and popovers trap focus, close on Esc, and return focus to their trigger.
-- **Keyboard (desktop):** Ctrl/Cmd+K opens the command bar · Esc closes it or leaves Focus · Ctrl+Enter sends · arrow keys move within the command list and tab lists · the pane divider resizes with arrow keys (it’s a slider with `aria-valuenow`). No single-letter shortcuts in version one. *As built, Ctrl/⌘+K opens Search instead, since the command bar is deferred, and there's no pane divider.*
+- **Keyboard (desktop):** Ctrl/Cmd+K opens Search · Esc closes dialogs · Ctrl+Enter sends · arrow keys move within lists. Modifier-only shortcuts; the shortcuts dialog lists them.
 - **Touch:** targets at least 44 × 44 (dock items 48). Swipe on the space chip always has a tap alternative. No hover-only actions.
 - **Semantics:** real `button`, `a`, `input` and `label` elements. Labels on icon-only buttons. `nav` landmarks for the dock, rail and channel list. `aria-current` on the current space and channel. `role=status` for new-item counts and toasts, `role=alert` for errors.
 - **Live regions:** new-item counts announce politely (“2 new replies”). Content updates in place don’t steal focus.

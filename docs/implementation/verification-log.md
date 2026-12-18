@@ -13,7 +13,7 @@ This is the record of what has actually been checked, how, and when, so nobody h
 | Render service | `courseboard`, Free plan, Virginia, deploys `master` after CI passes ([`render.yaml`](../../render.yaml)) |
 | Database | MongoDB Atlas Free, AWS us-east-1, database `academic_platform` |
 | Pull request previews | Render builds a preview deployment for each pull request, against the same Atlas database and Clerk instance |
-| Clerk | **Development instance** (`pk_test_` keys). Moving to a production instance on `mathewtech.us` is open question D21 |
+| Clerk | **Development instance** (`pk_test_` keys). Staying on development for this submission; see the decision register |
 
 ## Verified
 

@@ -34,13 +34,13 @@ Content reporting was intentionally left out of the build; see [delegated work](
 
 - [`Report a post.png`](Report%20a%20post.png), [`Report dialog · light.png`](Report%20dialog%20%C2%B7%20light.png), [`Report dialog · validation error, dark.png`](Report%20dialog%20%C2%B7%20validation%20error%2C%20dark.png), [`Moderator reports · mobile.png`](Moderator%20reports%20%C2%B7%20mobile.png), [`Admin · report review.png`](Admin%20%C2%B7%20report%20review.png), [`Reports empty · dark.png`](Reports%20empty%20%C2%B7%20dark.png)
 
-### Deferred screens (out of first-release scope)
+### Historical exports (not product scope)
 
-Kept from before the November 5 scope cut:
+Early Blueprint screens kept only as archive. They are not open work and should not be demoed as planned features:
 
-- **Home feed:** [`Home · feed.png`](Home%20%C2%B7%20feed.png), [`Home · desktop.png`](Home%20%C2%B7%20desktop.png), [`Home · empty, dark.png`](Home%20%C2%B7%20empty%2C%20dark.png), [`Home · empty, desktop dark.png`](Home%20%C2%B7%20empty%2C%20desktop%20dark.png), [`Home · loading.png`](Home%20%C2%B7%20loading.png), [`Home · offline, 360 dark.png`](Home%20%C2%B7%20offline%2C%20360%20dark.png)
-- **Communities, member lists, and space notifications:** [`Community preview · not joined, dark.png`](Community%20preview%20%C2%B7%20not%20joined%2C%20dark.png), [`Members sheet.png`](Members%20sheet.png), [`Space options · notifications, leave.png`](Space%20options%20%C2%B7%20notifications%2C%20leave.png)
-- **Split-pane reading:** [`Tablet landscape · split pane, dark.png`](Tablet%20landscape%20%C2%B7%20split%20pane%2C%20dark.png)
+- **Home feed (superseded by profile Activity + course Overview):** [`Home · feed.png`](Home%20%C2%B7%20feed.png), [`Home · desktop.png`](Home%20%C2%B7%20desktop.png), [`Home · empty, dark.png`](Home%20%C2%B7%20empty%2C%20dark.png), [`Home · empty, desktop dark.png`](Home%20%C2%B7%20empty%2C%20desktop%20dark.png), [`Home · loading.png`](Home%20%C2%B7%20loading.png), [`Home · offline, 360 dark.png`](Home%20%C2%B7%20offline%2C%20360%20dark.png)
+- **Communities / member lists (out of scope):** [`Community preview · not joined, dark.png`](Community%20preview%20%C2%B7%20not%20joined%2C%20dark.png), [`Members sheet.png`](Members%20sheet.png), [`Space options · notifications, leave.png`](Space%20options%20%C2%B7%20notifications%2C%20leave.png)
+- **Tablet split layout study (not used):** [`Tablet landscape · split pane, dark.png`](Tablet%20landscape%20%C2%B7%20split%20pane%2C%20dark.png)
 
 ### Removed or never planned
 

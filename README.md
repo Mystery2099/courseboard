@@ -29,7 +29,7 @@ Every course belongs to an institution and gets one discussion space with Overvi
 
 Signing in resumes the last accessible course, with Explore as the fallback. Followed courses are shortcuts rather than a combined Home feed. Browsing lists use infinite scrolling with a Load more fallback; replies use explicit Load more.
 
-Images on reviews remain planned; content reports and removing replies are [delegated](docs/implementation/delegated-work.md). General communities, Experience posts, presence, a notification inbox, Focus mode, split-pane reading, the command palette, and code highlighting can wait. DMs, voice/video, bots, and verified enrollment aren't part of this assignment. The [product spec](docs/product/product-spec.md) has the detailed behavior and deletion rules.
+Images on reviews remain planned; content reports and removing replies are [delegated](docs/implementation/delegated-work.md). Presence, a notification inbox, and code highlighting can wait. Standalone communities, Experience posts, a cross-course Home feed, DMs, voice/video, bots, and verified enrollment aren't part of this assignment. The [product spec](docs/product/product-spec.md) has the detailed behavior and deletion rules.
 
 ## Tools we've chosen
 

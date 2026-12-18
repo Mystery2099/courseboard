@@ -72,7 +72,7 @@ I don't want every imaginable index created 'just in case.' Seed believable fict
 
 ## Queries the app makes
 
-1. **Course overview:** show recent activity across the course's Questions, Reviews, and Discussion views, with stable pagination. (The Home feed across followed courses is deferred.)
+1. **Course overview:** show recent activity across the course's Questions, Reviews, and Discussion views, with stable pagination. (There is no cross-course Home feed; profile Activity covers the caller's own posts.)
 2. **Course view:** list one kind of post for a course, newest activity first, with an Unanswered filter for questions.
 3. **My history:** show all of my entries, including private fields and visibility controls.
 4. **Someone else's history:** return only Visible entries and permitted fields, with clear self-reported labels.

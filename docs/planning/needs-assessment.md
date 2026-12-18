@@ -15,9 +15,9 @@ I'm still using the six-step framework from my class notes. The difference is th
 
 ## What changed since the first version
 
-- **Courses only.** General communities and Experience posts are deferred. Every course gets one space with Overview, Questions, Reviews, and Discussion.
+- **Courses only.** General communities and Experience posts are out of scope. Every course gets Overview, Questions, Reviews, and Discussion.
 - **Invitation-only access.** Logged-out visitors can't read anything, including images. Accounts need an individual invitation tied to a verified email.
-- **Smaller first build.** Grades, the Home feed, online presence, Focus mode, split-pane reading, and the command palette are deferred.
+- **Smaller first build.** Grades, a cross-course Home feed, and online presence stay out of the first build.
 - **Settled technical choices.** Images go in their own MongoDB collection, search uses MongoDB text indexes, and hosting is Render Free with Atlas Free.
 - **Requirements from the professor.** He expects WebSockets and treats Markdown support as a given, so both are requirements rather than extras.
 
@@ -71,7 +71,7 @@ The lab requirements come first, then the things that make the app usable. Anyth
 | Professor | Markdown | Safe Markdown rendering in posts and replies |
 | Usable | Search, images, and moderation tools | Course and post search, two images per post, reports, locking, and a profanity filter |
 | Usable | Responsive and accessible UI | WCAG 2.1 AA target for the main workflows, keyboard and screen-reader access, readable contrast, text zoom, and working layouts at 360px in the light and dark themes |
-| Deferred | Communities, Home feed, presence, Focus, split panes, command palette, grades, MFA | Useful later, but not needed to demonstrate the database |
+| Out of first build | Communities, Home feed, presence, grades, MFA | Not needed to demonstrate the database |
 | Out of scope | DMs, voice/video, bots, verified enrollment | Far beyond what the lab is asking for |
 
 **Data model.** Institutions, courses, course spaces, follows, academic histories, posts, replies, reports, moderator assignments, and images. The one open question is whether histories are embedded in user documents, as my proposal said, or kept in their own collection. The [MongoDB model](../technical/mongodb-model.md) compares both, and I'll decide before building that part.
