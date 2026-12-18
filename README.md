@@ -91,6 +91,7 @@ The [setup and access guide](docs/implementation/setup-and-access.md) covers how
 | [Needs assessment](docs/planning/needs-assessment.md) | The early problem statement, users, requirements, and risks, with the [first version](docs/planning/needs-assessment-original.md) kept for comparison |
 | [Student feature research](docs/planning/student-feature-research.md) | What students use in course discussion tools, the interface conventions they expect, and how both compare with Courseboard |
 | [Product spec](docs/product/product-spec.md) | Current behavior, privacy and permissions, moderation, and first-release scope |
+| [Site map](docs/product/site-map.md) | Pages, course channels, and staff tools, with their paths |
 | [Architecture](docs/technical/architecture.md) | Client/server structure, the HTTP API, caching, and realtime behavior |
 | [MongoDB model](docs/technical/mongodb-model.md) | Collections, indexes, queries, and review aggregation as built, and why history and reactions are separate collections |
 | [Data model simplification](docs/technical/data-model-simplification.md) | Why courses no longer have a separate space, and the migration that removed it |
