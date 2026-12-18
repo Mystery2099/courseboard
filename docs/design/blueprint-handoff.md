@@ -127,8 +127,8 @@ So far `src/lib/components/ui/` has only the shadcn-svelte alert dialog, badge, 
 | Dialog | `Dialog` / `AlertDialog` | report (desktop) · confirm delete · review gate | AlertDialog for destructive actions. The cancel button is focused first |
 | Menu | `DropdownMenu` (desktop), Drawer (mobile) | post menu, space menu | moderator items in a separated group, shown only with permission |
 | Popover | `Popover` | member preview card | opens on click/Enter, closes on Esc, returns focus |
-| Command palette | `Command` inside `Dialog` | — | groups: Jump to · Posts · Actions. Arrow keys / Enter / Esc |
-| Resizable panes | `Resizable` (paneforge) | list · reader | 3 snap widths per breakpoint, keyboard-resizable |
+| Command palette (historical, not built) | `Command` inside `Dialog` | — | groups: Jump to · Posts · Actions. Arrow keys / Enter / Esc |
+| Resizable panes (historical, not built) | `Resizable` (paneforge) | list · reader | 3 snap widths per breakpoint, keyboard-resizable |
 | Toast | `Sonner` | success · error · info (permission) | inverse surface. Above the dock on mobile. Undo where it applies |
 | Skeleton | `Skeleton` | card | `aria-busy` on the list container |
 | Avatar | `Avatar` | 28 · 32 · 40 · 60 · 80 · 88 | expressive corner shape. Initials fallback. Optional presence dot |

@@ -16,7 +16,7 @@ Onboarding requires username, display name, and primary institution. History and
 
 Admins manage institutions and courses. Demo data centers on Alfred State College, alongside fictional schools; people and posts stay fictional. Each course belongs to an institution and is its own discussion space, with no separate record to create. Course codes alone are not globally unique. Defer student course creation, course requests, and catalog imports.
 
-Each course has Overview, Questions, Reviews, and Discussion. Overview combines activity from the other views and has no separate post type. Discussion is the unstructured course talk channel; a pinned or ordinary “General” thread there covers catch-all chat without another channel. Separate social “communities” outside courses are out of scope.
+Each course has Overview, Questions, Reviews, and Discussion. Overview combines activity from the other views and has no separate post type. Discussion is the unstructured course talk channel; an ordinary “General” thread there covers catch-all chat without another channel. Separate social “communities” outside courses are out of scope.
 
 After sign-in, resume the last accessible course or open Explore. New users start with discovery. Followed courses are navigation shortcuts, independent of academic history. There is no standalone Home feed across followed courses: your own Activity page lists your posts, replies, and reviews, and each course Overview already mixes that course’s recent threads.
 

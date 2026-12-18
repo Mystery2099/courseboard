@@ -5,7 +5,7 @@
 **Status:** Second version, November 8, 2026; before most of the implementation  
 **Previous version:** [November 4, 2026](needs-assessment-original.md)
 
-> **Historical snapshot (note updated December 14, 2026).** Kept as written on November 8 as part of the lab's early planning trail; the body below reflects what was planned before building. Key changes made during implementation are recorded in the [decision register](decision-register.md) and [product spec](../product/product-spec.md). Academic history moved to its own `academicHistories` collection. Image bytes moved to a private Cloudflare R2 bucket (9.5 GB cap; R2 needs a payment method on file even on the free tier), with only metadata in MongoDB. Course spaces were removed so each course is its own space ([data model simplification](../technical/data-model-simplification.md)). Reports and reply removal were [delegated](../implementation/delegated-work.md).
+> **Historical snapshot (note updated December 14, 2026).** Kept as written on November 8 as part of the lab's early planning trail; the body below reflects what was planned before building. Key changes made during implementation are recorded in the [decision register](decision-register.md) and [product spec](../product/product-spec.md). Academic history moved to its own `academicHistories` collection. Image bytes moved to a private Cloudflare R2 bucket (9.5 GB cap; R2 needs a payment method on file even on the free tier), with only metadata in MongoDB. Course spaces were removed so each course is its own space ([data model simplification](../technical/data-model-simplification.md)). Reports and reply removal were [delegated](../implementation/delegated-work.md). On December 14, communities and Experience posts moved from deferred to out of scope, and Focus mode, split-pane reading, and the command palette were dropped rather than deferred.
 
 ## Introduction
 
@@ -15,9 +15,9 @@ I'm still using the six-step framework from my class notes. The difference is th
 
 ## What changed since the first version
 
-- **Courses only.** General communities and Experience posts are out of scope. Every course gets Overview, Questions, Reviews, and Discussion.
+- **Courses only.** General communities and Experience posts are deferred. Every course gets one space with Overview, Questions, Reviews, and Discussion.
 - **Invitation-only access.** Logged-out visitors can't read anything, including images. Accounts need an individual invitation tied to a verified email.
-- **Smaller first build.** Grades, a cross-course Home feed, and online presence stay out of the first build.
+- **Smaller first build.** Grades, the Home feed, online presence, Focus mode, split-pane reading, and the command palette are deferred.
 - **Settled technical choices.** Images go in their own MongoDB collection, search uses MongoDB text indexes, and hosting is Render Free with Atlas Free.
 - **Requirements from the professor.** He expects WebSockets and treats Markdown support as a given, so both are requirements rather than extras.
 
@@ -71,7 +71,7 @@ The lab requirements come first, then the things that make the app usable. Anyth
 | Professor | Markdown | Safe Markdown rendering in posts and replies |
 | Usable | Search, images, and moderation tools | Course and post search, two images per post, reports, locking, and a profanity filter |
 | Usable | Responsive and accessible UI | WCAG 2.1 AA target for the main workflows, keyboard and screen-reader access, readable contrast, text zoom, and working layouts at 360px in the light and dark themes |
-| Out of first build | Communities, Home feed, presence, grades, MFA | Not needed to demonstrate the database |
+| Deferred | Communities, Home feed, presence, Focus, split panes, command palette, grades, MFA | Useful later, but not needed to demonstrate the database |
 | Out of scope | DMs, voice/video, bots, verified enrollment | Far beyond what the lab is asking for |
 
 **Data model.** Institutions, courses, course spaces, follows, academic histories, posts, replies, reports, moderator assignments, and images. The one open question is whether histories are embedded in user documents, as my proposal said, or kept in their own collection. The [MongoDB model](../technical/mongodb-model.md) compares both, and I'll decide before building that part.

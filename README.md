@@ -53,7 +53,7 @@ Images on reviews remain planned; content reports and removing replies are [dele
 
 TanStack Virtual, for browsing lists that grow long, and TanStack Table, for richer admin tables, are possible later additions; neither is used yet.
 
-Clerk's Svelte integration is community-maintained. MFA is deferred, and Google login is still undecided.
+Clerk's Svelte integration is community-maintained. MFA is deferred, and Google login is out of this version.
 
 ## Client/server architecture
 
