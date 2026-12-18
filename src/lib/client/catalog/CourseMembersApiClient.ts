@@ -5,6 +5,7 @@ import {
 } from '#lib/contracts/CourseMembersContract.ts';
 
 export const courseMembersQueryKeys = {
+	all: ['catalog', 'members'] as const,
 	members: (courseId: string) => ['catalog', 'members', courseId] as const
 };
 

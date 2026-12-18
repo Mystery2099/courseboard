@@ -164,6 +164,20 @@
 
 <svelte:head><title>{data.course.code} · {data.course.title}</title></svelte:head>
 
+<!-- An icon on phones, named in text from tablet up, like Search beside it. -->
+{#snippet memberListButton()}
+	<Button
+		variant="text"
+		size="compact"
+		class="relative min-h-8 after:absolute after:-inset-1.5 max-tablet:size-8 max-tablet:px-0"
+		aria-haspopup="dialog"
+		onclick={() => (isMemberDialogOpen = true)}
+		><UsersRound size={20} /><span class="sr-only tablet:not-sr-only"
+			>{m.course_members_title()}</span
+		></Button
+	>
+{/snippet}
+
 {#snippet courseActions()}
 	<div class="flex flex-wrap gap-2">
 		<form
@@ -273,12 +287,13 @@
 							channel: COURSE_CHANNEL_LABELS[currentChannel]()
 						})}><ChevronLeft size={24} /></Button
 					>
-					<p class="min-w-0 truncate">
+					<p class="min-w-0 flex-1 truncate">
 						<span class="font-mono text-sm font-semibold text-primary">{data.course.code}</span>
 						<span class="text-on-surface-variant">
 							· {COURSE_CHANNEL_LABELS[currentChannel]()}</span
 						>
 					</p>
+					<div class="pe-2">{@render memberListButton()}</div>
 				</div>
 			</header>
 		{:else}
@@ -315,17 +330,7 @@
 									>{m.course_space_search()}</span
 								></Button
 							>
-							<Button
-								variant="text"
-								size="compact"
-								class="relative min-h-8 after:absolute after:-inset-1.5 max-tablet:size-8 max-tablet:px-0"
-								aria-haspopup="dialog"
-								aria-label={m.course_members_open({ courseCode: data.course.code })}
-								onclick={() => (isMemberDialogOpen = true)}
-								><UsersRound size={20} /><span class="hidden tablet:inline" aria-hidden="true"
-									>{m.course_members_title()}</span
-								></Button
-							>
+							{@render memberListButton()}
 						</div>
 					</div>
 					<h1 class="mt-1 text-2xl leading-tight font-bold desktop:sr-only">
@@ -395,7 +400,14 @@
 			>
 				<div class="rounded-card border bg-surface p-4">
 					<h2 id="course-about-heading" class="text-lg font-bold">{m.course_space_about()}</h2>
-					<p class="mt-2 text-sm text-on-surface-variant">{data.course.description}</p>
+					<!-- A long description scrolls by itself, so the buttons and Members stay close. -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<p
+						class="mt-2 max-h-[30dvh] overflow-y-auto text-sm text-on-surface-variant"
+						tabindex="0"
+					>
+						{data.course.description}
+					</p>
 					<div class="mt-4">{@render courseActions()}</div>
 				</div>
 			</aside>
@@ -433,9 +445,7 @@
 		<Dialog.Header class="pr-10">
 			<Dialog.Title>{m.course_members_open({ courseCode: data.course.code })}</Dialog.Title>
 		</Dialog.Header>
-		{#if isMemberDialogOpen}
-			<CourseMemberList courseId={data.course.id} />
-		{/if}
+		<CourseMemberList courseId={data.course.id} />
 	</Dialog.Content>
 </Dialog.Root>
 

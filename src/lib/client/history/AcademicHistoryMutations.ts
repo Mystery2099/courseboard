@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/svelte-query';
+import { courseMembersQueryKeys } from '#lib/client/catalog/CourseMembersApiClient.ts';
 import { reviewQueryKeys } from '#lib/client/content/ReviewApiClient.ts';
 import {
 	AcademicHistoryApiClient,
@@ -11,8 +12,8 @@ import type {
 } from '#lib/contracts/AcademicHistoryContract.ts';
 
 /**
- * Writes history entries and refreshes the history lists and review eligibility, which depends on
- * them. The refresh also follows a failed write, since the entry may have changed in another tab.
+ * Writes history entries and refreshes the history lists, review eligibility, and course member
+ * lists, which depend on them. The refresh also follows a failed write, since the entry may have changed in another tab.
  * Each `onStored` runs as soon as the server confirms the write, before the refresh.
  */
 export class AcademicHistoryMutations {
@@ -56,7 +57,8 @@ export class AcademicHistoryMutations {
 	private refresh(): Promise<unknown> {
 		return Promise.all([
 			this.queryClient.invalidateQueries({ queryKey: academicHistoryQueryKeys.all }),
-			this.queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all })
+			this.queryClient.invalidateQueries({ queryKey: reviewQueryKeys.all }),
+			this.queryClient.invalidateQueries({ queryKey: courseMembersQueryKeys.all })
 		]);
 	}
 }

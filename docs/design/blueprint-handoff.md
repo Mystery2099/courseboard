@@ -168,7 +168,7 @@ I'm treating 360px as the starting point, not as a tiny edge case to fix after d
 | Desktop | ≥ 1280 | Rail + channel list (200–270) | Feed + right panel (280): About + Members, each collapsible | Split pane with resizable list. People panel is a toggle | Overview panel open by default. People closed by default |
 | Wide (optional) | ≥ 1920 | same | same | Adds the thread map beside the text column (220–260) | People open by default from 2560 |
 
-**As built:** `layout.css` defines these as the `tablet` (600px), `desktop` (900px), and `wide` (1280px) breakpoints. From 900px the rail (72px) and a 256px course sidebar replace the dock, with no channel picker step at 1100 and no split pane. From 1280px the About panel sits beside the posts, as the [Pioneer style](pioneer-style.md) describes. There's no 1920px tier.
+**As built:** `layout.css` defines these as the `tablet` (600px), `desktop` (900px), and `wide` (1280px) breakpoints. From 900px the rail (72px) and a 256px course sidebar replace the dock, with no channel picker step at 1100 and no split pane. From 1280px the About and Members cards sit beside the posts, as the [Pioneer style](pioneer-style.md) describes. There's no 1920px tier.
 
 **Rules that hold at every size:**
 

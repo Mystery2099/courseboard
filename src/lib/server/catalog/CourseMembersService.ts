@@ -15,7 +15,6 @@ import {
 
 /** The member list beside a course. Any admitted user can read it, as they can the course. */
 export class CourseMembersService {
-	private static readonly STAFF_LIMIT = 50;
 	private static readonly STUDENT_LIMIT = 200;
 
 	constructor(
@@ -35,8 +34,8 @@ export class CourseMembersService {
 
 		const [courseExists, administrators, moderators] = await Promise.all([
 			this.courses.exists(courseObjectId),
-			this.members.findAdministrators(CourseMembersService.STAFF_LIMIT),
-			this.members.findModerators(courseObjectId, CourseMembersService.STAFF_LIMIT)
+			this.members.findAdministrators(),
+			this.members.findModerators(courseObjectId)
 		]);
 		if (!courseExists) return null;
 

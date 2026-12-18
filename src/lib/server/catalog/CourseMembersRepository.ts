@@ -52,24 +52,26 @@ export class CourseMembersRepository {
 			.collection<AcademicHistoryEntryDocument>(ACADEMIC_HISTORIES_COLLECTION_NAME);
 	}
 
-	findAdministrators(limit: number): Promise<CourseMemberRow[]> {
+	/**
+	 * Staff lists aren't capped: only administrators create them, and a capped list would put
+	 * someone left out under the students instead.
+	 */
+	findAdministrators(): Promise<CourseMemberRow[]> {
 		return this.users()
 			.find<CourseMemberRow>(
 				{ ...CourseMembersRepository.LISTED_USER_FILTER, role: 'administrator' },
 				{ projection: { _id: 1, username: 1, displayName: 1 } }
 			)
 			.sort({ displayName: 1, _id: 1 })
-			.limit(limit)
 			.toArray();
 	}
 
-	findModerators(courseId: ObjectId, limit: number): Promise<CourseMemberRow[]> {
+	findModerators(courseId: ObjectId): Promise<CourseMemberRow[]> {
 		return this.moderatorAssignments()
 			.aggregate<CourseMemberRow>([
 				{ $match: { courseId } },
 				...CourseMembersRepository.listedUserStages(),
-				{ $sort: { displayName: 1, _id: 1 } },
-				{ $limit: limit }
+				{ $sort: { displayName: 1, _id: 1 } }
 			])
 			.toArray();
 	}

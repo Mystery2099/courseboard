@@ -45,7 +45,7 @@
 {#if membersQuery.data}
 	{#each groups as group (group.label)}
 		<section class="mt-4 first:mt-0">
-			<h3 class="text-xs font-bold tracking-wide text-on-surface-variant uppercase">
+			<h3 class="text-overline text-on-surface-variant">
 				{group.label} <span class="font-normal">· {group.members.length}</span>
 			</h3>
 			<ul class="mt-1">
@@ -60,7 +60,8 @@
 							<span class="min-w-0 [overflow-wrap:anywhere]">
 								<span class="block text-sm font-semibold">{member.displayName}</span>
 								<span class="block text-xs text-on-surface-variant">
-									@{member.username}{#if role}<span class="sr-only">,</span> · {role}{/if}
+									@{member.username}{#if role}
+										· {role}{/if}
 								</span>
 							</span>
 						</a>

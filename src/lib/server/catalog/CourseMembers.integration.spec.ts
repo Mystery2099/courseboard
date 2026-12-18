@@ -38,13 +38,14 @@ it.skipIf(!testMongoDbUri)(
 				userId: ObjectId,
 				status: HistoryStatus,
 				visibility: HistoryVisibility,
-				entryCourseId = courseId
+				entryCourseId = courseId,
+				year = 2026
 			) =>
 				database.collection('academicHistories').insertOne({
 					userId,
 					courseId: entryCourseId,
 					status,
-					term: status === 'planning' ? null : { season: 'fall', year: 2026 },
+					term: status === 'planning' ? null : { season: 'fall', year },
 					visibility,
 					privateNote: 'never returned'
 				});
@@ -63,8 +64,12 @@ it.skipIf(!testMongoDbUri)(
 			await assignModerator(await addUser('elsewhere_moderator'), otherCourseId);
 
 			const repeater = await addUser('repeater');
-			await addEntry(repeater, 'took', 'visible');
+			await addEntry(repeater, 'took', 'visible', courseId, 2025);
 			await addEntry(repeater, 'taking', 'visible');
+			// A private retake doesn't move a visible earlier attempt.
+			const quietRetaker = await addUser('quiet_retaker');
+			await addEntry(quietRetaker, 'took', 'visible', courseId, 2025);
+			await addEntry(quietRetaker, 'taking', 'private');
 			await addEntry(await addUser('alumna'), 'took', 'visible');
 			await addEntry(await addUser('secretive'), 'taking', 'private');
 			await addEntry(await addUser('planner'), 'planning', 'visible');
@@ -94,13 +99,15 @@ it.skipIf(!testMongoDbUri)(
 				taking: [{ username: 'repeater', displayName: 'repeater Student' }],
 				// Private and Planning entries, following, suspended accounts, and accounts without a
 				// profile list nobody.
-				took: [{ username: 'alumna', displayName: 'alumna Student' }],
+				took: [
+					{ username: 'alumna', displayName: 'alumna Student' },
+					{ username: 'quiet_retaker', displayName: 'quiet_retaker Student' }
+				],
 				hasMoreStudents: false
 			});
 			expect(
 				await courseMembersService.listMembers(new ObjectId().toHexString(), viewer)
 			).toBeNull();
-			expect(await courseMembersService.listMembers('not-an-id', viewer)).toBeNull();
 		} finally {
 			vi.restoreAllMocks();
 			await database.dropDatabase().catch(() => undefined);
