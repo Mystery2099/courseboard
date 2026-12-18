@@ -168,7 +168,7 @@ I'm treating 360px as the starting point, not as a tiny edge case to fix after d
 | Desktop | ≥ 1280 | Rail + channel list (200–270) | Feed + right panel (280): About + Members, each collapsible | Split pane with resizable list. People panel is a toggle | Overview panel open by default. People closed by default |
 | Wide (optional) | ≥ 1920 | same | same | Adds the thread map beside the text column (220–260) | People open by default from 2560 |
 
-**As built:** `layout.css` defines these as the `tablet` (600px), `desktop` (900px), and `wide` (1280px) breakpoints. From 900px the rail (72px) and a 256px course sidebar replace the dock, with no channel picker step at 1100. From 1280px the About panel sits beside the posts, as the [Pioneer style](pioneer-style.md) describes. There's no 1920px tier.
+**As built:** `layout.css` defines these as the `tablet` (600px), `desktop` (900px), and `wide` (1280px) breakpoints. From 900px the rail (72px) and a 256px course sidebar replace the dock, with no channel picker step at 1100 and no split pane. From 1280px the About panel sits beside the posts, as the [Pioneer style](pioneer-style.md) describes. There's no 1920px tier.
 
 **Rules that hold at every size:**
 
@@ -214,7 +214,7 @@ Most sheets and dialogs are overlays rather than separate routes; the mobile edi
 
 ### Space and channel switching
 
-- **Phone:** tapping the chip opens the switcher sheet: pinned and recent tiles (★ = pinned), the current space’s channels with counts, Members, “Jump to a space…” and Explore.
+- **Phone:** tapping the chip opens the switcher sheet: pinned and recent tiles (★ = pinned), the current space’s channels with counts, “Jump to a space…” and Explore. The artboard’s Members entry is historical; there’s no member list.
 - **Swipe:** swiping left or right on the chip moves to the next or previous channel. It’s a shortcut only: every swipe target is also reachable by tapping.
 - **Desktop:** the rail and channel list do the same job, and Ctrl/Cmd+K reaches everything.
 
@@ -235,7 +235,7 @@ Most sheets and dialogs are overlays rather than separate routes; the mobile edi
 
 - **Never move content:** new posts and replies never insert above what someone is reading. They increment a counter on a NewItemsNotice, and choosing it loads and scrolls to them.
 - **While writing:** incoming items stay queued until the post or reply is sent or cancelled.
-- **Presence:** “Here now” counts members active in the last few minutes, excluding anyone with “Show when I’m online” off.
+- **Presence (historical, not built):** “Here now” would count members active in the last few minutes, excluding anyone with “Show when I’m online” off.
 - **Live updates in place:** edits to posts already on screen update quietly. A deleted post shows “This post was removed” instead of vanishing.
 
 ## Accessibility
