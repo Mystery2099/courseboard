@@ -7,6 +7,10 @@
 	import Check from 'lucide-svelte/icons/check';
 	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
 	import SearchIcon from 'lucide-svelte/icons/search';
+	import UsersRound from 'lucide-svelte/icons/users-round';
+	import { MediaQuery } from 'svelte/reactivity';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import CourseMemberList from '#lib/components/course/CourseMemberList.svelte';
 	import HistoryEntryEditorDialog from '#lib/components/history/HistoryEntryEditorDialog.svelte';
 	import {
 		COURSE_CHANNELS,
@@ -35,6 +39,9 @@
 	let { data, children }: LayoutProps = $props();
 
 	let isHistoryEditorOpen = $state(false);
+	let isMemberDialogOpen = $state(false);
+	// The member column only exists from 1280px; below that the list loads when its dialog opens.
+	const isWideLayout = new MediaQuery('min-width: 1280px');
 	let wasAddedToHistory = $state(false);
 	const historyCourse = $derived({
 		id: data.course.id,
@@ -237,6 +244,16 @@
 				<span class="min-w-0">{m.course_space_search()}</span>
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<!-- From 1280px the member column beside the posts takes its place. -->
+			<button
+				type="button"
+				class="flex min-h-11 w-full items-center gap-[12px] rounded-xl navigation-item px-[12px] text-left wide:hidden"
+				aria-haspopup="dialog"
+				onclick={() => (isMemberDialogOpen = true)}
+			>
+				<UsersRound size={18} class="shrink-0" aria-hidden="true" />
+				<span class="min-w-0">{m.course_members_title()}</span>
+			</button>
 		</div>
 	</nav>
 
@@ -298,6 +315,17 @@
 									>{m.course_space_search()}</span
 								></Button
 							>
+							<Button
+								variant="text"
+								size="compact"
+								class="relative min-h-8 after:absolute after:-inset-1.5 max-tablet:size-8 max-tablet:px-0"
+								aria-haspopup="dialog"
+								aria-label={m.course_members_open({ courseCode: data.course.code })}
+								onclick={() => (isMemberDialogOpen = true)}
+								><UsersRound size={20} /><span class="hidden tablet:inline" aria-hidden="true"
+									>{m.course_members_title()}</span
+								></Button
+							>
 						</div>
 					</div>
 					<h1 class="mt-1 text-2xl leading-tight font-bold desktop:sr-only">
@@ -354,20 +382,18 @@
 			</header>
 		{/if}
 		<!--
-			From 1280px an About panel sits beside the posts, as the design handoff asks. It comes first in
-			the page so keyboard users reach the course actions before the feed, and is drawn on the right.
+			From 1280px two cards sit beside the posts, About and then the members, like a chat app's
+			member list. About comes before the feed in the page, so keyboard users reach the course
+			actions first; the long member list comes after it.
 		-->
 		<div
-			class="wide:mx-auto wide:flex wide:max-w-[70rem] wide:gap-6 wide:px-4 min-[1600px]:max-w-[76rem]"
+			class="wide:mx-auto wide:grid wide:max-w-[70rem] wide:grid-cols-[minmax(0,1fr)_320px] wide:grid-rows-[auto_1fr] wide:gap-x-6 wide:px-4 min-[1600px]:max-w-[76rem] min-[1600px]:grid-cols-[minmax(0,1fr)_384px]"
 		>
 			<aside
 				aria-labelledby="course-about-heading"
-				class="hidden w-[320px] shrink-0 py-4 wide:order-last wide:block min-[1600px]:w-[384px]"
+				class="hidden pt-4 wide:col-start-2 wide:row-start-1 wide:block"
 			>
-				<!-- Scrolls inside itself when a long description would push the buttons past the screen. -->
-				<div
-					class="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card border bg-surface p-4"
-				>
+				<div class="rounded-card border bg-surface p-4">
 					<h2 id="course-about-heading" class="text-lg font-bold">{m.course_space_about()}</h2>
 					<p class="mt-2 text-sm text-on-surface-variant">{data.course.description}</p>
 					<div class="mt-4">{@render courseActions()}</div>
@@ -376,15 +402,42 @@
 			<!-- A thread fills the screen's height, so its reply bar rests at the bottom of a short one. -->
 			<main
 				class={[
-					'mx-auto max-w-3xl px-4 py-4 wide:mx-0 wide:min-w-0 wide:flex-1 wide:px-0',
+					'mx-auto w-full max-w-3xl px-4 py-4 wide:col-start-1 wide:row-span-2 wide:row-start-1 wide:mx-0 wide:max-w-none wide:px-0',
 					isReadingThread && 'desktop:flex desktop:min-h-dvh desktop:flex-col'
 				]}
 			>
 				{@render children()}
 			</main>
+			<aside
+				aria-labelledby="course-members-heading"
+				class="hidden pt-4 pb-4 wide:col-start-2 wide:row-start-2 wide:block"
+			>
+				<!-- Stays in view while the posts scroll, and scrolls itself when the list is long. -->
+				<div
+					class="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card border bg-surface p-4"
+				>
+					<h2 id="course-members-heading" class="mb-3 text-lg font-bold">
+						{m.course_members_title()}
+					</h2>
+					{#if isWideLayout.current}
+						<CourseMemberList courseId={data.course.id} />
+					{/if}
+				</div>
+			</aside>
 		</div>
 	</div>
 </div>
+
+<Dialog.Root bind:open={isMemberDialogOpen}>
+	<Dialog.Content class="max-h-[90dvh] overflow-y-auto tablet:max-w-md">
+		<Dialog.Header class="pr-10">
+			<Dialog.Title>{m.course_members_open({ courseCode: data.course.code })}</Dialog.Title>
+		</Dialog.Header>
+		{#if isMemberDialogOpen}
+			<CourseMemberList courseId={data.course.id} />
+		{/if}
+	</Dialog.Content>
+</Dialog.Root>
 
 <HistoryEntryEditorDialog
 	bind:open={isHistoryEditorOpen}
