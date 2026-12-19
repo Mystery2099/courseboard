@@ -77,6 +77,7 @@
 	"course_members_no_students": "Aún ningún estudiante muestra este curso en su historial.",
 	"course_members_more_students": "Hay más estudiantes con este curso de los que caben aquí.",
 	"course_members_load_failed": "No se pudieron cargar los miembros.",
+	"course_members_refresh_failed": "No se pudieron actualizar los miembros.",
 	"course_space_description_more": "Ver más",
 	"course_space_description_less": "Ver menos",
 	"course_space_back_to_channel": "Volver a {channel}",

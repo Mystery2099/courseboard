@@ -77,6 +77,7 @@
 	"course_members_no_students": "No students show this course in their history yet.",
 	"course_members_more_students": "More students show this course than fit here.",
 	"course_members_load_failed": "Members couldn't be loaded.",
+	"course_members_refresh_failed": "Members couldn't be refreshed.",
 	"course_space_description_more": "Show more",
 	"course_space_description_less": "Show less",
 	"course_space_back_to_channel": "Back to {channel}",

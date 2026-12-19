@@ -43,6 +43,15 @@
 </script>
 
 {#if membersQuery.data}
+	<!-- The last list stays on screen; a failed refresh says so quietly above it. -->
+	{#if membersQuery.isError}
+		<div class="mb-3 flex flex-wrap items-center gap-x-2" role="alert">
+			<p class="text-sm text-error">{m.course_members_refresh_failed()}</p>
+			<Button variant="text" size="compact" class="px-2" onclick={() => membersQuery.refetch()}
+				>{m.common_retry()}</Button
+			>
+		</div>
+	{/if}
 	{#each groups as group (group.label)}
 		<section class="mt-4 first:mt-0">
 			<h3 class="text-overline text-on-surface-variant">
