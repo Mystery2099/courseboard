@@ -24,14 +24,14 @@ Clerk runs a development instance, so its pages show a "Development mode" badge.
 | --- | --- | --- |
 | `@kennedmr` (me) | Administrator, the bootstrap account | Invitations, the course catalog, moderators, and the word filter |
 | `@testaccount` | Member | My second account for checks that need two people. I keep its password; it's never written in the repository |
-| `@test_admin` | Administrator | Test account for Professor Enke, `courseboard.admin+clerk_test@example.com`. Promoted in MongoDB, since the app has no way to make another administrator |
-| `@test_moderator` | Member, course moderator of CISY 8503 | Test account for Professor Enke, `courseboard.moderator+clerk_test@example.com` |
-| `@test_student` | Member | Test account for Professor Enke, `courseboard.student+clerk_test@example.com` |
+| `@test_admin` | Administrator | Test account for Professor Enke, `courseboard.admin@example.com`. Promoted in MongoDB, since the app has no way to make another administrator |
+| `@test_moderator` | Member, course moderator of CISY 8503 | Test account for Professor Enke, `courseboard.moderator@example.com` |
+| `@test_student` | Member | Test account for Professor Enke, `courseboard.student@example.com` |
 | `@demo_ana`, `@demo_ben`, `@demo_chloe`, `@demo_dev`, `@demo_elena`, `@demo_farid`, `@demo_student_01`–`24` | Fictional members | Profiles, history, posts, and reviews so search and filtering have something to find. They have no Clerk identity and can't sign in |
 
 The fictional accounts, their history, and their posts carry `demoSeed: 'search-2026-11-16'`; the [verification log](verification-log.md#testing-notes) explains how to remove them. The sample questions, discussions, and reviews in the current Alfred State courses have no `demoSeed` field. Their titles start with "[Sample".
 
-The three `@test_` accounts use Clerk test addresses (`+clerk_test`), which a development instance verifies with the code `424242` instead of sending an email. Their passwords went to Professor Enke with the submission and are never written in the repository.
+The three `@test_` accounts use `example.com` addresses, which can't receive mail, so nobody can sign in to them with an email code or reset their passwords. Clerk's client trust is bypassed for them, so the password alone signs in from a new device. Their passwords went to Professor Enke with the submission and are never written in the repository.
 
 ## Running it yourself
 

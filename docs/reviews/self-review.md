@@ -18,7 +18,7 @@ My answers to the [self-review questions](../course/lab-self-review-questions.md
 
 The goal is a course-focused place where students record their academic history privately, ask about and discuss courses, and publish structured reviews, with MongoDB doing real work: privacy-aware filtering, indexed search, and aggregated review statistics. Administrators and course moderators show the variety of roles the lab asks for.
 
-**How they're communicated.** The sign-in page briefly explains the platform and that access is by invitation, since it's the only page signed-out visitors see. Inside the app, each course has the same four views (Overview, Questions, Reviews, Discussion), so its purpose is clear once you're in a course. The new site map lists every page.
+**How they're communicated.** The sign-in page briefly explains the platform and that access is by invitation, since it's the first page signed-out visitors see; an invitation link shows only a short prompt to sign up or sign in. Inside the app, each course has the same four views (Overview, Questions, Reviews, Discussion), so its purpose is clear once you're in a course. The new site map lists every page.
 
 **Do design, navigation, security, and functionality support them?** Yes for the core flows. Privacy rules are enforced on the server through narrow database projections, not hidden in the interface, and following, history, and posting are separate actions that never silently change each other.
 
@@ -124,4 +124,4 @@ For an invitation-only class platform holding course history and opinions, yes, 
 
 Not much changed my mind. The first pass already leaned on several weeks of use, so most of what's above held up.
 
-The main difference is on the hosted site. When I wrote the first pass it was down because of Render's outage; it came back on December 19, and that day I signed up three new accounts through invitations on it, from sign-up and email verification through onboarding, which had only been checked locally before. That made me a little more confident in the live site, but the outage is still the best example of how fragile free hosting makes a demo, and the two-account privacy checks are still left to do there.
+The main difference is on the hosted site. When I started the first pass it was down because of Render's outage; it came back later on December 18, and on December 19 I signed up three new accounts through invitations on it, from sign-up and email verification through onboarding, which had only been checked locally before. That made me a little more confident in the live site, but the outage is still the best example of how fragile free hosting makes a demo, and the two-account privacy checks are still left to do there.
