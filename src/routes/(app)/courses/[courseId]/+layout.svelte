@@ -11,6 +11,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import CourseMemberList from '#lib/components/course/CourseMemberList.svelte';
+	import { DialogFocusReturn } from '#lib/client/focus/DialogFocusReturn.svelte.ts';
 	import HistoryEntryEditorDialog from '#lib/components/history/HistoryEntryEditorDialog.svelte';
 	import {
 		COURSE_CHANNELS,
@@ -40,6 +41,7 @@
 
 	let isHistoryEditorOpen = $state(false);
 	let isMemberDialogOpen = $state(false);
+	const memberDialogFocusReturn = new DialogFocusReturn(() => isMemberDialogOpen);
 	// The member column only exists from 1280px; below that the list loads when its dialog opens.
 	const isWideLayout = new MediaQuery('min-width: 1280px');
 	let wasAddedToHistory = $state(false);
@@ -316,7 +318,7 @@
 						>
 							{data.course.code} · {data.course.institution.name}
 						</p>
-						<div class="flex items-center gap-2">
+						<div class="flex items-center gap-3">
 							<!--
 								An icon on phones, so the header doesn't gain a row there. Drawn 32px tall with an
 								invisible extension to a 44px target, so its focus ring never covers the text around it.
@@ -444,7 +446,10 @@
 
 <Dialog.Root bind:open={isMemberDialogOpen}>
 	<!-- Only the list scrolls, so the title and Close stay in reach of a long one. -->
-	<Dialog.Content class="flex max-h-[90dvh] flex-col tablet:max-w-md">
+	<Dialog.Content
+		onCloseAutoFocus={memberDialogFocusReturn.restore}
+		class="flex max-h-[90dvh] flex-col tablet:max-w-md"
+	>
 		<Dialog.Header class="pr-10">
 			<Dialog.Title>{m.course_members_open({ courseCode: data.course.code })}</Dialog.Title>
 		</Dialog.Header>
