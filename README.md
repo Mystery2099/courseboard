@@ -9,6 +9,19 @@ For my NoSQL lab, I'm building a course-focused discussion platform where studen
 
 My goal is to finish a polished assignment without turning it into an entire social network. MongoDB needs to do meaningful work: storing academic records, supporting privacy-aware filtering, indexing real queries, and calculating review statistics. Professor Enke expects WebSockets, so the demonstration should show updates across browser sessions after the data is saved. He also treats Markdown support as a given.
 
+## For Professor Enke
+
+The live app is at https://courseboard.mathewtech.us. The first page can take up to a minute to load, because Render's free plan sleeps when idle.
+
+- **Your own account:** I've sent your invitation for `enkeeg@alfredstate.edu` separately. It works once and **expires on December 26, 2026**; if it has expired, let me know and I'll send a new one. The [setup and access guide](docs/implementation/setup-and-access.md#how-professor-enke-gets-an-account) walks through redeeming it.
+- **Test accounts:** one for each role, so you can try what each can do without waiting on invitations. Their passwords came with my submission rather than in this repository, which is public. They use Clerk test addresses, so when Clerk asks for an email code, enter `424242`.
+
+| Role | Email | Username | What it can do |
+| --- | --- | --- | --- |
+| Administrator | `courseboard.admin+clerk_test@example.com` | `@test_admin` | Everything under **Admin**: invitations, course catalog, moderators, word filter, moderation log, and images; suspend members from their profiles |
+| Course moderator | `courseboard.moderator+clerk_test@example.com` | `@test_moderator` | Lock threads and remove or restore posts in CISY 8503 Applied Database Management only, with its own **Moderation** log |
+| Member | `courseboard.student+clerk_test@example.com` | `@test_student` | An ordinary student: academic history, profile, questions, discussions, replies, and reviews |
+
 ## What's built
 
 Students get access through individual invitations tied to a verified email address. Once admitted, they can browse courses, follow them for navigation, record their own history, and participate in discussions. Logged-out visitors can't read course content.

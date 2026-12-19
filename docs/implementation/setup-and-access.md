@@ -9,7 +9,7 @@ Courseboard runs at https://courseboard.mathewtech.us. This guide covers how Pro
 Courseboard is invitation-only. A Clerk account alone can't see anything; the app admits an account only after it redeems an invitation sent to one of its verified email addresses.
 
 1. I sign in as the administrator, open **Admin → Invitations**, enter Professor Enke's college email address, and choose **Create invitation**.
-2. I copy the link right away, since it can't be shown again, and email it to him. It works once, only for that email address, and expires after 7 days. If it expires, I create a new one.
+2. I copy the link right away, since it can't be shown again, and email it to him. It works once, only for that email address, and expires after 7 days. If it expires, I create a new one. His current invitation was created on December 19, 2026 and **expires on December 26, 2026**.
 3. He opens the link and chooses **Sign up** (or **Sign in** if he already has a Clerk account with that address). He creates a Clerk account with the same email address and a password of at least 15 characters. Clerk emails a code to verify the address, and asks for a new code whenever he signs in on a new device.
 4. Back on the invitation page, he chooses **Accept invitation**.
 5. Onboarding asks for his school (Alfred State College), then a username and display name, then offers courses to add to his history or follow. Both are optional, and his history entries are private by default.
@@ -24,9 +24,14 @@ Clerk runs a development instance, so its pages show a "Development mode" badge.
 | --- | --- | --- |
 | `@kennedmr` (me) | Administrator, the bootstrap account | Invitations, the course catalog, moderators, and the word filter |
 | `@testaccount` | Member | My second account for checks that need two people. I keep its password; it's never written in the repository |
+| `@test_admin` | Administrator | Test account for Professor Enke, `courseboard.admin+clerk_test@example.com`. Promoted in MongoDB, since the app has no way to make another administrator |
+| `@test_moderator` | Member, course moderator of CISY 8503 | Test account for Professor Enke, `courseboard.moderator+clerk_test@example.com` |
+| `@test_student` | Member | Test account for Professor Enke, `courseboard.student+clerk_test@example.com` |
 | `@demo_ana`, `@demo_ben`, `@demo_chloe`, `@demo_dev`, `@demo_elena`, `@demo_farid`, `@demo_student_01`–`24` | Fictional members | Profiles, history, posts, and reviews so search and filtering have something to find. They have no Clerk identity and can't sign in |
 
 The fictional accounts, their history, and their posts carry `demoSeed: 'search-2026-11-16'`; the [verification log](verification-log.md#testing-notes) explains how to remove them. The sample questions, discussions, and reviews in the current Alfred State courses have no `demoSeed` field. Their titles start with "[Sample".
+
+The three `@test_` accounts use Clerk test addresses (`+clerk_test`), which a development instance verifies with the code `424242` instead of sending an email. Their passwords went to Professor Enke with the submission and are never written in the repository.
 
 ## Running it yourself
 
