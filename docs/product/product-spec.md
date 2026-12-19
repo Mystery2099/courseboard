@@ -45,7 +45,8 @@ I'd rather be overly careful here than discover we've accidentally leaked somebo
 | Course, status, and term in a history entry | Private | Other admitted users only when that specific entry is set to **Visible on profile** |
 | Private history note | Always private | The owner only; administrators can't read it through the app either |
 | Review course association | Shown with the published review | Readers see it labeled **self-reported**, with a warning before publishing |
-| Following a course | No member list in the first build | Does **not** imply Taking/Took |
+| Following a course | Not shown to others; never puts anyone on a course's member list | Does **not** imply Taking/Took |
+| Course member list | Administrators, the course's moderators, and students with a **Visible on profile** Taking or Took entry for the course | Planning and private entries never list anyone. Each person appears once, under their highest role. No presence or online status |
 | Posts and replies | Visible to admitted users | Logged-out visitors can't read anything, including images |
 | Course stats | Calculated from published, nonremoved reviews | Never from history entries or notes |
 | Primary institution | Visible, unless the user hides it | A hidden primary institution doesn't appear in other users' institution filters |

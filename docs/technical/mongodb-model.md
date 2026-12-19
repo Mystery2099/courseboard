@@ -85,6 +85,7 @@ I don't want every imaginable index created 'just in case.' Seed believable fict
 11. **Filtered reviews:** a course's reviews with one workload or one would-take-again answer, ordered by activity, date, or workload.
 12. **Word filter:** read the entire `profanityTerms` collection (at most 500 entries) into an in-memory cached matcher, refreshed when an administrator edits the list.
 13. **Background cleanup sweeps:** find day-old unpublished or `deleting` image records using `(state, createdAt)`, and find interrupted account deletions (older than 10 minutes) using sparse `deletionRequestedAt`.
+14. **Course members:** a course's administrators, its moderators from `moderatorAssignments`, and students grouped from Visible Taking or Took entries in `academicHistories`, using the existing `(courseId, visibility, status)` index and excluding staff in the same `$match`. Following isn't read, so it never lists anyone.
 
 ## Search and people filtering (built November 16, 2026)
 
