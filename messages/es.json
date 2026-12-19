@@ -65,6 +65,7 @@
 	"course_space_add_to_history": "Añadir a mi historial",
 	"course_space_search": "Buscar en este curso",
 	"course_space_about": "Sobre este curso",
+	"course_space_description": "Descripción del curso",
 	"course_members_title": "Miembros",
 	"course_members_open": "Miembros de {courseCode}",
 	"course_members_staff": "Equipo",

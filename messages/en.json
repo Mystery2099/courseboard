@@ -65,6 +65,7 @@
 	"course_space_add_to_history": "Add to my history",
 	"course_space_search": "Search this course",
 	"course_space_about": "About this course",
+	"course_space_description": "Course description",
 	"course_members_title": "Members",
 	"course_members_open": "Members of {courseCode}",
 	"course_members_staff": "Staff",

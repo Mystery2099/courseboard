@@ -405,6 +405,8 @@
 					<p
 						class="mt-2 max-h-[30dvh] overflow-y-auto text-sm text-on-surface-variant"
 						tabindex="0"
+						role="region"
+						aria-label={m.course_space_description()}
 					>
 						{data.course.description}
 					</p>
@@ -441,11 +443,14 @@
 </div>
 
 <Dialog.Root bind:open={isMemberDialogOpen}>
-	<Dialog.Content class="max-h-[90dvh] overflow-y-auto tablet:max-w-md">
+	<!-- Only the list scrolls, so the title and Close stay in reach of a long one. -->
+	<Dialog.Content class="flex max-h-[90dvh] flex-col tablet:max-w-md">
 		<Dialog.Header class="pr-10">
 			<Dialog.Title>{m.course_members_open({ courseCode: data.course.code })}</Dialog.Title>
 		</Dialog.Header>
-		<CourseMemberList courseId={data.course.id} />
+		<div class="-mx-6 min-h-0 overflow-y-auto px-6">
+			<CourseMemberList courseId={data.course.id} />
+		</div>
 	</Dialog.Content>
 </Dialog.Root>
 

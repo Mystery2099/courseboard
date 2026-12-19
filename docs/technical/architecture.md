@@ -77,7 +77,7 @@ Onboarding has three steps: the school, then the display name and username, then
 | `GET /api/institutions` | Admitted user | Institutions ordered by name |
 | `GET /api/courses?institutionId=…&after=…` | Admitted user | One page of an institution's courses in code order, each with `isFollowed`; pass `nextCursor` as `after` for the next page |
 | `GET /api/courses/{courseId}` | Admitted user | Course detail with its institution and `isFollowed` |
-| `GET /api/courses/{courseId}/members` | Admitted user | The course's member list: `staff` (every administrator, then the course's moderators, each with a `role`), then students in `taking` and `took`, drawn only from Visible Taking or Took entries. Each person appears once, under their highest role. Students stop at 200, with `hasMoreStudents`; staff aren't capped |
+| `GET /api/courses/{courseId}/members` | Admitted user | The course's member list: `staff` (every administrator, then the course's moderators, each with a `role`), then students in `taking` and `took`, drawn only from Visible Taking or Took entries. Each person appears once, under their highest role. Students stop at 200, with `hasMoreStudents`; staff aren't capped. The browser treats a list as stale after 60 seconds and reloads it on its next refetch trigger, such as opening it again or returning to the tab, and right after the reader's own history changes |
 | `PUT /api/courses/{courseId}/following` | Admitted user | JSON `{}`; follows the course and returns `{ isFollowed: true }`. Repeating it changes nothing |
 | `DELETE /api/courses/{courseId}/following` | Admitted user | No body; returns `{ isFollowed: false }` |
 | `GET /api/following` | Admitted user | The caller's followed courses, most recent first |
